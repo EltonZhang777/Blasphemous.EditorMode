@@ -22,6 +22,11 @@ internal interface IRuntimePlacementFactory
     IRuntimePlacementHandle Create(PlacementRecord placement);
 }
 
+internal interface IRuntimePlacementSourceFactory
+{
+    IRuntimePlacementHandle Create(PlacementRecord placement, object source);
+}
+
 /// <summary>Optional runtime condition seam for Framework-compatible placements.</summary>
 internal interface IRuntimePlacementConditionFilter
 {
@@ -131,7 +136,7 @@ internal sealed class RuntimePlacementManager
         ApplyReport report,
         out PlacementRecord placement)
     {
-        return TryPlace(type, transform, properties, string.Empty, report, out placement);
+        return TryPlace(type, transform, properties, string.Empty, null, report, out placement);
     }
 
     internal bool TryPlace(
@@ -142,7 +147,28 @@ internal sealed class RuntimePlacementManager
         ApplyReport report,
         out PlacementRecord placement)
     {
-        return TryPlaceCore(type, transform, properties, report, "place", condition, true, out placement);
+        return TryPlace(type, transform, properties, condition, null, report, out placement);
+    }
+
+    internal bool TryPlace(
+        string type,
+        PlacementTransform transform,
+        IEnumerable<string> properties,
+        string condition,
+        object source,
+        ApplyReport report,
+        out PlacementRecord placement)
+    {
+        return TryPlaceCore(
+            type,
+            transform,
+            properties,
+            report,
+            "place",
+            condition,
+            true,
+            source,
+            out placement);
     }
 
     private bool TryPlaceCore(
@@ -153,6 +179,7 @@ internal sealed class RuntimePlacementManager
         string commandName,
         string condition,
         bool validatePropertySchema,
+        object source,
         out PlacementRecord placement)
     {
         PlacementManagerSnapshot before = CaptureSnapshot();
@@ -211,7 +238,24 @@ internal sealed class RuntimePlacementManager
         IRuntimePlacementHandle handle;
         try
         {
-            handle = _factory.Create(placement);
+            if (source != null)
+            {
+                if (_factory is not IRuntimePlacementSourceFactory sourceFactory)
+                {
+                    report.Error(
+                        ReportCodes.RuntimeCreateFailed,
+                        id,
+                        "Runtime factory does not support the loaded creator source.");
+                    placement = null;
+                    return false;
+                }
+
+                handle = sourceFactory.Create(placement, source);
+            }
+            else
+            {
+                handle = _factory.Create(placement);
+            }
         }
         catch (Exception exception)
         {
@@ -457,6 +501,7 @@ internal sealed class RuntimePlacementManager
             "paste",
             Clipboard.Condition,
             false,
+            null,
             out pasted);
     }
 

@@ -741,7 +741,7 @@ public sealed class CreatorCatalogControllerTests
     private static CreatorSourceProbeResult Probe(bool loaded)
     {
         return loaded
-            ? CreatorSourceProbeResult.Ready()
+            ? CreatorSourceProbe.Inspect(() => new object())
             : CreatorSourceProbeResult.NotLoaded();
     }
 }

@@ -91,4 +91,22 @@ public sealed class ContentCatalogTests
         Assert.Equal(1, updates);
     }
 
+    [Fact]
+    public void Source_preview_requires_the_source_aware_factory()
+    {
+        ContentCatalog catalog = ContentCatalog.FromEntries(
+            new[] { CreatorFixtures.BellIron },
+            metadata => new PreviewInstance(metadata, null));
+        object source = new();
+
+        Assert.False(catalog.TryCreatePreview(
+            CreatorFixtures.BellIronType,
+            source,
+            out PreviewInstance preview,
+            out string error));
+
+        Assert.Null(preview);
+        Assert.Contains("source-aware", error);
+    }
+
 }

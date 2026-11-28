@@ -14,31 +14,36 @@ internal readonly struct CreatorSourceProbeResult
     private CreatorSourceProbeResult(
         CreatorSourceProbeState state,
         string failureReason,
-        bool registryFailure)
+        bool registryFailure,
+        object source)
     {
         State = state;
         FailureReason = failureReason;
         RegistryFailure = registryFailure;
+        Source = source;
     }
 
     internal CreatorSourceProbeState State { get; }
     internal string FailureReason { get; }
     internal bool RegistryFailure { get; }
+    internal object Source { get; }
 
     internal static CreatorSourceProbeResult NotLoaded()
     {
         return new CreatorSourceProbeResult(
             CreatorSourceProbeState.NotLoaded,
             null,
-            false);
+            false,
+            null);
     }
 
-    internal static CreatorSourceProbeResult Ready()
+    internal static CreatorSourceProbeResult Ready(object source)
     {
         return new CreatorSourceProbeResult(
             CreatorSourceProbeState.Ready,
             null,
-            false);
+            false,
+            source);
     }
 
     internal static CreatorSourceProbeResult Failed(
@@ -48,7 +53,8 @@ internal readonly struct CreatorSourceProbeResult
         return new CreatorSourceProbeResult(
             CreatorSourceProbeState.Failed,
             reason ?? "Creator source result could not be read.",
-            registryFailure);
+            registryFailure,
+            null);
     }
 }
 
@@ -68,7 +74,7 @@ internal static class CreatorSourceProbe
                 || (isUnavailable != null && isUnavailable(result));
             return unavailable
                 ? CreatorSourceProbeResult.NotLoaded()
-                : CreatorSourceProbeResult.Ready();
+                : CreatorSourceProbeResult.Ready(result);
         }
         catch (Exception exception)
         {

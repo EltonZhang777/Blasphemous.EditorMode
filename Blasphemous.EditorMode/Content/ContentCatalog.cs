@@ -46,11 +46,13 @@ internal sealed class ContentCatalog
 {
     private readonly Dictionary<string, CreatorMetadata> _byType;
     private readonly Func<CreatorMetadata, PreviewInstance> _previewFactory;
+    private readonly Func<CreatorMetadata, object, PreviewInstance> _sourcePreviewFactory;
     private readonly bool _registryUnavailable;
 
     private ContentCatalog(
         IEnumerable<CreatorMetadata> available,
         Func<CreatorMetadata, PreviewInstance> previewFactory,
+        Func<CreatorMetadata, object, PreviewInstance> sourcePreviewFactory,
         bool registryUnavailable = false)
     {
         _byType = new Dictionary<string, CreatorMetadata>(StringComparer.Ordinal);
@@ -66,6 +68,7 @@ internal sealed class ContentCatalog
 
         Entries = new ReadOnlyCollection<CreatorMetadata>(entries);
         _previewFactory = previewFactory ?? (metadata => new PreviewInstance(metadata, null));
+        _sourcePreviewFactory = sourcePreviewFactory;
         _registryUnavailable = registryUnavailable;
     }
 
@@ -74,7 +77,8 @@ internal sealed class ContentCatalog
 
     internal static ContentCatalog FromInventory(
         RuntimeCreatorInventory inventory,
-        Func<CreatorMetadata, PreviewInstance> previewFactory = null)
+        Func<CreatorMetadata, PreviewInstance> previewFactory = null,
+        Func<CreatorMetadata, object, PreviewInstance> sourcePreviewFactory = null)
     {
         if (inventory == null)
             throw new ArgumentNullException(nameof(inventory));
@@ -82,14 +86,16 @@ internal sealed class ContentCatalog
         return new ContentCatalog(
             inventory.Entries,
             previewFactory,
+            sourcePreviewFactory,
             !inventory.IsRegistryAvailable);
     }
 
     internal static ContentCatalog FromEntries(
         IEnumerable<CreatorMetadata> available,
-        Func<CreatorMetadata, PreviewInstance> previewFactory = null)
+        Func<CreatorMetadata, PreviewInstance> previewFactory = null,
+        Func<CreatorMetadata, object, PreviewInstance> sourcePreviewFactory = null)
     {
-        return new ContentCatalog(available, previewFactory);
+        return new ContentCatalog(available, previewFactory, sourcePreviewFactory);
     }
 
     internal bool TryGet(string type, out CreatorMetadata metadata)
@@ -100,6 +106,25 @@ internal sealed class ContentCatalog
 
     internal bool TryCreatePreview(
         string type,
+        out PreviewInstance preview,
+        out string error)
+    {
+        return TryCreatePreview(type, false, null, out preview, out error);
+    }
+
+    internal bool TryCreatePreview(
+        string type,
+        object source,
+        out PreviewInstance preview,
+        out string error)
+    {
+        return TryCreatePreview(type, true, source, out preview, out error);
+    }
+
+    private bool TryCreatePreview(
+        string type,
+        bool hasSource,
+        object source,
         out PreviewInstance preview,
         out string error)
     {
@@ -115,7 +140,20 @@ internal sealed class ContentCatalog
 
         try
         {
-            preview = _previewFactory(metadata);
+            if (hasSource)
+            {
+                if (_sourcePreviewFactory == null)
+                {
+                    error = "Preview source-aware factory is unavailable.";
+                    return false;
+                }
+
+                preview = _sourcePreviewFactory(metadata, source);
+            }
+            else
+            {
+                preview = _previewFactory(metadata);
+            }
             if (preview == null)
             {
                 error = "Preview factory returned no isolated preview.";

@@ -438,6 +438,29 @@ internal sealed class CreatorCatalogController
             : "Creator is not available in the runtime inventory.";
     }
 
+    internal CreatorSourceProbeResult ReadSelectedSource()
+    {
+        CreatorMetadata selected = SelectedEntry;
+        if (!_inventory.IsRegistryAvailable)
+            return CreatorSourceProbeResult.Failed(RegistryFailureReason(), true);
+        if (selected == null)
+            return CreatorSourceProbeResult.Failed("Select a creator from the catalog.");
+        if (!selected.HasLoader)
+            return CreatorSourceProbeResult.Failed(GetSourceReason(selected.Type));
+
+        return ProbeLoadedSource(selected.Type, false);
+    }
+
+    internal bool FailSelectedSource(string reason)
+    {
+        CreatorMetadata selected = SelectedEntry;
+        return selected != null
+            && TrySetSourceState(
+                selected.Type,
+                CreatorCatalogSourceState.Failed,
+                reason);
+    }
+
     internal CreatorSourceProbeFailure[] DrainProbeFailures()
     {
         if (_probeFailures.Count == 0)
@@ -693,7 +716,9 @@ internal sealed class CreatorCatalogController
             "Source has not been loaded yet.");
     }
 
-    private CreatorSourceProbeResult ProbeLoadedSource(string type)
+    private CreatorSourceProbeResult ProbeLoadedSource(
+        string type,
+        bool recordFailure = true)
     {
         if (_probeLoadedSource == null)
             return CreatorSourceProbeResult.NotLoaded();
@@ -709,7 +734,7 @@ internal sealed class CreatorCatalogController
                 "Creator source result could not be read: " + exception.Message);
         }
 
-        if (result.State == CreatorSourceProbeState.Failed)
+        if (recordFailure && result.State == CreatorSourceProbeState.Failed)
         {
             _probeFailures.Add(new CreatorSourceProbeFailure(
                 type,

@@ -214,8 +214,9 @@ internal class EditorMode : BlasMod
             invalidatedLoadedSourceTypes);
         Catalog = ContentCatalog.FromInventory(
             CreatorInventory,
-            metadata => UnityPreviewFactory.Create(
+            sourcePreviewFactory: (metadata, source) => UnityPreviewFactory.Create(
                 metadata,
+                source,
                 FindCurrentObjectHolder,
                 CursorWorldPosition,
                 _verboseDiagnostics));
@@ -356,7 +357,7 @@ internal class EditorMode : BlasMod
         return true;
     }
 
-    internal bool TryPlaceAtCursor(string type)
+    internal bool TryPlaceAtCursor(string type, object source)
     {
         RuntimePlacementManager manager = PlacementManager;
         if (manager == null)
@@ -383,6 +384,8 @@ internal class EditorMode : BlasMod
                 1f,
                 1f),
             [],
+            string.Empty,
+            source,
             report,
             out _);
         PublishReport("Place", report, !result);

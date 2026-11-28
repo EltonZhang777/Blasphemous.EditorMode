@@ -22,9 +22,62 @@ internal static class UnityPreviewFactory
 
         if (!RuntimeCreatorRegistry.TryGet(metadata.Type, out ObjectCreator creator, out string error))
             throw new InvalidOperationException(error);
-        if (creator.Loader == null || creator.Loader.Result == null)
+        if (creator.Loader == null)
             throw new InvalidOperationException(
                 "Creator '" + metadata.Type + "' has no loaded source object.");
+
+        CreatorSourceProbeResult source = CreatorSourceProbe.Inspect(
+            () => creator.Loader.Result,
+            value => value is UnityEngine.Object unityObject && unityObject == null);
+        if (source.State != CreatorSourceProbeState.Ready || source.Source == null)
+        {
+            throw new InvalidOperationException(
+                source.FailureReason ?? "Creator '" + metadata.Type + "' has no loaded source object.");
+        }
+
+        return Create(
+            metadata,
+            creator,
+            source.Source,
+            holderProvider,
+            positionProvider,
+            verboseDiagnostics);
+    }
+
+    internal static PreviewInstance Create(
+        CreatorMetadata metadata,
+        object source,
+        Func<Transform> holderProvider,
+        Func<Vector3> positionProvider,
+        bool verboseDiagnostics)
+    {
+        if (metadata == null)
+            throw new ArgumentNullException(nameof(metadata));
+
+        if (!RuntimeCreatorRegistry.TryGet(metadata.Type, out ObjectCreator creator, out string error))
+            throw new InvalidOperationException(error);
+        return Create(
+            metadata,
+            creator,
+            source,
+            holderProvider,
+            positionProvider,
+            verboseDiagnostics);
+    }
+
+    private static PreviewInstance Create(
+        CreatorMetadata metadata,
+        ObjectCreator creator,
+        object source,
+        Func<Transform> holderProvider,
+        Func<Vector3> positionProvider,
+        bool verboseDiagnostics)
+    {
+        if (source is not UnityEngine.Object sourceObject || sourceObject == null)
+        {
+            throw new InvalidOperationException(
+                "Creator '" + metadata.Type + "' has no loaded source object.");
+        }
 
         Transform holder = (holderProvider == null ? null : holderProvider()) ?? throw new InvalidOperationException("Current LevelInitializer object holder is unavailable.");
         Vector3 position = positionProvider == null ? Vector3.zero : positionProvider();
@@ -35,8 +88,10 @@ internal static class UnityPreviewFactory
         try
         {
             GameObject previewObject = UnityEngine.Object.Instantiate(
-                creator.Loader.Result,
-                root.transform);
+                sourceObject,
+                root.transform) as GameObject
+                ?? throw new InvalidOperationException(
+                    "Creator '" + metadata.Type + "' source is not a GameObject.");
             previewObject.name = metadata.DisplayName + " (Preview)";
 
             PlacementRecord placement = new(

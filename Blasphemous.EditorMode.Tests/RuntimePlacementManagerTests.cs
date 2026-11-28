@@ -65,6 +65,56 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
+    public void Place_forwards_the_guarded_source_to_the_runtime_placement_factory()
+    {
+        LevelEditSession session = CreateSession();
+        ContentCatalog catalog = ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron });
+        FakeFactory factory = new();
+        RuntimePlacementManager manager = new(session, catalog, factory);
+        ApplyReport report = new();
+        object source = new();
+
+        Assert.True(manager.TryPlace(
+            CreatorFixtures.BellIronType,
+            PlacementTransform.Default,
+            null,
+            string.Empty,
+            source,
+            report,
+            out PlacementRecord placement));
+
+        Assert.Equal("bell-iron-1", placement.Id);
+        Assert.Equal(1, factory.SourceCreateCount);
+        Assert.Same(source, factory.CreatedSource);
+    }
+
+    [Fact]
+    public void Place_with_a_source_rejects_a_factory_without_source_support()
+    {
+        LevelEditSession session = CreateSession();
+        ContentCatalog catalog = ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron });
+        LegacyFactory factory = new();
+        RuntimePlacementManager manager = new(session, catalog, factory);
+        ApplyReport report = new();
+
+        Assert.False(manager.TryPlace(
+            CreatorFixtures.BellIronType,
+            PlacementTransform.Default,
+            null,
+            string.Empty,
+            new object(),
+            report,
+            out PlacementRecord placement));
+
+        Assert.Null(placement);
+        Assert.Equal(0, factory.CreateCount);
+        Assert.Contains(
+            report.Entries,
+            entry => entry.Code == ReportCodes.RuntimeCreateFailed
+                && entry.Message.IndexOf("source", StringComparison.OrdinalIgnoreCase) >= 0);
+    }
+
+    [Fact]
     public void Select_move_and_remove_update_domain_and_runtime_once()
     {
         LevelEditSession session = CreateSession();
@@ -1046,10 +1096,14 @@ public sealed class RuntimePlacementManagerTests
         }
     }
 
-    private sealed class FakeFactory : IRuntimePlacementFactory
+    private sealed class FakeFactory :
+        IRuntimePlacementFactory,
+        IRuntimePlacementSourceFactory
     {
         internal bool ReturnOriginal;
         internal readonly List<FakeHandle> Created = new List<FakeHandle>();
+        internal int SourceCreateCount;
+        internal object CreatedSource;
         internal int FailCreateCall;
         internal int FailDestroyCall;
         private int _createCallCount;
@@ -1066,10 +1120,28 @@ public sealed class RuntimePlacementManagerTests
             return handle;
         }
 
+        public IRuntimePlacementHandle Create(PlacementRecord placement, object source)
+        {
+            SourceCreateCount++;
+            CreatedSource = source;
+            return Create(placement);
+        }
+
         internal bool ShouldFailDestroy()
         {
             _destroyCallCount++;
             return _destroyCallCount == FailDestroyCall;
+        }
+    }
+
+    private sealed class LegacyFactory : IRuntimePlacementFactory
+    {
+        internal int CreateCount;
+
+        public IRuntimePlacementHandle Create(PlacementRecord placement)
+        {
+            CreateCount++;
+            return null;
         }
     }
 

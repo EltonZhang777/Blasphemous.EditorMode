@@ -8,13 +8,13 @@ internal sealed class CreatorCatalogActionRouter
 {
     private readonly CreatorCatalogController _controller;
     private readonly ContentCatalog _catalog;
-    private readonly Func<string, bool> _placeSelected;
+    private readonly Func<string, object, bool> _placeSelected;
     private PreviewInstance _preview;
 
     internal CreatorCatalogActionRouter(
         CreatorCatalogController controller,
         ContentCatalog catalog,
-        Func<string, bool> placeSelected)
+        Func<string, object, bool> placeSelected)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
@@ -81,8 +81,20 @@ internal sealed class CreatorCatalogActionRouter
             return false;
         }
 
+        if (!TryReadSelectedSource(out object source, out string sourceFailure))
+        {
+            _controller.FailSelectedSource(sourceFailure);
+            report = new ApplyReport();
+            report.Error(
+                ReportCodes.PreviewFailed,
+                _controller.SelectedType,
+                sourceFailure);
+            return false;
+        }
+
         if (!_catalog.TryCreatePreview(
             _controller.SelectedType,
+            source,
             out PreviewInstance preview,
             out string previewError))
         {
@@ -103,6 +115,23 @@ internal sealed class CreatorCatalogActionRouter
         return true;
     }
 
+    private bool TryReadSelectedSource(out object source, out string failureReason)
+    {
+        CreatorSourceProbeResult result = _controller.ReadSelectedSource();
+        if (result.State == CreatorSourceProbeState.Ready && result.Source != null)
+        {
+            source = result.Source;
+            failureReason = null;
+            return true;
+        }
+
+        source = null;
+        failureReason = result.State == CreatorSourceProbeState.Failed
+            ? result.FailureReason
+            : "Creator source is unavailable; select the creator to retry.";
+        return false;
+    }
+
     internal bool TryPlaceSelected(out ApplyReport report)
     {
         report = null;
@@ -115,7 +144,18 @@ internal sealed class CreatorCatalogActionRouter
             return false;
         }
 
-        return _placeSelected(_controller.SelectedType);
+        if (!TryReadSelectedSource(out object source, out string sourceFailure))
+        {
+            _controller.FailSelectedSource(sourceFailure);
+            report = new ApplyReport();
+            report.Error(
+                ReportCodes.RuntimeCreateFailed,
+                _controller.SelectedType,
+                sourceFailure);
+            return false;
+        }
+
+        return _placeSelected(_controller.SelectedType, source);
     }
 
     internal void FollowPreview()

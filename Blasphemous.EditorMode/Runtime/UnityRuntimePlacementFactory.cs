@@ -17,6 +17,7 @@ namespace Blasphemous.EditorMode.Runtime;
 /// <summary>Creates and adopts owned Unity projections from the base Framework registry.</summary>
 internal sealed class UnityRuntimePlacementFactory :
     IRuntimePlacementFactory,
+    IRuntimePlacementSourceFactory,
     IRuntimePlacementConditionFilter,
     IRuntimePlacementAdopter,
     IRuntimePlacementAdoptionPass
@@ -60,7 +61,44 @@ internal sealed class UnityRuntimePlacementFactory :
         if (!RuntimeCreatorRegistry.TryGet(placement.Type, out ObjectCreator creator, out string error))
             throw new InvalidOperationException(error);
 
-        if (creator.Loader == null || creator.Loader.Result == null)
+        if (creator.Loader == null)
+        {
+            throw new InvalidOperationException(
+                "Creator '" + placement.Type + "' has no loaded source object. "
+                + "Select the creator in the Content Catalog to load its source.");
+        }
+
+        CreatorSourceProbeResult source = CreatorSourceProbe.Inspect(
+            () => creator.Loader.Result,
+            value => value is UnityEngine.Object unityObject && unityObject == null);
+        if (source.State != CreatorSourceProbeState.Ready || source.Source == null)
+        {
+            throw new InvalidOperationException(
+                source.FailureReason
+                ?? "Creator '" + placement.Type + "' has no loaded source object. "
+                    + "Select the creator in the Content Catalog to load its source.");
+        }
+
+        return Create(placement, creator, source.Source);
+    }
+
+    public IRuntimePlacementHandle Create(PlacementRecord placement, object source)
+    {
+        if (placement == null)
+            throw new ArgumentNullException(nameof(placement));
+
+        if (!RuntimeCreatorRegistry.TryGet(placement.Type, out ObjectCreator creator, out string error))
+            throw new InvalidOperationException(error);
+
+        return Create(placement, creator, source);
+    }
+
+    private IRuntimePlacementHandle Create(
+        PlacementRecord placement,
+        ObjectCreator creator,
+        object source)
+    {
+        if (source is not UnityEngine.Object sourceObject || sourceObject == null)
         {
             throw new InvalidOperationException(
                 "Creator '" + placement.Type + "' has no loaded source object. "
@@ -71,7 +109,9 @@ internal sealed class UnityRuntimePlacementFactory :
         GameObject clone = null;
         try
         {
-            clone = UnityEngine.Object.Instantiate(creator.Loader.Result, holder);
+            clone = UnityEngine.Object.Instantiate(sourceObject, holder) as GameObject
+                ?? throw new InvalidOperationException(
+                    "Creator '" + placement.Type + "' source is not a GameObject.");
             UnityRuntimePlacementHandle handle = new(
                 placement.Id,
                 placement.Type,
