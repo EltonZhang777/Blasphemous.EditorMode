@@ -238,6 +238,64 @@ public sealed class RoomOverlayReconcilerTests
     }
 
     [Fact]
+    public void Failed_creator_source_is_preserved_without_blocking_the_room()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[{\"type\":\"failed-source\",\"id\":\"failed\",\"position\":{\"x\":1,\"y\":2,\"z\":3}},{\"type\":\"bell-iron\",\"id\":\"healthy\"}],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
+            CreatorMetadata failedCreator = new(
+                "failed-source",
+                "Failed Source",
+                "Traps",
+                CreatorOrigin.BaseFramework,
+                "D03Z02S06_LOGIC",
+                "TRAPS/FAILED_SOURCE",
+                TransformCapabilities.Position,
+                Array.Empty<string>());
+            ContentCatalog catalog = ContentCatalog.FromEntries(
+                new[] { failedCreator, CreatorFixtures.BellIron });
+            FakeFactory factory = new FakeFactory { ThrowOnType = "failed-source" };
+            RoomOverlayReconciler reconciler = new RoomOverlayReconciler(
+                catalog,
+                factory,
+                type => type == "failed-source" ? "Source load failed." : null);
+            RoomIdentity room = CreateRoom("D03Z02S06", "D03Z02S06_LOGIC");
+
+            RoomOverlayReconcileResult result = reconciler.Apply(room, file);
+
+            Assert.True(result.Succeeded, result.StatusMessage);
+            Assert.Equal(LevelEditSessionState.Partial, result.Session.State);
+            PlacementRecord placement = Assert.Single(result.Session.Placements);
+            Assert.Equal("healthy", placement.Id);
+            Assert.Single(result.Manager.OwnedPlacementIds);
+            FakeHandle handle = Assert.Single(factory.Created);
+            Assert.Equal("healthy", handle.PlacementId);
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorSourceFailed
+                    && entry.Location == "additions[failed]"
+                    && entry.Message.Contains("Source load failed."));
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            JObject original = JObject.Parse(source);
+            JObject roundTripped = JObject.Parse(File.ReadAllText(path));
+            Assert.True(
+                JToken.DeepEquals(original["additions"][0], roundTripped["additions"][0]),
+                "The failed-source addition changed during export.");
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
     public void Round_trip_comparer_covers_scope_identity_transform_properties_and_ownership()
     {
         string directory = MakeDirectory();

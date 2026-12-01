@@ -34,6 +34,7 @@ public sealed class ReportCodesTests
             ["CreatorRegistryUnavailable"] = "CREATOR_REGISTRY_UNAVAILABLE",
             ["CreatorRegistryEntryInvalid"] = "CREATOR_REGISTRY_ENTRY_INVALID",
             ["CreatorLoaderMissing"] = "CREATOR_LOADER_MISSING",
+            ["CreatorSourceFailed"] = "CREATOR_SOURCE_FAILED",
             ["CreatorModifierMissing"] = "CREATOR_MODIFIER_MISSING",
             ["AdditionUneditablePreserved"] = "ADDITION_UNEDITABLE_PRESERVED",
             ["PlacementDuplicateId"] = "PLACEMENT_DUPLICATE_ID",

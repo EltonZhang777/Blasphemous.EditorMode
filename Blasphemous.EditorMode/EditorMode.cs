@@ -230,7 +230,10 @@ internal class EditorMode : BlasMod
             FindCurrentObjectHolder,
             _verboseDiagnostics,
             MarkCreatorRuntimeLookupFailed);
-        _overlayReconciler = new RoomOverlayReconciler(Catalog, _runtimeFactory);
+        _overlayReconciler = new RoomOverlayReconciler(
+            Catalog,
+            _runtimeFactory,
+            type => CreatorCatalog == null ? null : CreatorCatalog.GetFailedSourceReason(type));
         if (_lifecycleBridge.CurrentRoom != null)
         {
             StartRoomPreparation(_lifecycleBridge.CurrentRoom);

@@ -438,6 +438,13 @@ internal sealed class CreatorCatalogController
             : "Creator is not available in the runtime inventory.";
     }
 
+    internal string GetFailedSourceReason(string type)
+    {
+        return GetSourceState(type) == CreatorCatalogSourceState.Failed
+            ? GetSourceReason(type)
+            : null;
+    }
+
     internal CreatorSourceProbeResult ReadSelectedSource()
     {
         CreatorMetadata selected = SelectedEntry;

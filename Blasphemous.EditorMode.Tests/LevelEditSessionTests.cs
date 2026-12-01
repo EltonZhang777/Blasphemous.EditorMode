@@ -164,6 +164,63 @@ public sealed class LevelEditSessionTests
     }
 
     [Fact]
+    public void Import_preserves_a_registered_addition_whose_source_failed()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[{\"type\":\"failed-source\",\"id\":\"failed\",\"position\":{\"x\":1,\"y\":2,\"z\":3}},{\"type\":\"bell-iron\",\"id\":\"compatible\"}],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
+            RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+                new[]
+                {
+                    new RuntimeCreatorRegistryEntry("failed-source", true, true),
+                    new RuntimeCreatorRegistryEntry(CreatorFixtures.BellIronType, true, true)
+                });
+
+            LevelEditSessionImportResult result = LevelEditSession.Import(
+                CreateRoom("D03Z02S06", "D03Z02S06_LOGIC"),
+                file,
+                inventory.Entries,
+                sourceFailure: type => type == "failed-source"
+                    ? "Scene source was unavailable."
+                    : null);
+
+            Assert.True(result.Succeeded, result.StatusMessage);
+            Assert.Equal(LevelEditSessionState.Partial, result.State);
+            PlacementRecord compatible = Assert.Single(result.Session.Placements);
+            Assert.Equal("compatible", compatible.Id);
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorSourceFailed
+                    && entry.Location == "additions[failed]"
+                    && entry.Message.Contains("Scene source was unavailable."));
+            Assert.DoesNotContain(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorLoaderMissing);
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            JObject original = JObject.Parse(source);
+            JObject roundTripped = JObject.Parse(File.ReadAllText(path));
+            Assert.True(
+                JToken.DeepEquals(original["additions"][0], roundTripped["additions"][0]),
+                "The failed-source addition changed during export.");
+            Assert.Contains(
+                roundTripped["additions"].Children<JObject>(),
+                addition => (string)addition["id"] == "compatible");
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
     public void Import_preserves_case_variant_duplicate_ids_instead_of_replacing_the_source()
     {
         string directory = MakeDirectory();

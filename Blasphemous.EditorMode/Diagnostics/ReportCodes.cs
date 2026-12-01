@@ -39,6 +39,7 @@ internal static class ReportCodes
     internal const string CreatorRegistryUnavailable = "CREATOR_REGISTRY_UNAVAILABLE";
     internal const string CreatorRegistryEntryInvalid = "CREATOR_REGISTRY_ENTRY_INVALID";
     internal const string CreatorLoaderMissing = "CREATOR_LOADER_MISSING";
+    internal const string CreatorSourceFailed = "CREATOR_SOURCE_FAILED";
     internal const string CreatorModifierMissing = "CREATOR_MODIFIER_MISSING";
     internal const string AdditionUneditablePreserved = "ADDITION_UNEDITABLE_PRESERVED";
     internal const string PlacementDuplicateId = "PLACEMENT_DUPLICATE_ID";

@@ -100,7 +100,8 @@ internal sealed class LevelEditSession
     internal static LevelEditSessionImportResult Import(
         RoomIdentity room,
         FrameworkFileResult file,
-        IEnumerable<CreatorMetadata> supportedCreators)
+        IEnumerable<CreatorMetadata> supportedCreators,
+        Func<string, string> sourceFailure = null)
     {
         ApplyReport report = new();
         if (room == null)
@@ -193,6 +194,18 @@ internal sealed class LevelEditSession
                     ReportCodes.CreatorUnsupported,
                     "additions[" + data.Id + "]",
                     "Creator '" + data.Type + "' is unavailable in the current profile.");
+                preservedAdditions.Add(data);
+                continue;
+            }
+
+            string sourceFailureReason = sourceFailure?.Invoke(data.Type);
+            if (!string.IsNullOrEmpty(sourceFailureReason))
+            {
+                report.Error(
+                    ReportCodes.CreatorSourceFailed,
+                    "additions[" + data.Id + "]",
+                    "Creator '" + data.Type + "' source is unavailable; the source addition was retained unchanged. "
+                        + sourceFailureReason);
                 preservedAdditions.Add(data);
                 continue;
             }

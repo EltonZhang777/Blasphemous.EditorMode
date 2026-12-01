@@ -249,6 +249,26 @@ public sealed class CreatorCatalogControllerTests
     }
 
     [Fact]
+    public void Failed_source_reason_is_returned_only_for_failed_creators()
+    {
+        CreatorCatalogController controller = CreateController(1);
+
+        Assert.Null(controller.GetFailedSourceReason("creator-00"));
+        Assert.True(controller.TrySetSourceState(
+            "creator-00",
+            CreatorCatalogSourceState.Failed,
+            "Loader failed."));
+        Assert.Equal("Loader failed.", controller.GetFailedSourceReason("creator-00"));
+
+        Assert.True(controller.TrySetSourceState(
+            "creator-00",
+            CreatorCatalogSourceState.Ready,
+            null));
+        Assert.Null(controller.GetFailedSourceReason("creator-00"));
+        Assert.Null(controller.GetFailedSourceReason("unknown"));
+    }
+
+    [Fact]
     public void SelectingACreatorStartsAtMostOneSourceLoad()
     {
         CreatorCatalogController controller = CreateController(3);
