@@ -110,6 +110,106 @@ public sealed class LevelEditSessionTests
     }
 
     [Fact]
+    public void Import_preserves_a_registered_addition_without_a_loader()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[{\"type\":\"no-loader\",\"id\":\"preserved\",\"position\":{\"x\":1,\"y\":2,\"z\":3}},{\"type\":\"bell-iron\",\"id\":\"compatible\"}],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
+            RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+                new[]
+                {
+                    new RuntimeCreatorRegistryEntry("no-loader", false, true),
+                    new RuntimeCreatorRegistryEntry(CreatorFixtures.BellIronType, true, true)
+                });
+
+            LevelEditSessionImportResult result = LevelEditSession.Import(
+                CreateRoom("D03Z02S06", "D03Z02S06_LOGIC"),
+                file,
+                inventory.Entries);
+
+            Assert.True(result.Succeeded, result.StatusMessage);
+            Assert.Equal(source, result.SourceText);
+            Assert.Equal(LevelEditSessionState.Partial, result.State);
+            PlacementRecord compatible = Assert.Single(result.Session.Placements);
+            Assert.Equal("compatible", compatible.Id);
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorLoaderMissing
+                    && entry.Location == "additions[preserved]");
+            Assert.DoesNotContain(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorUnsupported);
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            JObject original = JObject.Parse(source);
+            JObject roundTripped = JObject.Parse(File.ReadAllText(path));
+            Assert.True(
+                JToken.DeepEquals(original["additions"][0], roundTripped["additions"][0]),
+                "The no-loader addition changed during export.");
+            Assert.Contains(
+                roundTripped["additions"].Children<JObject>(),
+                addition => (string)addition["id"] == "compatible");
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Import_preserves_case_variant_duplicate_ids_instead_of_replacing_the_source()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[{\"type\":\"no-loader\",\"id\":\"X\"},{\"type\":\"bell-iron\",\"id\":\"x\"}],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
+            RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+                new[]
+                {
+                    new RuntimeCreatorRegistryEntry("no-loader", false, true),
+                    new RuntimeCreatorRegistryEntry(CreatorFixtures.BellIronType, true, true)
+                });
+
+            LevelEditSessionImportResult result = LevelEditSession.Import(
+                CreateRoom("D03Z02S06", "D03Z02S06_LOGIC"),
+                file,
+                inventory.Entries);
+
+            Assert.True(result.Succeeded, result.StatusMessage);
+            Assert.Equal(source, result.SourceText);
+            PlacementRecord compatible = Assert.Single(result.Session.Placements);
+            Assert.Equal("x", compatible.Id);
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorLoaderMissing
+                    && entry.Location == "additions[X]");
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            JArray additions = (JArray)JObject.Parse(File.ReadAllText(path))["additions"];
+            Assert.Equal(2, additions.Count);
+            Assert.Equal("no-loader", (string)additions[0]["type"]);
+            Assert.Equal("bell-iron", (string)additions[1]["type"]);
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
     public void Import_retains_original_object_operations_as_read_only_round_trip_data()
     {
         string directory = MakeDirectory();
@@ -367,18 +467,28 @@ public sealed class LevelEditSessionTests
             FrameworkVector.One,
             string.Empty,
             Array.Empty<string>());
+        FrameworkObjectData noLoader = new(
+            "logic",
+            "TRAPS/UNKNOWN",
+            CreatorFixtures.NoLoaderType,
+            "no-loader",
+            FrameworkVector.Zero,
+            FrameworkVector.Zero,
+            FrameworkVector.One,
+            string.Empty,
+            Array.Empty<string>());
         FrameworkFileResult file = new(
             "D03Z02S06.json",
             string.Empty,
             new FrameworkLevelEdit(
-                new[] { supported, duplicate, preserved, unsupported },
+                new[] { supported, duplicate, preserved, unsupported, noLoader },
                 Array.Empty<FrameworkObjectData>(),
                 Array.Empty<FrameworkObjectData>()),
             Array.Empty<FrameworkDiagnostic>());
 
         string[] types = [.. LevelEditSession.GetReferencedCreatorTypes(
             file,
-            new[] { CreatorFixtures.BellIron })];
+            new[] { CreatorFixtures.BellIron, CreatorFixtures.NoLoader })];
 
         Assert.Equal(new[] { CreatorFixtures.BellIronType }, types);
     }

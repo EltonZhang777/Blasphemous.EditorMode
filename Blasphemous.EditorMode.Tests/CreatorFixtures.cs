@@ -5,6 +5,7 @@ namespace Blasphemous.EditorMode.Tests;
 internal static class CreatorFixtures
 {
     internal const string BellIronType = "bell-iron";
+    internal const string NoLoaderType = "no-loader";
 
     internal static readonly CreatorMetadata BellIron = new(
         BellIronType,
@@ -17,4 +18,19 @@ internal static class CreatorFixtures
             | TransformCapabilities.Rotation
             | TransformCapabilities.Scale,
         new string[0]);
+
+    internal static readonly CreatorMetadata NoLoader = new(
+        NoLoaderType,
+        "No Loader",
+        "Registered",
+        CreatorOrigin.BaseFramework,
+        "Not declared",
+        "Not declared",
+        TransformCapabilities.Position
+            | TransformCapabilities.Rotation
+            | TransformCapabilities.Scale,
+        new string[0],
+        "Level Framework",
+        hasLoader: false,
+        hasModifier: true);
 }

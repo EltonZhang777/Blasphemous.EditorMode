@@ -189,6 +189,55 @@ public sealed class RoomOverlayReconcilerTests
     }
 
     [Fact]
+    public void NoLoaderAdditionIsPreservedWithoutCreatingARuntimeProjection()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[{\"type\":\"no-loader\",\"id\":\"preserved\",\"position\":{\"x\":1,\"y\":2,\"z\":3}}],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
+            RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+                new[]
+                {
+                    new RuntimeCreatorRegistryEntry("no-loader", false, true),
+                    new RuntimeCreatorRegistryEntry(CreatorFixtures.BellIronType, true, true)
+                });
+            ContentCatalog catalog = ContentCatalog.FromInventory(inventory);
+            FakeFactory factory = new FakeFactory { ThrowOnType = "no-loader" };
+            RoomOverlayReconciler reconciler = new RoomOverlayReconciler(catalog, factory);
+            RoomIdentity room = CreateRoom("D03Z02S06", "D03Z02S06_LOGIC");
+
+            RoomOverlayReconcileResult result = reconciler.Apply(room, file);
+
+            Assert.True(result.Succeeded, result.StatusMessage);
+            Assert.Equal(source, result.Session.OriginalSourceText);
+            Assert.Equal(LevelEditSessionState.Partial, result.Session.State);
+            Assert.Empty(result.Session.Placements);
+            Assert.Empty(result.Manager.OwnedPlacementIds);
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorLoaderMissing
+                    && entry.Location == "additions[preserved]");
+            Assert.Empty(factory.Created);
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            JObject original = JObject.Parse(source);
+            JObject roundTripped = JObject.Parse(File.ReadAllText(path));
+            Assert.True(
+                JToken.DeepEquals(original["additions"][0], roundTripped["additions"][0]),
+                "The no-loader addition changed during export.");
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
     public void Round_trip_comparer_covers_scope_identity_transform_properties_and_ownership()
     {
         string directory = MakeDirectory();
@@ -335,9 +384,13 @@ public sealed class RoomOverlayReconcilerTests
     private sealed class FakeFactory : IRuntimePlacementFactory
     {
         internal readonly List<FakeHandle> Created = new List<FakeHandle>();
+        internal string ThrowOnType;
 
         public IRuntimePlacementHandle Create(PlacementRecord placement)
         {
+            if (string.Equals(placement.Type, ThrowOnType, StringComparison.Ordinal))
+                throw new InvalidOperationException("No loader is available for " + placement.Type + ".");
+
             FakeHandle handle = new FakeHandle(placement.Id);
             Created.Add(handle);
             return handle;
