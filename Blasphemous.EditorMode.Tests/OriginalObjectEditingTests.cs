@@ -13,8 +13,10 @@ namespace Blasphemous.EditorMode.Tests;
 
 public sealed class OriginalObjectEditingTests
 {
+    private const string ImportedLegacySource = "{\"additions\":[{\"type\":\"unknown\",\"id\":\"preserved\"}],\"modifications\":[{\"scene\":\"decoration\",\"path\":\"DECORATION/HERO\",\"type\":\"editor-mode-empty\",\"id\":\"legacy-id\",\"position\":{\"x\":1,\"y\":2,\"z\":3},\"rotation\":{\"x\":4,\"y\":5,\"z\":6},\"scale\":{\"x\":2,\"y\":3,\"z\":4},\"condition\":\"flag:opened\",\"properties\":[\"opaque = value\",\"repeat\",\"repeat\"]}],\"deletions\":[]}";
+
     [Fact]
-    public void Apply_modify_creates_editor_mode_empty_operation_without_writing_source()
+    public void Apply_modify_creates_portable_empty_operation_without_writing_source()
     {
         string directory = MakeDirectory();
         string path = Path.Combine(directory, "D03Z02S06.json");
@@ -40,8 +42,8 @@ public sealed class OriginalObjectEditingTests
             FrameworkObjectData modification = Assert.Single(result.Session.Modifications);
             Assert.Equal("decoration", modification.Scene);
             Assert.Equal("DECORATION/HERO", modification.Path);
-            Assert.Equal(OriginalObjectEditor.EmptyModificationType, modification.Type);
-            Assert.Equal("editor-mode-empty-1", modification.Id);
+            Assert.Equal("empty", modification.Type);
+            Assert.Equal("empty-1", modification.Id);
             Assert.Equal(string.Empty, modification.Condition);
             Assert.Empty(modification.Properties);
             Assert.Equal(7f, modification.Position.X);
@@ -49,6 +51,180 @@ public sealed class OriginalObjectEditingTests
             Assert.Equal(4f, modification.Scale.Z);
             Assert.Single(projector.AppliedModifications);
             Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Imported_legacy_empty_operation_is_preserved_visible_and_diagnosed()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        string source = ImportedLegacySource;
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                new FakeOriginalObjectProjector(),
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+
+            FrameworkObjectData modification = Assert.Single(result.Session.Modifications);
+            Assert.Equal("editor-mode-empty", modification.Type);
+            Assert.Equal("legacy-id", modification.Id);
+            Assert.Equal(1f, modification.Position.X);
+            Assert.Equal(6f, modification.Rotation.Z);
+            Assert.Equal(4f, modification.Scale.Z);
+            Assert.Equal("flag:opened", modification.Condition);
+            Assert.Equal(new[] { "opaque = value", "repeat", "repeat" }, modification.Properties);
+            OriginalObjectOperation operation = Assert.Single(result.Pages.OriginalObjects.Operations);
+            Assert.True(operation.IsImported);
+            Assert.Equal("editor-mode-empty", operation.Type);
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == "ORIGINAL_OBJECT_LEGACY_TYPE"
+                    && entry.Severity == ApplySeverity.Warning
+                    && entry.Location == "modifications[0]"
+                    && entry.Message.IndexOf("editor-mode-empty", StringComparison.Ordinal) >= 0
+                    && entry.Message.IndexOf(
+                        "new modifications use 'empty'",
+                        StringComparison.Ordinal) >= 0);
+            Assert.Equal(LevelEditSessionState.Partial, result.Session.State);
+            Assert.Single(result.Session.ImportedDocument.Additions);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Missing_legacy_empty_creator_reports_not_applied_without_committing()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[{\"scene\":\"decoration\",\"path\":\"DECORATION/HERO\",\"type\":\"editor-mode-empty\",\"id\":\"legacy-id\",\"position\":{\"x\":1,\"y\":2,\"z\":3},\"rotation\":{\"x\":4,\"y\":5,\"z\":6},\"scale\":{\"x\":1,\"y\":1,\"z\":1},\"condition\":\"\",\"properties\":[]}],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            projector.UnavailableModifierTypes.Add("editor-mode-empty");
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+            LevelEditSessionState stateBefore = result.Session.State;
+
+            ApplyReport report = new();
+            bool applied = result.Pages.OriginalObjects.TryApplySelectedModification(
+                new PlacementTransform(7f, 8f, 9f, 0f, 0f, 0f, 1f, 1f, 1f),
+                report);
+
+            Assert.False(applied);
+            FrameworkObjectData modification = Assert.Single(result.Session.Modifications);
+            Assert.Equal("editor-mode-empty", modification.Type);
+            Assert.Equal(1f, modification.Position.X);
+            Assert.Equal(stateBefore, result.Session.State);
+            Assert.Empty(projector.AppliedModifications);
+            Assert.False(result.Pages.OriginalObjects.History.CanUndo);
+            Assert.Equal(0, report.AppliedCount);
+            ApplyReportEntry unavailable = Assert.Single(
+                report.Entries,
+                entry => entry.Code == ReportCodes.OriginalObjectModifierUnavailable);
+            Assert.Equal(ApplySeverity.Error, unavailable.Severity);
+            Assert.Equal("decoration:DECORATION/HERO", unavailable.Location);
+            Assert.Contains("editor-mode-empty", unavailable.Message);
+            Assert.Contains("not applied", unavailable.Message);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Canonical_round_trip_preserves_new_empty_and_imported_legacy_types()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        string source = ImportedLegacySource;
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f),
+                Entry("other", "logic", "LOGIC/OTHER", true, 4f, 5f, 6f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+            ApplyReport legacyReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryApplySelectedModification(
+                    new PlacementTransform(7f, 8f, 9f, 10f, 11f, 12f, 5f, 6f, 7f),
+                    legacyReport),
+                legacyReport.ToSummary("modify legacy"));
+            SelectOriginal(result, "logic:LOGIC/OTHER");
+            ApplyReport portableReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryApplySelectedModification(
+                    new PlacementTransform(20f, 21f, 22f, 0f, 0f, 0f, 1f, 1f, 1f),
+                    portableReport),
+                portableReport.ToSummary("modify portable"));
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            JObject json = JObject.Parse(File.ReadAllText(path));
+            JObject legacy = FindModification(json, "legacy-id");
+            JObject portable = FindModification(json, "empty-1");
+            Assert.Equal("editor-mode-empty", (string)legacy["type"]);
+            Assert.Equal(7f, (float)legacy["position"]["x"]);
+            Assert.Equal("flag:opened", (string)legacy["condition"]);
+            Assert.Equal(
+                new[] { "opaque = value", "repeat", "repeat" },
+                legacy["properties"].Values<string>());
+            Assert.Equal("empty", (string)portable["type"]);
+            Assert.Equal(20f, (float)portable["position"]["x"]);
+            Assert.Equal(string.Empty, (string)portable["condition"]);
+            Assert.Empty(portable["properties"]);
+
+            FrameworkFileResult reimportedFile = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
+            LevelEditSessionImportResult reimported = LevelEditSession.Import(
+                CreateRoom(),
+                reimportedFile,
+                new[] { BaseCreatorCatalog.BellIron });
+            Assert.True(reimported.Succeeded, reimported.StatusMessage);
+            FrameworkObjectData legacyImport = FindModification(
+                reimported.Session.Modifications,
+                "legacy-id");
+            FrameworkObjectData portableImport = FindModification(
+                reimported.Session.Modifications,
+                "empty-1");
+            Assert.Equal("editor-mode-empty", legacyImport.Type);
+            Assert.Equal(7f, legacyImport.Position.X);
+            Assert.Equal("flag:opened", legacyImport.Condition);
+            Assert.Equal(
+                new[] { "opaque = value", "repeat", "repeat" },
+                legacyImport.Properties);
+            Assert.Equal("empty", portableImport.Type);
+            Assert.Equal(20f, portableImport.Position.X);
+            Assert.Single(reimported.Session.ImportedDocument.Additions);
+            Assert.Contains(
+                reimported.Report.Entries,
+                entry => entry.Code == ReportCodes.OriginalObjectLegacyType);
         }
         finally
         {
@@ -947,7 +1123,7 @@ public sealed class OriginalObjectEditingTests
                     new PlacementTransform(10f, 0f, 0f, 0f, 0f, 0f, 1f, 1f, 1f),
                     firstReport),
                 firstReport.ToSummary("first modify"));
-            Assert.Equal("editor-mode-empty-1", result.Session.Modifications[0].Id);
+            Assert.Equal("empty-1", result.Session.Modifications[0].Id);
 
             SelectOriginal(result, "logic:LOGIC/SECOND");
             ApplyReport secondReport = new();
@@ -956,7 +1132,7 @@ public sealed class OriginalObjectEditingTests
                     new PlacementTransform(20f, 0f, 0f, 0f, 0f, 0f, 1f, 1f, 1f),
                     secondReport),
                 secondReport.ToSummary("second modify"));
-            Assert.Equal("editor-mode-empty-2", result.Session.Modifications[1].Id);
+            Assert.Equal("empty-2", result.Session.Modifications[1].Id);
 
             SelectOriginal(result, "decoration:DECORATION/FIRST");
             ApplyReport removeReport = new();
@@ -971,7 +1147,7 @@ public sealed class OriginalObjectEditingTests
                 reapplyReport.ToSummary("reapply"));
 
             Assert.Equal(
-                new[] { "editor-mode-empty-2", "editor-mode-empty-3" },
+                new[] { "empty-2", "empty-3" },
                 new[]
                 {
                     result.Session.Modifications[0].Id,
@@ -989,7 +1165,7 @@ public sealed class OriginalObjectEditingTests
     {
         string directory = MakeDirectory();
         string path = Path.Combine(directory, "D03Z02S06.json");
-        const string source = "{\"additions\":[{\"type\":\"unknown\",\"id\":\"editor-mode-empty-1\"}],\"modifications\":[],\"deletions\":[]}";
+        const string source = "{\"additions\":[{\"type\":\"unknown\",\"id\":\"empty-1\"}],\"modifications\":[],\"deletions\":[]}";
         try
         {
             Directory.CreateDirectory(directory);
@@ -1009,7 +1185,7 @@ public sealed class OriginalObjectEditingTests
                     report),
                 report.ToSummary("modify"));
 
-            Assert.Equal("editor-mode-empty-2", Assert.Single(result.Session.Modifications).Id);
+            Assert.Equal("empty-2", Assert.Single(result.Session.Modifications).Id);
         }
         finally
         {
@@ -2085,7 +2261,8 @@ public sealed class OriginalObjectEditingTests
             Assert.Single((JArray)json["modifications"]);
             Assert.Single((JArray)json["deletions"]);
             Assert.Equal("preserved", (string)json["additions"][0]["id"]);
-            Assert.Equal("editor-mode-empty-1", (string)json["modifications"][0]["id"]);
+            Assert.Equal("empty-1", (string)json["modifications"][0]["id"]);
+            Assert.Equal("empty", (string)json["modifications"][0]["type"]);
             Assert.Equal(7f, (float)json["modifications"][0]["position"]["x"]);
 
             FrameworkFileResult reimportedFile = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
@@ -2097,8 +2274,12 @@ public sealed class OriginalObjectEditingTests
                 Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f),
                 Entry("other", "logic", "LOGIC/OTHER", true, 4f, 5f, 6f));
 
+            Assert.DoesNotContain(
+                reimported.Report.Entries,
+                entry => entry.Code == ReportCodes.OriginalObjectLegacyType);
             FrameworkObjectData modification = Assert.Single(reimported.Session.Modifications);
-            Assert.Equal("editor-mode-empty-1", modification.Id);
+            Assert.Equal("empty-1", modification.Id);
+            Assert.Equal("empty", modification.Type);
             Assert.Equal(string.Empty, modification.Condition);
             Assert.Equal(7f, modification.Position.X);
             Assert.Single(reimported.Session.Deletions);
@@ -2739,6 +2920,32 @@ public sealed class OriginalObjectEditingTests
         return result;
     }
 
+    private static JObject FindModification(JObject root, string id)
+    {
+        foreach (JToken token in (JArray)root["modifications"])
+        {
+            if (token is JObject modification
+                && string.Equals((string)modification["id"], id, StringComparison.Ordinal))
+                return modification;
+        }
+
+        throw new InvalidOperationException("Modification not found: " + id);
+    }
+
+    private static FrameworkObjectData FindModification(
+        IEnumerable<FrameworkObjectData> modifications,
+        string id)
+    {
+        foreach (FrameworkObjectData modification in modifications)
+        {
+            if (modification != null
+                && string.Equals(modification.Id, id, StringComparison.Ordinal))
+                return modification;
+        }
+
+        throw new InvalidOperationException("Modification not found: " + id);
+    }
+
     private static FrameworkFileResult FileResult(string path, string source)
     {
         FrameworkCodecResult parsed = LevelFrameworkAdapter.Parse(source);
@@ -2923,6 +3130,15 @@ public sealed class OriginalObjectEditingTests
             out OriginalObjectLiveState appliedState)
         {
             appliedState = null;
+            if (UnavailableModifierTypes.Contains(modification.Type))
+            {
+                report.Error(
+                    ReportCodes.OriginalObjectModifierUnavailable,
+                    modification.Scene + ":" + modification.Path,
+                    "Modifier '" + modification.Type
+                        + "' is unavailable; the Original Object modification was not applied.");
+                return false;
+            }
             if (FailModification
                 || string.Equals(
                     modification.Path,

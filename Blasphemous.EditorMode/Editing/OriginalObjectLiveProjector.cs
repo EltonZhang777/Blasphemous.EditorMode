@@ -7,7 +7,13 @@ namespace Blasphemous.EditorMode.Editing;
 /// <summary>Editor-owned constants and helpers for Original Object Edits.</summary>
 internal static class OriginalObjectEditor
 {
-    internal const string EmptyModificationType = "editor-mode-empty";
+    internal const string EmptyModificationType = "empty";
+    internal const string LegacyEmptyModificationType = "editor-mode-empty";
+
+    internal static bool IsLegacyEmptyModificationType(string type)
+    {
+        return string.Equals(type, LegacyEmptyModificationType, StringComparison.Ordinal);
+    }
 
     internal static FrameworkObjectData CreateDeletion(OriginalObjectIdentity identity)
     {

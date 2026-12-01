@@ -30,7 +30,7 @@ public sealed class OriginalObjectModifierPipelineTests
             report);
 
         Assert.True(applied, report.ToSummary("apply"));
-        Assert.Equal(new[] { "resolve:editor-mode-empty", "capture", "base", "type" }, target.Steps);
+        Assert.Equal(new[] { "resolve:empty", "capture", "base", "type" }, target.Steps);
         Assert.Empty(target.RestoredStates);
     }
 
@@ -51,13 +51,14 @@ public sealed class OriginalObjectModifierPipelineTests
             report);
 
         Assert.False(applied);
-        Assert.Equal(new[] { "resolve:editor-mode-empty" }, target.Steps);
+        Assert.Equal(new[] { "resolve:empty" }, target.Steps);
         Assert.Empty(target.RestoredStates);
         ApplyReportEntry failure = Assert.Single(
             report.Entries,
             entry => entry.Code == ReportCodes.OriginalObjectModifierUnavailable);
         Assert.Equal("decoration:DECORATION/HERO", failure.Location);
-        Assert.Contains("editor-mode-empty", failure.Message);
+        Assert.Contains("Modifier 'empty'", failure.Message);
+        Assert.Contains("not applied", failure.Message);
     }
 
     [Fact]
@@ -77,7 +78,7 @@ public sealed class OriginalObjectModifierPipelineTests
             report);
 
         Assert.False(applied);
-        Assert.Equal(new[] { "resolve:editor-mode-empty", "capture", "base", "type", "restore" }, target.Steps);
+        Assert.Equal(new[] { "resolve:empty", "capture", "base", "type", "restore" }, target.Steps);
         OriginalObjectLiveState restored = Assert.Single(target.RestoredStates);
         Assert.Equal("Hero", restored.Name);
         Assert.Equal(1f, restored.Transform.PositionX);
@@ -87,22 +88,22 @@ public sealed class OriginalObjectModifierPipelineTests
     }
 
     [Fact]
-    public void Empty_transform_modifier_does_not_change_name_or_components()
+    public void Legacy_empty_transform_modifier_does_not_change_name_or_components()
     {
         FakeModifierTarget target = new();
         FakeModifierSource source = new(target.Steps)
         {
-            Modifier = new EditorModeEmptyFrameworkModifier()
+            Modifier = new EditorModeLegacyEmptyFrameworkModifier()
         };
 
         ApplyReport report = new();
         Assert.True(
             OriginalObjectModifierPipeline.TryApply(
-                Modification(),
+                LegacyModification(),
                 source,
                 target,
                 report),
-            report.ToSummary("apply empty"));
+            report.ToSummary("apply legacy empty"));
 
         Assert.Equal("Hero", target.Name);
         Assert.Equal(new[] { "Collider", "Animator" }, target.Components);
@@ -118,7 +119,7 @@ public sealed class OriginalObjectModifierPipelineTests
         Assert.Equal("decoration", payload.scene);
         Assert.Equal("DECORATION/HERO", payload.path);
         Assert.Equal(OriginalObjectEditor.EmptyModificationType, payload.type);
-        Assert.Equal("editor-mode-empty-1", payload.id);
+        Assert.Equal("empty-1", payload.id);
         Assert.False(BaseModifier_MarkFrameworkAddition_Patch.IsFrameworkAddition(payload));
     }
 
@@ -143,6 +144,20 @@ public sealed class OriginalObjectModifierPipelineTests
             "decoration",
             "DECORATION/HERO",
             OriginalObjectEditor.EmptyModificationType,
+            "empty-1",
+            new FrameworkVector(7f, 8f, 9f),
+            new FrameworkVector(10f, 11f, 12f),
+            new FrameworkVector(2f, 3f, 4f),
+            string.Empty,
+            []);
+    }
+
+    private static FrameworkObjectData LegacyModification()
+    {
+        return new FrameworkObjectData(
+            "decoration",
+            "DECORATION/HERO",
+            OriginalObjectEditor.LegacyEmptyModificationType,
             "editor-mode-empty-1",
             new FrameworkVector(7f, 8f, 9f),
             new FrameworkVector(10f, 11f, 12f),

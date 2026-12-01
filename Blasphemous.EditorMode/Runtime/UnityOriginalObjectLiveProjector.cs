@@ -10,8 +10,8 @@ using UnityEngine;
 
 namespace Blasphemous.EditorMode.Runtime;
 
-/// <summary>Loader placeholder for the reserved modification-only creator type.</summary>
-internal sealed class EditorModeEmptyLoader : ILoader
+/// <summary>Legacy loader placeholder for imported modification-only operations.</summary>
+internal sealed class EditorModeLegacyEmptyLoader : ILoader
 {
     public GameObject Result { get { return null; } }
 
@@ -21,8 +21,8 @@ internal sealed class EditorModeEmptyLoader : ILoader
     }
 }
 
-/// <summary>No-op modifier that leaves the object's name and components untouched.</summary>
-internal sealed class EditorModeEmptyFrameworkModifier :
+/// <summary>Legacy no-op modifier that leaves the object's name and components untouched.</summary>
+internal sealed class EditorModeLegacyEmptyFrameworkModifier :
     IModifier,
     IOriginalObjectModifier
 {
@@ -286,10 +286,7 @@ internal sealed class RuntimeOriginalObjectModifierSource : IOriginalObjectModif
         if (creator == null || creator.Modifier == null)
             return false;
 
-        return !string.Equals(
-                type,
-                OriginalObjectEditor.EmptyModificationType,
-                StringComparison.Ordinal)
+        return !OriginalObjectEditor.IsLegacyEmptyModificationType(type)
             || creator.Modifier is IOriginalObjectModifier;
     }
 
@@ -307,15 +304,12 @@ internal sealed class RuntimeOriginalObjectModifierSource : IOriginalObjectModif
             error = "Creator '" + type + "' has no modifier.";
             return false;
         }
-        if (string.Equals(
-            type,
-            OriginalObjectEditor.EmptyModificationType,
-            StringComparison.Ordinal))
+        if (OriginalObjectEditor.IsLegacyEmptyModificationType(type))
         {
             modifier = creator.Modifier as IOriginalObjectModifier;
             if (modifier == null)
             {
-                error = "Reserved modifier '" + type + "' is not the Editor Mode empty modifier.";
+                error = "Legacy modifier '" + type + "' is not the Editor Mode empty modifier.";
                 return false;
             }
             return true;

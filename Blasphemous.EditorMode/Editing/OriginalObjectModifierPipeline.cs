@@ -70,8 +70,11 @@ internal static class OriginalObjectModifierPipeline
                     ReportCodes.OriginalObjectModifierUnavailable,
                     location,
                     !string.IsNullOrEmpty(resolutionError)
-                        ? "Modifier '" + modification.Type + "' is unavailable: " + resolutionError
-                        : "Modifier '" + modification.Type + "' is unavailable.");
+                        ? "Modifier '" + modification.Type + "' is unavailable: "
+                            + resolutionError
+                            + "; the Original Object modification was not applied."
+                        : "Modifier '" + modification.Type
+                            + "' is unavailable; the Original Object modification was not applied.");
                 return false;
             }
         }
@@ -80,7 +83,9 @@ internal static class OriginalObjectModifierPipeline
             report.Error(
                 ReportCodes.OriginalObjectModifierUnavailable,
                 location,
-                "Modifier '" + modification.Type + "' could not be resolved: " + exception.Message);
+                "Modifier '" + modification.Type + "' could not be resolved: "
+                    + exception.Message
+                    + "; the Original Object modification was not applied.");
             return false;
         }
 
@@ -89,7 +94,8 @@ internal static class OriginalObjectModifierPipeline
             report.Error(
                 ReportCodes.OriginalObjectModifierUnavailable,
                 location,
-                "Modifier '" + modification.Type + "' is unavailable.");
+                "Modifier '" + modification.Type
+                    + "' is unavailable; the Original Object modification was not applied.");
             return false;
         }
 

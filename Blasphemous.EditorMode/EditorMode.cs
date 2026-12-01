@@ -90,10 +90,10 @@ internal class EditorMode : BlasMod
             return;
 
         provider.RegisterObjectCreator(
-            OriginalObjectEditor.EmptyModificationType,
+            OriginalObjectEditor.LegacyEmptyModificationType,
             new ObjectCreator(
-                new EditorModeEmptyLoader(),
-                new EditorModeEmptyFrameworkModifier()));
+                new EditorModeLegacyEmptyLoader(),
+                new EditorModeLegacyEmptyFrameworkModifier()));
     }
 
     protected override void OnInitialize()

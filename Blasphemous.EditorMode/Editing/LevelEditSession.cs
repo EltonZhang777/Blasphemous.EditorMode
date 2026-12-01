@@ -228,6 +228,9 @@ internal sealed class LevelEditSession
             report,
             file.Diagnostics,
             importedAdditions);
+        ReportLegacyOriginalObjectModifications(
+            report,
+            file.Document.Modifications);
 
         FrameworkLevelEdit importedDocument = new(
             importedAdditions,
@@ -246,6 +249,28 @@ internal sealed class LevelEditSession
             state,
             report);
         return new LevelEditSessionImportResult(session, state, report, file.OriginalText);
+    }
+
+    private static void ReportLegacyOriginalObjectModifications(
+        ApplyReport report,
+        IList<FrameworkObjectData> modifications)
+    {
+        for (int index = 0; index < modifications.Count; index++)
+        {
+            FrameworkObjectData modification = modifications[index];
+            if (modification == null
+                || !OriginalObjectEditor.IsLegacyEmptyModificationType(modification.Type))
+                continue;
+
+            report.Warning(
+                ReportCodes.OriginalObjectLegacyType,
+                LevelFrameworkContract.ModificationsField + "[" + index + "]",
+                "Legacy Original Object modification type '"
+                    + OriginalObjectEditor.LegacyEmptyModificationType
+                    + "' is preserved without conversion; new modifications use '"
+                    + OriginalObjectEditor.EmptyModificationType
+                    + "'.");
+        }
     }
 
     private static void MergePreservedAdditionAwareDiagnostics(
