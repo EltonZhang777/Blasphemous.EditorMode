@@ -59,6 +59,486 @@ public sealed class OriginalObjectEditingTests
     }
 
     [Fact]
+    public void Live_projection_rejects_a_replacement_that_appears_after_catalog_capture()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+            projector.ResolveAs("decoration", "DECORATION/HERO", "replacement");
+
+            ApplyReport report = new();
+            bool applied = result.Pages.OriginalObjects.TryApplySelectedModification(
+                new PlacementTransform(7f, 8f, 9f, 10f, 11f, 12f, 2f, 3f, 4f),
+                report);
+
+            Assert.False(applied);
+            Assert.Contains(
+                report.Entries,
+                entry => entry.Code == ReportCodes.OriginalObjectUnaddressable
+                    && entry.Message.IndexOf("different object", StringComparison.OrdinalIgnoreCase) >= 0);
+            Assert.Empty(result.Session.Modifications);
+            Assert.Empty(result.Session.Deletions);
+            Assert.Empty(projector.AppliedModifications);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Delete_and_undo_reject_a_replacement_that_appears_after_catalog_capture()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+            projector.ResolveAs("decoration", "DECORATION/HERO", "replacement");
+
+            ApplyReport deleteReport = new();
+            Assert.False(result.Pages.OriginalObjects.TryDeleteSelected(deleteReport));
+            Assert.Empty(result.Session.Deletions);
+            Assert.Empty(projector.AppliedDeletions);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.UndoCount);
+
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
+            ApplyReport applyReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryDeleteSelected(applyReport),
+                applyReport.ToSummary("delete before replacement"));
+            Assert.Single(result.Session.Deletions);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.UndoCount);
+
+            projector.ResolveAs("decoration", "DECORATION/HERO", "replacement");
+            ApplyReport undoReport = new();
+            Assert.False(result.Pages.OriginalObjects.TryUndo(undoReport));
+            Assert.Single(result.Session.Deletions);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.RedoCount);
+
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
+            ApplyReport undoOriginalReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryUndo(undoOriginalReport),
+                undoOriginalReport.ToSummary("undo before replacement"));
+            Assert.Empty(result.Session.Deletions);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.RedoCount);
+
+            projector.ResolveAs("decoration", "DECORATION/HERO", "replacement");
+            ApplyReport redoReport = new();
+            Assert.False(result.Pages.OriginalObjects.TryRedo(redoReport));
+            Assert.Empty(result.Session.Deletions);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.RedoCount);
+
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
+            ApplyReport redoOriginalReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryRedo(redoOriginalReport),
+                redoOriginalReport.ToSummary("redo before replacement"));
+            Assert.Single(result.Session.Deletions);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.RedoCount);
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Teardown_restore_and_cancel_reject_a_replacement_that_appears_after_catalog_capture()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+            ApplyReport applyReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryApplySelectedModification(
+                    new PlacementTransform(7f, 8f, 9f, 10f, 11f, 12f, 2f, 3f, 4f),
+                    applyReport),
+                applyReport.ToSummary("modify before replacement"));
+
+            projector.ResolveAs("decoration", "DECORATION/HERO", "replacement");
+            ApplyReport prepareReport = new();
+            Assert.False(result.Pages.OriginalObjects.TryPrepareTeardown(prepareReport));
+            Assert.Single(result.Session.Modifications);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Contains(
+                prepareReport.Entries,
+                entry => entry.Code == ReportCodes.OriginalObjectUnaddressable);
+
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
+            ApplyReport prepareOriginalReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryPrepareTeardown(prepareOriginalReport),
+                prepareOriginalReport.ToSummary("prepare teardown before replacement"));
+
+            projector.ResolveAs("decoration", "DECORATION/HERO", "replacement");
+            ApplyReport cancelReport = new();
+            Assert.False(result.Pages.OriginalObjects.TryCancelTeardown(cancelReport));
+            Assert.Single(result.Session.Modifications);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Contains(
+                cancelReport.Entries,
+                entry => entry.Code == ReportCodes.OriginalObjectUnaddressable);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Remove_edit_rejects_a_replacement_that_appears_after_catalog_capture()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[{\"scene\":\"decoration\",\"path\":\"DECORATION/HERO\",\"type\":\"empty\",\"id\":\"existing\"}],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+            ApplyReport applyReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryApplySelectedModification(
+                    new PlacementTransform(7f, 8f, 9f, 10f, 11f, 12f, 2f, 3f, 4f),
+                    applyReport),
+                applyReport.ToSummary("modify before replacement"));
+
+            projector.ResolveAs("decoration", "DECORATION/HERO", "replacement");
+            ApplyReport removeReport = new();
+            Assert.False(result.Pages.OriginalObjects.TryRemoveSelectedEdit(removeReport));
+            Assert.Single(result.Session.Modifications);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Contains(
+                removeReport.Entries,
+                entry => entry.Code == ReportCodes.OriginalObjectUnaddressable);
+            Assert.Empty(projector.RestoredStates);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Conflict_resolution_rejects_a_replacement_that_appears_after_catalog_capture()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[{\"scene\":\"decoration\",\"path\":\"DECORATION/HERO\",\"type\":\"empty\",\"id\":\"first\"},{\"scene\":\"decoration\",\"path\":\"DECORATION/HERO\",\"type\":\"empty\",\"id\":\"second\"}],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            OriginalObjectOperation chosen = result.Pages.OriginalObjects.Operations[0];
+            projector.ResolveAs("decoration", "DECORATION/HERO", "replacement");
+
+            ApplyReport report = new();
+            Assert.False(result.Pages.OriginalObjects.TryResolveConflict(chosen, report));
+            Assert.Equal(2, result.Session.Modifications.Count);
+            Assert.Empty(result.Session.Deletions);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.RedoCount);
+            Assert.Contains(
+                report.Entries,
+                entry => entry.Code == ReportCodes.OriginalObjectUnaddressable);
+            Assert.Empty(projector.AppliedModifications);
+            Assert.Empty(projector.RestoredStates);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Live_projection_keeps_the_catalog_baseline_target_after_runtime_state_changes()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new()
+            {
+                AppliedStateFactory = modification => new OriginalObjectLiveState(
+                    "runtime-state-drift",
+                    true,
+                    PlacementTransform.FromFramework(modification),
+                    "runtime-state-drift")
+            };
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+
+            ApplyReport modifyReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryApplySelectedModification(
+                    new PlacementTransform(7f, 8f, 9f, 10f, 11f, 12f, 2f, 3f, 4f),
+                    modifyReport),
+                modifyReport.ToSummary("modify"));
+
+            ApplyReport propertiesReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryApplySelectedProperties(
+                    "opaque=value",
+                    propertiesReport),
+                propertiesReport.ToSummary("properties after runtime-state drift"));
+            Assert.Equal(2, projector.AppliedModifications.Count);
+            Assert.Equal("runtime-state-drift", projector.LastAppliedState.ObjectKey);
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Reset_rejects_a_replacement_that_appears_after_catalog_capture()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+            ApplyReport applyReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryApplySelectedModification(
+                    new PlacementTransform(7f, 8f, 9f, 10f, 11f, 12f, 2f, 3f, 4f),
+                    applyReport),
+                applyReport.ToSummary("modify before replacement"));
+            Assert.Single(result.Session.Modifications);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.UndoCount);
+
+            projector.ResolveAs("decoration", "DECORATION/HERO", "replacement");
+            ApplyReport resetReport = new();
+            Assert.False(result.Pages.OriginalObjects.TryReset(resetReport));
+
+            Assert.Single(result.Session.Modifications);
+            Assert.Empty(result.Session.Deletions);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.RedoCount);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Reset_and_teardown_skip_unlocatable_imports_without_live_preview()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[{\"scene\":\"decoration\",\"path\":\"DECORATION/HERO\"}]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            FakeOriginalObjectPathResolver resolver = new();
+            resolver.Add(
+                "decoration",
+                "DECORATION/HERO",
+                "replacement",
+                true,
+                PlacementTransform.Default,
+                "replacement");
+            RoomOverlayReconciler reconciler = new(
+                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                new FakeRuntimeFactory(),
+                projector);
+            RoomOverlayReconcileResult result = reconciler.Apply(
+                CreateRoom(),
+                FileResult(path, source),
+                new OriginalObjectBaseline(
+                    "D03Z02S06",
+                    [Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f)],
+                    new ApplyReport()),
+                resolver);
+            Assert.True(result.Succeeded, result.StatusMessage);
+            Assert.Equal(0, result.Pages.OriginalCatalogCount);
+            OriginalObjectOperation operation = Assert.Single(
+                result.Pages.OriginalObjects.Operations);
+            Assert.False(operation.IsLocatable);
+
+            ApplyReport resetReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryReset(resetReport),
+                resetReport.ToSummary("reset unlocatable import"));
+            Assert.Single(result.Session.Deletions);
+            Assert.Empty(result.Session.Modifications);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Equal(0, result.Pages.OriginalObjects.History.RedoCount);
+
+            ApplyReport teardownReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryPrepareTeardown(teardownReport),
+                teardownReport.ToSummary("prepare teardown with unlocatable import"));
+            Assert.Single(result.Session.Deletions);
+
+            ApplyReport cancelReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryCancelTeardown(cancelReport),
+                cancelReport.ToSummary("cancel teardown with unlocatable import"));
+            Assert.Single(result.Session.Deletions);
+
+            ApplyReport clearReport = new();
+            Assert.True(
+                reconciler.TryClear(clearReport),
+                clearReport.ToSummary("clear with unlocatable import"));
+            Assert.Null(reconciler.CurrentSession);
+            Assert.Empty(projector.RestoreAttempts);
+            Assert.Empty(projector.AppliedDeletions);
+            Assert.Empty(projector.AppliedModifications);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Reset_teardown_and_cancel_reject_a_pending_operation_without_a_catalog_target()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+            ApplyReport modifyReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryApplySelectedModification(
+                    new PlacementTransform(7f, 8f, 9f, 10f, 11f, 12f, 2f, 3f, 4f),
+                    modifyReport),
+                modifyReport.ToSummary("modify before catalog loss"));
+            FrameworkObjectData pending = Assert.Single(result.Session.Modifications);
+            int appliedCount = projector.AppliedModifications.Count;
+
+            OriginalObjectPage pageWithoutTarget = new(
+                result.Session,
+                new OriginalObjectBaseline("D03Z02S06", [], new ApplyReport()),
+                new FakeOriginalObjectPathResolver(),
+                projector,
+                new ApplyReport());
+
+            ApplyReport resetReport = new();
+            Assert.False(pageWithoutTarget.TryPrepareReset(
+                resetReport,
+                out OriginalObjectPage.OriginalObjectResetPreparation resetPreparation));
+            Assert.Null(resetPreparation);
+            AssertRejectedUnlocatable(resetReport);
+
+            ApplyReport teardownReport = new();
+            Assert.False(pageWithoutTarget.TryPrepareTeardown(teardownReport));
+            AssertRejectedUnlocatable(teardownReport);
+
+            ApplyReport cancelReport = new();
+            Assert.False(pageWithoutTarget.TryCancelTeardown(cancelReport));
+            AssertRejectedUnlocatable(cancelReport);
+
+            Assert.Same(pending, Assert.Single(result.Session.Modifications));
+            Assert.Empty(result.Session.Deletions);
+            Assert.Equal(1, result.Pages.OriginalObjects.History.UndoCount);
+            Assert.Equal(0, pageWithoutTarget.History.UndoCount);
+            Assert.Equal(0, pageWithoutTarget.History.RedoCount);
+            Assert.Equal(appliedCount, projector.AppliedModifications.Count);
+            Assert.Empty(projector.RestoreAttempts);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    private static void AssertRejectedUnlocatable(ApplyReport report)
+    {
+        Assert.Contains(
+            report.Entries,
+            entry => entry.Severity == ApplySeverity.Error
+                && entry.Code == ReportCodes.OriginalObjectOperationUnlocatable);
+    }
+
+    [Fact]
     public void Imported_legacy_empty_operation_is_preserved_visible_and_diagnosed()
     {
         string directory = MakeDirectory();
@@ -819,6 +1299,7 @@ public sealed class OriginalObjectEditingTests
             {
                 FailModification = true
             };
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -880,6 +1361,7 @@ public sealed class OriginalObjectEditingTests
                 FailModification = true,
                 FailDeletion = true
             };
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -1316,6 +1798,7 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -1372,6 +1855,7 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -1438,6 +1922,7 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -1502,6 +1987,8 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/FIRST", "first");
+            projector.ResolveAs("logic", "LOGIC/SECOND", "second");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -1619,6 +2106,7 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -1918,7 +2406,7 @@ public sealed class OriginalObjectEditingTests
             FakeOriginalObjectProjector projector = new()
             {
                 AppliedStateFactory = _ => new OriginalObjectLiveState(
-                    "actual",
+                    "original",
                     false,
                     new PlacementTransform(55f, 56f, 57f, 0f, 0f, 0f, 1f, 1f, 1f),
                     "Renamed")
@@ -2061,6 +2549,7 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -2117,6 +2606,7 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -2181,6 +2671,7 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -2303,6 +2794,7 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -2355,6 +2847,7 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -2412,6 +2905,7 @@ public sealed class OriginalObjectEditingTests
             Directory.CreateDirectory(directory);
             File.WriteAllText(path, source);
             FakeOriginalObjectProjector projector = new();
+            projector.ResolveAs("decoration", "DECORATION/HERO", "original");
             FakeOriginalObjectPathResolver resolver = new();
             resolver.Add(
                 "decoration",
@@ -2898,6 +3392,7 @@ public sealed class OriginalObjectEditingTests
         FakeOriginalObjectPathResolver resolver = new();
         foreach (OriginalObjectSnapshotEntry entry in entries)
         {
+            projector.ResolveAs(entry.Scene, entry.Path, entry.ObjectKey);
             resolver.Add(
                 entry.Scene,
                 entry.Path,
@@ -3103,6 +3598,8 @@ public sealed class OriginalObjectEditingTests
 
     private sealed class FakeOriginalObjectProjector : IOriginalObjectLiveProjector
     {
+        private readonly Dictionary<string, string> _resolvedObjectKeys = new(StringComparer.Ordinal);
+
         internal List<FrameworkObjectData> AppliedModifications { get; } = [];
         internal List<OriginalObjectIdentity> AppliedDeletions { get; } = [];
         internal List<OriginalObjectLiveState> RestoredStates { get; } = [];
@@ -3125,11 +3622,16 @@ public sealed class OriginalObjectEditingTests
 
         public bool TryApplyModification(
             string frameworkLevelKey,
+            OriginalObjectTarget target,
             FrameworkObjectData modification,
             ApplyReport report,
             out OriginalObjectLiveState appliedState)
         {
             appliedState = null;
+            if (!TryValidateTarget(target, report))
+                return false;
+            if (!TryValidateModification(target, modification, report))
+                return false;
             if (UnavailableModifierTypes.Contains(modification.Type))
             {
                 report.Error(
@@ -3155,7 +3657,7 @@ public sealed class OriginalObjectEditingTests
             AppliedModifications.Add(modification);
             appliedState = AppliedStateFactory?.Invoke(modification)
                 ?? new OriginalObjectLiveState(
-                    string.Empty,
+                    target.ObjectKey,
                     true,
                     PlacementTransform.FromFramework(modification),
                     string.Empty);
@@ -3165,25 +3667,29 @@ public sealed class OriginalObjectEditingTests
 
         public bool TryApplyDeletion(
             string frameworkLevelKey,
-            OriginalObjectIdentity identity,
+            OriginalObjectTarget target,
             OriginalObjectLiveState authoredState,
             ApplyReport report,
             out OriginalObjectLiveState appliedState)
         {
             appliedState = null;
+            if (!TryValidateTarget(target, report))
+                return false;
+            if (!TryValidateState(target, authoredState, report))
+                return false;
             if (FailDeletion)
             {
                 report.Error(
                     ReportCodes.OriginalObjectApplyFailed,
-                    identity.DisplayText,
+                    target.DisplayText,
                     "Deletion projection failed during the test.");
                 return false;
             }
 
-            AppliedDeletions.Add(identity);
-            appliedState = DeletedStateFactory?.Invoke(identity)
+            AppliedDeletions.Add(target.Identity);
+            appliedState = DeletedStateFactory?.Invoke(target.Identity)
                 ?? new OriginalObjectLiveState(
-                    authoredState.ObjectKey,
+                    target.ObjectKey,
                     false,
                     authoredState.Transform,
                     authoredState.Name);
@@ -3193,25 +3699,99 @@ public sealed class OriginalObjectEditingTests
 
         public bool TryRestore(
             string frameworkLevelKey,
-            OriginalObjectIdentity identity,
+            OriginalObjectTarget target,
             OriginalObjectLiveState state,
             ApplyReport report)
         {
+            if (!TryValidateTarget(target, report))
+                return false;
+            if (!TryValidateState(target, state, report))
+                return false;
             _restoreAttemptCount++;
             bool succeeded = !FailRestore
                 && (_restoreAttemptCount != FailRestoreOnAttempt);
-            RestoreAttempts.Add(new RestoreAttempt(identity, state, succeeded));
+            RestoreAttempts.Add(new RestoreAttempt(target.Identity, state, succeeded));
             if (!succeeded)
             {
                 report.Error(
                     ReportCodes.OriginalObjectLiveRestoreFailed,
-                    identity.DisplayText,
+                    target.DisplayText,
                     "The test projector rejected live-state restoration.");
                 return false;
             }
 
             RestoredStates.Add(state);
             return true;
+        }
+
+        internal void ResolveAs(string scene, string path, string objectKey)
+        {
+            _resolvedObjectKeys[Key(scene, path)] = objectKey;
+        }
+
+        private bool TryValidateTarget(
+            OriginalObjectTarget target,
+            ApplyReport report)
+        {
+            string scene = target?.Identity.Scene;
+            string path = target?.Identity.Path;
+            if (target != null
+                && _resolvedObjectKeys.TryGetValue(
+                    Key(scene, path),
+                    out string objectKey)
+                && string.Equals(
+                    objectKey,
+                    target.ObjectKey,
+                    StringComparison.Ordinal))
+                return true;
+
+            report.Error(
+                ReportCodes.OriginalObjectUnaddressable,
+                target?.DisplayText ?? "$",
+                "The scene/path resolves to a different object than the Original Object captured in the baseline.");
+            return false;
+        }
+
+        private static bool TryValidateState(
+            OriginalObjectTarget target,
+            OriginalObjectLiveState state,
+            ApplyReport report)
+        {
+            if (string.Equals(state.ObjectKey, target.ObjectKey, StringComparison.Ordinal))
+                return true;
+
+            report.Error(
+                ReportCodes.OriginalObjectIdentityInvalid,
+                target.DisplayText,
+                "The recoverable live state belongs to a different Original Object.");
+            return false;
+        }
+
+        private static bool TryValidateModification(
+            OriginalObjectTarget target,
+            FrameworkObjectData modification,
+            ApplyReport report)
+        {
+            if (string.Equals(
+                    modification.Scene,
+                    target.Identity.Scene,
+                    StringComparison.Ordinal)
+                && string.Equals(
+                    modification.Path,
+                    target.Identity.Path,
+                    StringComparison.Ordinal))
+                return true;
+
+            report.Error(
+                ReportCodes.OriginalObjectIdentityInvalid,
+                target.DisplayText,
+                "The Original Object modification does not match the baseline target.");
+            return false;
+        }
+
+        private static string Key(string scene, string path)
+        {
+            return scene + "\n" + path;
         }
 
         internal sealed class RestoreAttempt

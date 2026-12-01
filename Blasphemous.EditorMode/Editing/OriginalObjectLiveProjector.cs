@@ -54,6 +54,22 @@ internal sealed class OriginalObjectLiveState
     internal string Name { get; }
 }
 
+/// <summary>Baseline identity and runtime object expected by a live projection.</summary>
+internal sealed class OriginalObjectTarget
+{
+    internal OriginalObjectTarget(
+        OriginalObjectIdentity identity,
+        string objectKey)
+    {
+        Identity = identity ?? throw new ArgumentNullException(nameof(identity));
+        ObjectKey = objectKey ?? throw new ArgumentNullException(nameof(objectKey));
+    }
+
+    internal OriginalObjectIdentity Identity { get; }
+    internal string ObjectKey { get; }
+    internal string DisplayText { get { return Identity.DisplayText; } }
+}
+
 /// <summary>Applies and restores Original Object live projections.</summary>
 internal interface IOriginalObjectLiveProjector
 {
@@ -61,20 +77,21 @@ internal interface IOriginalObjectLiveProjector
 
     bool TryApplyModification(
         string frameworkLevelKey,
+        OriginalObjectTarget target,
         FrameworkObjectData modification,
         ApplyReport report,
         out OriginalObjectLiveState appliedState);
 
     bool TryApplyDeletion(
         string frameworkLevelKey,
-        OriginalObjectIdentity identity,
+        OriginalObjectTarget target,
         OriginalObjectLiveState authoredState,
         ApplyReport report,
         out OriginalObjectLiveState appliedState);
 
     bool TryRestore(
         string frameworkLevelKey,
-        OriginalObjectIdentity identity,
+        OriginalObjectTarget target,
         OriginalObjectLiveState state,
         ApplyReport report);
 }

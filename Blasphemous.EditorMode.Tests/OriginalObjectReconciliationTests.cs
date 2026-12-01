@@ -687,7 +687,13 @@ public sealed class OriginalObjectReconciliationTests
             new ApplyReport());
         FakeOriginalObjectPathResolver resolver = new();
         foreach (OriginalObjectFixture original in originals)
+        {
             resolver.Add(original);
+            projector.ExpectTarget(
+                original.Snapshot.Scene,
+                original.Snapshot.Path,
+                original.Snapshot.ObjectKey);
+        }
 
         RoomOverlayReconciler reconciler = new(
             ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
@@ -835,9 +841,16 @@ public sealed class OriginalObjectReconciliationTests
 
     private sealed class FakeOriginalObjectProjector : IOriginalObjectLiveProjector
     {
+        private readonly Dictionary<string, string> _expectedObjectKeys = new(StringComparer.Ordinal);
+
         internal List<FrameworkObjectData> AppliedModifications { get; } = [];
         internal List<DeletionApplication> AppliedDeletions { get; } = [];
         internal List<OriginalObjectLiveState> RestoredStates { get; } = [];
+
+        internal void ExpectTarget(string scene, string path, string objectKey)
+        {
+            _expectedObjectKeys[Key(scene, path)] = objectKey;
+        }
 
         public bool IsModifierAvailable(string type)
         {
@@ -846,13 +859,35 @@ public sealed class OriginalObjectReconciliationTests
 
         public bool TryApplyModification(
             string frameworkLevelKey,
+            OriginalObjectTarget target,
             FrameworkObjectData modification,
             ApplyReport report,
             out OriginalObjectLiveState appliedState)
         {
+            if (!TryValidateTarget(target, report))
+            {
+                appliedState = null;
+                return false;
+            }
+            if (!string.Equals(
+                    modification.Scene,
+                    target.Identity.Scene,
+                    StringComparison.Ordinal)
+                || !string.Equals(
+                    modification.Path,
+                    target.Identity.Path,
+                    StringComparison.Ordinal))
+            {
+                report.Error(
+                    ReportCodes.OriginalObjectIdentityInvalid,
+                    target.DisplayText,
+                    "The Original Object modification does not match the baseline target.");
+                appliedState = null;
+                return false;
+            }
             AppliedModifications.Add(modification);
             appliedState = new OriginalObjectLiveState(
-                string.Empty,
+                target.ObjectKey,
                 true,
                 PlacementTransform.FromFramework(modification),
                 string.Empty);
@@ -861,13 +896,19 @@ public sealed class OriginalObjectReconciliationTests
 
         public bool TryApplyDeletion(
             string frameworkLevelKey,
-            OriginalObjectIdentity identity,
+            OriginalObjectTarget target,
             OriginalObjectLiveState authoredState,
             ApplyReport report,
             out OriginalObjectLiveState appliedState)
         {
+            if (!TryValidateTarget(target, report)
+                || !TryValidateState(target, authoredState, report))
+            {
+                appliedState = null;
+                return false;
+            }
             appliedState = new OriginalObjectLiveState(
-                authoredState.ObjectKey,
+                target.ObjectKey,
                 false,
                 authoredState.Transform,
                 authoredState.Name);
@@ -877,12 +918,57 @@ public sealed class OriginalObjectReconciliationTests
 
         public bool TryRestore(
             string frameworkLevelKey,
-            OriginalObjectIdentity identity,
+            OriginalObjectTarget target,
             OriginalObjectLiveState state,
             ApplyReport report)
         {
+            if (!TryValidateTarget(target, report)
+                || !TryValidateState(target, state, report))
+                return false;
             RestoredStates.Add(state);
             return true;
+        }
+
+        private bool TryValidateTarget(
+            OriginalObjectTarget target,
+            ApplyReport report)
+        {
+            if (target != null
+                && _expectedObjectKeys.TryGetValue(
+                    Key(target.Identity.Scene, target.Identity.Path),
+                    out string objectKey)
+                && string.Equals(
+                    objectKey,
+                    target.ObjectKey,
+                    StringComparison.Ordinal))
+                return true;
+
+            report.Error(
+                ReportCodes.OriginalObjectIdentityInvalid,
+                target?.DisplayText ?? "$",
+                "The Original Object target does not match the captured baseline.");
+            return false;
+        }
+
+        private static bool TryValidateState(
+            OriginalObjectTarget target,
+            OriginalObjectLiveState state,
+            ApplyReport report)
+        {
+            if (target != null
+                && string.Equals(state.ObjectKey, target.ObjectKey, StringComparison.Ordinal))
+                return true;
+
+            report.Error(
+                ReportCodes.OriginalObjectIdentityInvalid,
+                target?.DisplayText ?? "$",
+                "The recoverable live state does not match the baseline target.");
+            return false;
+        }
+
+        private static string Key(string scene, string path)
+        {
+            return scene + "\n" + path;
         }
     }
 

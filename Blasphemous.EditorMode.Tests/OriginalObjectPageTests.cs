@@ -186,6 +186,28 @@ public sealed class OriginalObjectPageTests
     }
 
     [Fact]
+    public void Active_baseline_deletion_target_remains_locatable_when_the_runtime_projection_is_inactive()
+    {
+        OriginalObjectBaseline baseline = Baseline(
+            Entry("deleted", "logic", "LOGIC/DELETED", true));
+        FakeOriginalPathResolver resolver = new(
+            ("logic", "LOGIC/DELETED", "deleted", false));
+        const string source =
+            "{\"additions\":[],\"modifications\":[],\"deletions\":[{\"scene\":\"logic\",\"path\":\"LOGIC/DELETED\"}]}";
+
+        RoomOverlayReconcileResult result = Reconcile(baseline, resolver, source: source);
+
+        Assert.Equal(1, result.Pages.OriginalCatalogCount);
+        Assert.Equal(1, result.Pages.OriginalVisibleCount);
+        OriginalObjectOperation operation = Assert.Single(result.Pages.OriginalObjects.Operations);
+        Assert.Equal(OriginalObjectOperationKind.Deletion, operation.Kind);
+        Assert.True(operation.IsLocatable);
+        Assert.True(operation.IsImported);
+        Assert.False(operation.IsPending);
+        Assert.Single(result.Session.Deletions);
+    }
+
+    [Fact]
     public void Targeted_inactive_object_can_be_selected_read_only_from_an_imported_operation()
     {
         OriginalObjectBaseline baseline = Baseline(

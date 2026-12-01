@@ -255,6 +255,7 @@ internal sealed class OriginalObjectCatalogEntry
     internal PlacementTransform AuthoredTransform { get; }
     internal string AuthoredName { get; }
     internal string DisplayText { get { return Identity.DisplayText; } }
+    internal OriginalObjectTarget Target { get { return new OriginalObjectTarget(Identity, ObjectKey); } }
 
     internal OriginalObjectLiveState LiveState
     {
@@ -1113,6 +1114,7 @@ internal sealed class OriginalObjectPage
 
         if (!_projector.TryApplyModification(
             _frameworkLevelKey,
+            _selected.Target,
             next,
             report,
             out OriginalObjectLiveState appliedState))
@@ -1234,6 +1236,7 @@ internal sealed class OriginalObjectPage
         if (modifierAvailable
             && !_projector.TryApplyModification(
                 _frameworkLevelKey,
+                _selected.Target,
                 next,
                 report,
                 out appliedState))
@@ -1352,7 +1355,7 @@ internal sealed class OriginalObjectPage
         OriginalObjectPageSnapshot before = CaptureSnapshot(_selected.Identity);
         if (!_projector.TryApplyDeletion(
             _frameworkLevelKey,
-            _selected.Identity,
+            _selected.Target,
             HiddenImportLiveState(_selected.Identity),
             report,
             out OriginalObjectLiveState appliedState))
@@ -1447,6 +1450,8 @@ internal sealed class OriginalObjectPage
         }
 
         OriginalObjectPageSnapshot before = CaptureSnapshot(identity);
+        if (!TryGetTarget(identity, report, out OriginalObjectTarget target))
+            return false;
         OriginalObjectLiveState appliedState = null;
         bool liveStateChanged = false;
         if (operation.Kind == OriginalObjectOperationKind.Modification)
@@ -1456,6 +1461,7 @@ internal sealed class OriginalObjectPage
                 if (!TryRestoreAuthoredState(identity, report)
                     || !_projector.TryApplyModification(
                         _frameworkLevelKey,
+                        target,
                         operation.Data,
                         report,
                         out appliedState))
@@ -1478,7 +1484,7 @@ internal sealed class OriginalObjectPage
         {
             if (!_projector.TryApplyDeletion(
                 _frameworkLevelKey,
-                identity,
+                target,
                 HiddenImportLiveState(identity),
                 report,
                 out appliedState))
@@ -1585,7 +1591,7 @@ internal sealed class OriginalObjectPage
             : AuthoredLiveState(_selected.Identity);
         if (!_projector.TryRestore(
             _frameworkLevelKey,
-            _selected.Identity,
+            _selected.Target,
             restoredState,
             report))
             return false;
@@ -1655,6 +1661,8 @@ internal sealed class OriginalObjectPage
                 "No editable Level Edit Session is available.");
             return false;
         }
+        if (!TryValidatePendingSessionTargets(report))
+            return false;
 
         List<FrameworkObjectData> modifications = [.. _session.Modifications];
         List<FrameworkObjectData> deletions = [.. _session.Deletions];
@@ -1722,6 +1730,8 @@ internal sealed class OriginalObjectPage
             _history.Clear();
             return true;
         }
+        if (!TryValidatePendingSessionTargets(report))
+            return false;
 
         HashSet<OriginalObjectIdentity> identities = [];
         AddOperationIdentities(_session.Modifications, identities);
@@ -1764,6 +1774,8 @@ internal sealed class OriginalObjectPage
             throw new ArgumentNullException(nameof(report));
         if (_session == null || _projector == null)
             return true;
+        if (!TryValidatePendingSessionTargets(report))
+            return false;
 
         HashSet<OriginalObjectIdentity> identities = [];
         AddOperationIdentities(_session.Modifications, identities);
@@ -1781,6 +1793,10 @@ internal sealed class OriginalObjectPage
 
         foreach (OriginalObjectIdentity identity in ordered)
         {
+            if (!_catalog.TryGetByIdentity(identity, out OriginalObjectCatalogEntry entry))
+                continue;
+
+            OriginalObjectTarget target = entry.Target;
             List<FrameworkObjectData> modifications = FindMatching(
                 _session.Modifications,
                 identity);
@@ -1818,6 +1834,7 @@ internal sealed class OriginalObjectPage
                     restored = reactivated
                         && _projector.TryApplyModification(
                             _frameworkLevelKey,
+                            target,
                             modifications[0],
                             report,
                             out state);
@@ -1829,7 +1846,7 @@ internal sealed class OriginalObjectPage
             {
                 restored = _projector.TryApplyDeletion(
                     _frameworkLevelKey,
-                    identity,
+                    target,
                     HiddenImportLiveState(identity),
                     report,
                     out OriginalObjectLiveState state);
@@ -1840,7 +1857,7 @@ internal sealed class OriginalObjectPage
             {
                 restored = _projector.TryRestore(
                     _frameworkLevelKey,
-                    identity,
+                    target,
                     ImportLiveState(identity),
                     report);
                 if (restored)
@@ -1884,9 +1901,11 @@ internal sealed class OriginalObjectPage
     {
         if (_projector == null)
             return true;
+        if (!TryGetTarget(identity, report, out OriginalObjectTarget target))
+            return false;
         if (_projector.TryRestore(
             _frameworkLevelKey,
-            identity,
+            target,
             state,
             report))
         {
@@ -1917,9 +1936,11 @@ internal sealed class OriginalObjectPage
         foreach (OriginalObjectIdentity identity in ordered)
         {
             attempted.Add(identity);
+            if (!_catalog.TryGetByIdentity(identity, out OriginalObjectCatalogEntry entry))
+                continue;
             if (_projector.TryRestore(
                 _frameworkLevelKey,
-                identity,
+                entry.Target,
                 ImportLiveState(identity),
                 report))
                 continue;
@@ -1938,9 +1959,11 @@ internal sealed class OriginalObjectPage
         for (int index = attempted.Count - 1; index >= 0; index--)
         {
             OriginalObjectIdentity identity = attempted[index];
+            if (!_catalog.TryGetByIdentity(identity, out OriginalObjectCatalogEntry entry))
+                continue;
             if (_projector.TryRestore(
                 _frameworkLevelKey,
-                identity,
+                entry.Target,
                 CurrentLiveState(identity),
                 report))
                 continue;
@@ -1987,6 +2010,10 @@ internal sealed class OriginalObjectPage
         }
 
         OriginalObjectIdentity identity = snapshot.Identity;
+        OriginalObjectTarget target = null;
+        if (_projector != null
+            && !TryGetTarget(identity, report, out target))
+            return false;
         List<FrameworkObjectData> targetModifications = FindMatching(
             snapshot.Modifications,
             identity);
@@ -1996,10 +2023,9 @@ internal sealed class OriginalObjectPage
         if (targetModifications.Count + targetDeletions.Count > 1)
         {
             if (_projector != null
-                && _catalog.TryGetByIdentity(identity, out _)
                 && !_projector.TryRestore(
                     _frameworkLevelKey,
-                    identity,
+                    target,
                     ImportLiveState(identity),
                     report))
                 return false;
@@ -2038,6 +2064,7 @@ internal sealed class OriginalObjectPage
                     restored = reactivated
                         && _projector.TryApplyModification(
                             _frameworkLevelKey,
+                            target,
                             targetModifications[0],
                             report,
                             out appliedState);
@@ -2056,7 +2083,7 @@ internal sealed class OriginalObjectPage
             {
                 restored = _projector.TryApplyDeletion(
                     _frameworkLevelKey,
-                    identity,
+                    target,
                     HiddenImportLiveState(identity),
                     report,
                     out appliedState);
@@ -2066,7 +2093,7 @@ internal sealed class OriginalObjectPage
                 OriginalObjectLiveState authored = AuthoredLiveState(identity);
                 restored = _projector.TryRestore(
                     _frameworkLevelKey,
-                    identity,
+                    target,
                     authored,
                     report);
                 if (restored)
@@ -2106,6 +2133,8 @@ internal sealed class OriginalObjectPage
     {
         if (_projector == null || snapshot == null)
             return true;
+        if (!TryGetTarget(snapshot.Identity, report, out OriginalObjectTarget target))
+            return false;
 
         List<FrameworkObjectData> modifications = FindMatching(
             snapshot.Modifications,
@@ -2128,6 +2157,7 @@ internal sealed class OriginalObjectPage
 
             if (!_projector.TryApplyModification(
                 _frameworkLevelKey,
+                target,
                 modifications[0],
                 report,
                 out OriginalObjectLiveState modificationState))
@@ -2140,7 +2170,7 @@ internal sealed class OriginalObjectPage
         {
             if (!_projector.TryApplyDeletion(
                 _frameworkLevelKey,
-                snapshot.Identity,
+                target,
                 HiddenImportLiveState(snapshot.Identity),
                 report,
                 out OriginalObjectLiveState deletionState))
@@ -2156,7 +2186,7 @@ internal sealed class OriginalObjectPage
             : importState;
         if (!_projector.TryRestore(
             _frameworkLevelKey,
-            snapshot.Identity,
+            target,
             restoredState,
             report))
             return false;
@@ -2171,9 +2201,14 @@ internal sealed class OriginalObjectPage
         out OriginalObjectLiveState state)
     {
         state = ImportLiveState(identity);
+        if (!TryGetTarget(identity, report, out OriginalObjectTarget target))
+        {
+            state = null;
+            return false;
+        }
         if (!_projector.TryRestore(
             _frameworkLevelKey,
-            identity,
+            target,
             state,
             report))
         {
@@ -2201,7 +2236,7 @@ internal sealed class OriginalObjectPage
         OriginalObjectLiveState authored = entry.AuthoredLiveState;
         if (!_projector.TryRestore(
             _frameworkLevelKey,
-            identity,
+            entry.Target,
             authored,
             report))
             return false;
@@ -2222,7 +2257,7 @@ internal sealed class OriginalObjectPage
         OriginalObjectLiveState authored = entry.AuthoredLiveState;
         if (!_projector.TryRestore(
             _frameworkLevelKey,
-            identity,
+            entry.Target,
             authored,
             report))
             return false;
@@ -2340,6 +2375,72 @@ internal sealed class OriginalObjectPage
         return _catalog.TryGetByIdentity(identity, out OriginalObjectCatalogEntry entry)
             ? entry.LiveState
             : new OriginalObjectLiveState(string.Empty, true, PlacementTransform.Default, string.Empty);
+    }
+
+    private bool TryGetTarget(
+        OriginalObjectIdentity identity,
+        ApplyReport report,
+        out OriginalObjectTarget target)
+    {
+        target = null;
+        if (identity != null
+            && _catalog.TryGetByIdentity(identity, out OriginalObjectCatalogEntry entry))
+        {
+            target = entry.Target;
+            return true;
+        }
+
+        report.Warning(
+            ReportCodes.OriginalObjectOperationUnlocatable,
+            identity == null ? "$" : identity.DisplayText,
+            "The Original Object is not present in the locatable baseline catalog.");
+        return false;
+    }
+
+    private bool TryValidatePendingSessionTargets(ApplyReport report)
+    {
+        return TryValidatePendingTargets(
+                OriginalObjectOperationKind.Modification,
+                _session.Modifications,
+                report)
+            && TryValidatePendingTargets(
+                OriginalObjectOperationKind.Deletion,
+                _session.Deletions,
+                report);
+    }
+
+    private bool TryValidatePendingTargets(
+        OriginalObjectOperationKind kind,
+        IEnumerable<FrameworkObjectData> operations,
+        ApplyReport report)
+    {
+        foreach (FrameworkObjectData operation in operations ?? [])
+        {
+            if (operation == null || WasImported(kind, operation))
+                continue;
+            if (!OriginalObjectIdentity.TryCreate(
+                operation.Scene,
+                operation.Path,
+                out OriginalObjectIdentity identity,
+                out string identityError))
+            {
+                report.Error(
+                    ReportCodes.OriginalObjectIdentityInvalid,
+                    operation.Id ?? "$",
+                    identityError);
+                return false;
+            }
+            if (!_catalog.TryGetByIdentity(identity, out _))
+            {
+                report.Error(
+                    ReportCodes.OriginalObjectOperationUnlocatable,
+                    identity.DisplayText,
+                    "The pending Original Object operation no longer resolves to the baseline object.");
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private OriginalObjectLiveState AuthoredLiveState(OriginalObjectIdentity identity)
@@ -2716,9 +2817,13 @@ internal sealed class OriginalObjectPage
             {
                 foreach (KeyValuePair<OriginalObjectIdentity, OriginalObjectLiveState> entry in _liveStates)
                 {
+                    if (!_page._catalog.TryGetByIdentity(
+                        entry.Key,
+                        out OriginalObjectCatalogEntry catalogEntry))
+                        continue;
                     if (_page._projector.TryRestore(
                         _page._frameworkLevelKey,
-                        entry.Key,
+                        catalogEntry.Target,
                         entry.Value,
                         report))
                         continue;

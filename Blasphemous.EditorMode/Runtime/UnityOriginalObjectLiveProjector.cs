@@ -45,6 +45,7 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
 
     public bool TryApplyModification(
         string frameworkLevelKey,
+        OriginalObjectTarget target,
         FrameworkObjectData modification,
         ApplyReport report,
         out OriginalObjectLiveState appliedState)
@@ -52,6 +53,14 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         appliedState = null;
         if (report == null)
             throw new ArgumentNullException(nameof(report));
+        if (target == null)
+        {
+            report.Error(
+                ReportCodes.OriginalObjectIdentityInvalid,
+                "$",
+                "Original Object baseline target is required.");
+            return false;
+        }
         if (modification == null)
         {
             report.Error(
@@ -62,16 +71,24 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         }
 
         string location = modification.Scene + ":" + modification.Path;
+        if (!string.Equals(modification.Scene, target.Identity.Scene, StringComparison.Ordinal)
+            || !string.Equals(modification.Path, target.Identity.Path, StringComparison.Ordinal))
+        {
+            report.Error(
+                ReportCodes.OriginalObjectIdentityInvalid,
+                target.DisplayText,
+                "The Original Object modification does not match the baseline target.");
+            return false;
+        }
         if (!TryResolve(
             frameworkLevelKey,
-            modification.Scene,
-            modification.Path,
-            out GameObject target,
+            target,
+            out GameObject gameObject,
             report))
             return false;
 
-        UnityOriginalObjectModifierTarget modifierTarget = new(target);
-        RuntimeOriginalObjectModifierSource source = new(target);
+        UnityOriginalObjectModifierTarget modifierTarget = new(gameObject);
+        RuntimeOriginalObjectModifierSource source = new(gameObject);
         OriginalObjectLiveState before;
         try
         {
@@ -111,7 +128,7 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
 
     public bool TryApplyDeletion(
         string frameworkLevelKey,
-        OriginalObjectIdentity identity,
+        OriginalObjectTarget target,
         OriginalObjectLiveState authoredState,
         ApplyReport report,
         out OriginalObjectLiveState appliedState)
@@ -119,7 +136,7 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         appliedState = null;
         if (report == null)
             throw new ArgumentNullException(nameof(report));
-        if (identity == null)
+        if (target == null)
         {
             report.Error(
                 ReportCodes.OriginalObjectIdentityInvalid,
@@ -131,19 +148,26 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         {
             report.Error(
                 ReportCodes.OriginalObjectDeletionInvalid,
-                identity.DisplayText,
+                target.DisplayText,
                 "Original Object recoverable authored state is required for deletion.");
+            return false;
+        }
+        if (!string.Equals(authoredState.ObjectKey, target.ObjectKey, StringComparison.Ordinal))
+        {
+            report.Error(
+                ReportCodes.OriginalObjectIdentityInvalid,
+                target.DisplayText,
+                "The recoverable deletion state belongs to a different Original Object.");
             return false;
         }
         if (!TryResolve(
             frameworkLevelKey,
-            identity.Scene,
-            identity.Path,
-            out GameObject target,
+            target,
+            out GameObject gameObject,
             report))
             return false;
 
-        UnityOriginalObjectModifierTarget modifierTarget = new(target);
+        UnityOriginalObjectModifierTarget modifierTarget = new(gameObject);
         OriginalObjectLiveState before = null;
         try
         {
@@ -160,7 +184,7 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         {
             report.Error(
                 ReportCodes.OriginalObjectApplyFailed,
-                identity.DisplayText,
+                target.DisplayText,
                 "Original Object deletion preview failed: " + exception.Message);
             if (before != null)
             {
@@ -172,7 +196,7 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
                 {
                     report.Error(
                         ReportCodes.OriginalObjectLiveRestoreFailed,
-                        identity.DisplayText,
+                        target.DisplayText,
                         "The previous live state could not be restored: " + restoreException.Message);
                 }
             }
@@ -201,38 +225,45 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
 
     public bool TryRestore(
         string frameworkLevelKey,
-        OriginalObjectIdentity identity,
+        OriginalObjectTarget target,
         OriginalObjectLiveState state,
         ApplyReport report)
     {
         if (report == null)
             throw new ArgumentNullException(nameof(report));
-        if (identity == null || state == null)
+        if (target == null || state == null)
         {
             report.Error(
                 ReportCodes.OriginalObjectLiveRestoreFailed,
-                identity == null ? "$" : identity.DisplayText,
+                target == null ? "$" : target.DisplayText,
                 "Original Object identity and recoverable live state are required.");
+            return false;
+        }
+        if (!string.Equals(state.ObjectKey, target.ObjectKey, StringComparison.Ordinal))
+        {
+            report.Error(
+                ReportCodes.OriginalObjectIdentityInvalid,
+                target.DisplayText,
+                "The recoverable live state belongs to a different Original Object.");
             return false;
         }
         if (!TryResolve(
             frameworkLevelKey,
-            identity.Scene,
-            identity.Path,
-            out GameObject target,
+            target,
+            out GameObject gameObject,
             report))
             return false;
 
         try
         {
-            new UnityOriginalObjectModifierTarget(target).RestoreState(state);
+            new UnityOriginalObjectModifierTarget(gameObject).RestoreState(state);
             return true;
         }
         catch (Exception exception)
         {
             report.Error(
                 ReportCodes.OriginalObjectLiveRestoreFailed,
-                identity.DisplayText,
+                target.DisplayText,
                 "Original Object live state could not be restored: " + exception.Message);
             return false;
         }
@@ -240,22 +271,40 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
 
     private static bool TryResolve(
         string frameworkLevelKey,
-        string scene,
-        string path,
-        out GameObject target,
+        OriginalObjectTarget target,
+        out GameObject gameObject,
         ApplyReport report)
     {
-        target = null;
-        string error;
+        gameObject = null;
+        string error = null;
         try
         {
-            if (UnityOriginalObjectPaths.TryResolveGameObject(
+            if (!UnityOriginalObjectPaths.TryResolveGameObject(
                 frameworkLevelKey,
-                scene,
-                path,
-                out target,
+                target.Identity.Scene,
+                target.Identity.Path,
+                out gameObject,
                 out error))
+            {
+                report.Error(
+                    ReportCodes.OriginalObjectApplyFailed,
+                    target.DisplayText,
+                    error ?? "Original Object target could not be resolved.");
+                return false;
+            }
+
+            if (string.Equals(
+                UnityOriginalObjectPaths.GetObjectKey(gameObject),
+                target.ObjectKey,
+                StringComparison.Ordinal))
                 return true;
+
+            gameObject = null;
+            report.Error(
+                ReportCodes.OriginalObjectUnaddressable,
+                target.DisplayText,
+                "The scene/path resolves to a different object than the Original Object captured in the baseline.");
+            return false;
         }
         catch (Exception exception)
         {
@@ -264,7 +313,7 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
 
         report.Error(
             ReportCodes.OriginalObjectApplyFailed,
-            scene + ":" + path,
+            target.DisplayText,
             error ?? "Original Object target could not be resolved.");
         return false;
     }
