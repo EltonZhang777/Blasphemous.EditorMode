@@ -177,6 +177,99 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
+    public void FailedSourceRetryPlacesAndExportsDistinctImportedAdditionId()
+    {
+        FrameworkObjectData preserved = new(
+            "logic",
+            "TRAPS/BELL",
+            CreatorFixtures.BellIronType,
+            "bell-iron-1",
+            FrameworkVector.Zero,
+            FrameworkVector.Zero,
+            FrameworkVector.One,
+            string.Empty,
+            Array.Empty<string>());
+        FrameworkFileResult file = new(
+            "D03Z02S06.json",
+            string.Empty,
+            new FrameworkLevelEdit(
+                new[] { preserved },
+                Array.Empty<FrameworkObjectData>(),
+                Array.Empty<FrameworkObjectData>()),
+            Array.Empty<FrameworkDiagnostic>());
+        RoomIdentity room;
+        string error;
+        Assert.True(
+            RoomIdentity.TryCreate("D03Z02S06", "D03Z02S06_LOGIC", out room, out error),
+            error);
+        LevelEditSessionImportResult imported = LevelEditSession.Import(
+            room,
+            file,
+            new[] { CreatorFixtures.BellIron },
+            sourceFailure: type => string.Equals(
+                type,
+                CreatorFixtures.BellIronType,
+                StringComparison.OrdinalIgnoreCase)
+                ? "Source was unavailable."
+                : null);
+        Assert.True(imported.Succeeded, imported.StatusMessage);
+        Assert.Empty(imported.Session.Placements);
+        FakeFactory factory = new();
+        ContentCatalog catalog = ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron });
+        RuntimePlacementManager manager = new(imported.Session, catalog, factory);
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[] { new RuntimeCreatorRegistryEntry(CreatorFixtures.BellIronType, true, true) });
+        object source = new();
+        int sourceReads = 0;
+        CreatorCatalogController controller = new(
+            inventory,
+            _ =>
+            {
+                sourceReads++;
+                return sourceReads <= 2
+                    ? CreatorSourceProbeResult.NotLoaded()
+                    : CreatorSourceProbe.Inspect(() => source);
+            });
+        Assert.True(controller.TrySelect(CreatorFixtures.BellIronType));
+        Assert.True(controller.TryFailNextSourceLoad(
+            "Source was unavailable.",
+            out string failedType));
+        Assert.Equal(CreatorFixtures.BellIronType, failedType);
+        Assert.Equal(CreatorCatalogSourceState.Failed, controller.GetSourceState(failedType));
+
+        Assert.True(controller.TrySelect(CreatorFixtures.BellIronType));
+        Assert.True(controller.TryBeginNextSourceLoad(out string retryType, out int generation));
+        Assert.Equal(CreatorFixtures.BellIronType, retryType);
+        Assert.True(controller.CompleteSourceLoad(retryType, generation, true, null));
+        controller.SetPlacementReady(true);
+        Assert.True(controller.PlaceAvailable);
+
+        PlacementRecord placement = null;
+        ApplyReport placementReport = new();
+        CreatorCatalogActionRouter router = new(
+            controller,
+            catalog,
+            (type, retrySource) => manager.TryPlace(
+                type,
+                PlacementTransform.Default,
+                null,
+                string.Empty,
+                retrySource,
+                placementReport,
+                out placement));
+
+        Assert.True(router.TryPlaceSelected(out ApplyReport actionReport), placementReport.ToSummary("place"));
+        Assert.Null(actionReport);
+        Assert.NotNull(placement);
+
+        Assert.Equal("bell-iron-2", placement.Id);
+        FrameworkLevelEdit exported = imported.Session.BuildExportDocument();
+        Assert.Equal(
+            new[] { "bell-iron-1", "bell-iron-2" },
+            exported.Additions.Select(addition => addition.Id));
+    }
+
+    [Fact]
     public void Transform_and_property_failures_leave_previous_values_intact()
     {
         CreatorMetadata creator = new CreatorMetadata(

@@ -1,5 +1,6 @@
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Framework;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -1180,5 +1181,7 @@ internal sealed class RuntimePlacementManager
             yield return placement.Id;
         foreach (string id in _projections.Keys)
             yield return id;
+        foreach (FrameworkObjectData addition in _session.ImportedDocument.Additions)
+            yield return addition.Id;
     }
 }
