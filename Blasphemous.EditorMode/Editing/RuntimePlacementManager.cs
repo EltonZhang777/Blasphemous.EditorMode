@@ -570,16 +570,16 @@ internal sealed class RuntimePlacementManager
             return false;
 
         PlacementRecord changed = current.WithTransform(transform);
-        if (!handle.TryApply(changed, out string error))
+        if (!TryCommitAndApplyPlacement(
+            before,
+            current,
+            changed,
+            id,
+            handle,
+            "Runtime projection rejected the transform.",
+            "Runtime projection threw ",
+            report))
         {
-            RestoreRuntime(handle, current, report);
-            report.Error(ReportCodes.RuntimeApplyFailed, id, error ?? "Runtime projection rejected the transform.");
-            return false;
-        }
-
-        if (!_session.TryReplacePlacement(changed, report))
-        {
-            RestoreRuntime(handle, current, report);
             return false;
         }
 
@@ -636,16 +636,16 @@ internal sealed class RuntimePlacementManager
             properties.Add(serialized);
 
         PlacementRecord changed = current.WithProperties(properties);
-        if (!handle.TryApply(changed, out error))
+        if (!TryCommitAndApplyPlacement(
+            before,
+            current,
+            changed,
+            id,
+            handle,
+            "Runtime projection rejected the property.",
+            "Runtime projection threw ",
+            report))
         {
-            RestoreRuntime(handle, current, report);
-            report.Error(ReportCodes.RuntimeApplyFailed, id, error ?? "Runtime projection rejected the property.");
-            return false;
-        }
-
-        if (!_session.TryReplacePlacement(changed, report))
-        {
-            RestoreRuntime(handle, current, report);
             return false;
         }
 
@@ -682,35 +682,16 @@ internal sealed class RuntimePlacementManager
         }
 
         PlacementRecord changed = current.WithProperties(properties);
-        bool applied;
-        string error;
-        try
+        if (!TryCommitAndApplyPlacement(
+            before,
+            current,
+            changed,
+            id,
+            handle,
+            "Runtime projection rejected the properties.",
+            "Runtime modifier threw ",
+            report))
         {
-            applied = handle.TryApply(changed, out error);
-        }
-        catch (Exception exception)
-        {
-            RestoreRuntime(handle, current, report);
-            report.Error(
-                ReportCodes.RuntimeApplyFailed,
-                id,
-                "Runtime modifier threw " + exception.GetType().Name + ": " + exception.Message);
-            return false;
-        }
-
-        if (!applied)
-        {
-            RestoreRuntime(handle, current, report);
-            report.Error(
-                ReportCodes.RuntimeApplyFailed,
-                id,
-                error ?? "Runtime projection rejected the properties.");
-            return false;
-        }
-
-        if (!_session.TryReplacePlacement(changed, report))
-        {
-            RestoreRuntime(handle, current, report);
             return false;
         }
 
@@ -1036,6 +1017,65 @@ internal sealed class RuntimePlacementManager
 
             _projections[projection.Key] = handle;
         }
+    }
+
+    private bool TryCommitAndApplyPlacement(
+        PlacementManagerSnapshot before,
+        PlacementRecord current,
+        PlacementRecord changed,
+        string location,
+        IRuntimePlacementHandle handle,
+        string rejectionMessage,
+        string exceptionMessagePrefix,
+        ApplyReport report)
+    {
+        if (!_session.TryReplacePlacement(changed, report))
+            return false;
+
+        bool applied;
+        string error;
+        try
+        {
+            applied = handle.TryApply(changed, out error);
+        }
+        catch (Exception exception)
+        {
+            RestoreFailedPlacementMutation(before, current, handle, report);
+            report.Error(
+                ReportCodes.RuntimeApplyFailed,
+                location,
+                exceptionMessagePrefix + exception.GetType().Name + ": " + exception.Message);
+            return false;
+        }
+
+        if (!applied)
+        {
+            RestoreFailedPlacementMutation(before, current, handle, report);
+            report.Error(
+                ReportCodes.RuntimeApplyFailed,
+                location,
+                error ?? rejectionMessage);
+            return false;
+        }
+
+        return true;
+    }
+
+    private void RestoreFailedPlacementMutation(
+        PlacementManagerSnapshot before,
+        PlacementRecord current,
+        IRuntimePlacementHandle handle,
+        ApplyReport report)
+    {
+        _session.RestorePlacements(before.Placements, before.State, report);
+        Selected = null;
+        if (before.SelectedId != null
+            && _session.TryGetPlacement(before.SelectedId, out PlacementRecord selected))
+        {
+            Selected = selected;
+        }
+
+        RestoreRuntime(handle, current, report);
     }
 
     private static void RestoreRuntime(

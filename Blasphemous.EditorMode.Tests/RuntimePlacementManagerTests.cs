@@ -355,6 +355,147 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
+    public void PlacementMutationsCommitTheSessionRecordBeforeRuntimeApply()
+    {
+        CreatorMetadata creator = new CreatorMetadata(
+            "limited",
+            "Limited",
+            "Test",
+            CreatorOrigin.Architect,
+            "scene",
+            "path",
+            TransformCapabilities.Position,
+            new[] { new CreatorPropertyDefinition("count", CreatorPropertyType.Integer) });
+        LevelEditSession session = CreateSession();
+        FakeFactory factory = new FakeFactory();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { creator }),
+            factory);
+        ApplyReport report = new ApplyReport();
+        Assert.True(manager.TryPlace(creator.Type, PlacementTransform.Default, null, report, out PlacementRecord placement));
+
+        FakeHandle handle = factory.Created[0];
+        List<PlacementRecord> observed = [];
+        handle.ApplyObserver = applied =>
+        {
+            observed.Add(session.TryGetPlacement(applied.Id, out PlacementRecord committed)
+                ? committed
+                : null);
+        };
+
+        PlacementTransform moved = new PlacementTransform(1f, 2f, 0f, 0f, 0f, 0f, 1f, 1f, 1f);
+        int undoCount = manager.History.UndoCount;
+        report = new ApplyReport();
+        Assert.True(manager.TryMove(placement.Id, moved, report), report.ToSummary("transform"));
+        Assert.Equal(undoCount + 1, manager.History.UndoCount);
+        Assert.Equal(0, manager.History.RedoCount);
+        Assert.Equal(1, report.AppliedCount);
+        Assert.False(report.HasErrors);
+        Assert.False(report.IsPartial);
+        PlacementRecord observedTransform = Assert.Single(observed);
+        Assert.Equal(moved, observedTransform.Transform);
+        Assert.Same(observedTransform, manager.Selected);
+        observed.Clear();
+
+        undoCount = manager.History.UndoCount;
+        report = new ApplyReport();
+        Assert.True(manager.TrySetProperty(placement.Id, "count", "42", report), report.ToSummary("property"));
+        Assert.Equal(undoCount + 1, manager.History.UndoCount);
+        Assert.Equal(0, manager.History.RedoCount);
+        Assert.Equal(1, report.AppliedCount);
+        Assert.False(report.HasErrors);
+        Assert.False(report.IsPartial);
+        PlacementRecord observedProperty = Assert.Single(observed);
+        Assert.Contains("count=42", observedProperty.Properties);
+        Assert.Same(observedProperty, manager.Selected);
+        observed.Clear();
+
+        undoCount = manager.History.UndoCount;
+        report = new ApplyReport();
+        Assert.True(manager.TryApplyProperties(placement.Id, "count=7", report), report.ToSummary("properties"));
+        Assert.Equal(undoCount + 1, manager.History.UndoCount);
+        Assert.Equal(0, manager.History.RedoCount);
+        Assert.Equal(1, report.AppliedCount);
+        Assert.False(report.HasErrors);
+        Assert.False(report.IsPartial);
+        PlacementRecord observedProperties = Assert.Single(observed);
+        Assert.Equal(new[] { "count=7" }, observedProperties.Properties);
+        Assert.Same(observedProperties, manager.Selected);
+    }
+
+    [Theory]
+    [InlineData(PlacementMutationKind.Transform, false)]
+    [InlineData(PlacementMutationKind.Transform, true)]
+    [InlineData(PlacementMutationKind.Property, false)]
+    [InlineData(PlacementMutationKind.Property, true)]
+    [InlineData(PlacementMutationKind.RawProperties, false)]
+    [InlineData(PlacementMutationKind.RawProperties, true)]
+    public void FailedPlacementMutationRestoresPriorSessionRuntimeSelectionStateAndHistory(
+        PlacementMutationKind mutation,
+        bool throwOnApply)
+    {
+        CreatorMetadata creator = new CreatorMetadata(
+            "limited",
+            "Limited",
+            "Test",
+            CreatorOrigin.Architect,
+            "scene",
+            "path",
+            TransformCapabilities.Position,
+            new[] { new CreatorPropertyDefinition("count", CreatorPropertyType.Integer) });
+        LevelEditSession session = CreateSession();
+        FakeFactory factory = new FakeFactory();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { creator }),
+            factory);
+        ApplyReport setup = new ApplyReport();
+        Assert.True(manager.TryPlace(creator.Type, PlacementTransform.Default, null, setup, out PlacementRecord selected));
+        Assert.True(manager.TryPlace(creator.Type, PlacementTransform.Default, null, setup, out PlacementRecord target));
+        Assert.True(session.TryGetPlacement(target.Id, out PlacementRecord priorTarget));
+        Assert.True(manager.TrySelect(selected.Id, setup, out _));
+        session.SetState(LevelEditSessionState.Clean, new ApplyReport());
+        int undoCount = manager.History.UndoCount;
+        int redoCount = manager.History.RedoCount;
+        FakeHandle handle = factory.Created[1];
+        if (throwOnApply)
+            handle.ThrowNextApplyAfterMutation = true;
+        else
+            handle.FailNextApplyAfterMutation = true;
+        ApplyReport report = new ApplyReport();
+
+        Assert.False(ApplyMutation(manager, target.Id, mutation, report));
+
+        Assert.True(session.TryGetPlacement(target.Id, out PlacementRecord restored));
+        Assert.Equal(priorTarget, restored);
+        Assert.Equal(priorTarget, handle.AppliedPlacement);
+        Assert.Equal(LevelEditSessionState.Clean, session.State);
+        Assert.Equal(selected.Id, manager.Selected.Id);
+        Assert.Equal(undoCount, manager.History.UndoCount);
+        Assert.Equal(redoCount, manager.History.RedoCount);
+        ApplyReportEntry failure = Assert.Single(
+            report.Entries,
+            entry => entry.Code == ReportCodes.RuntimeApplyFailed);
+        Assert.Equal(ApplySeverity.Error, failure.Severity);
+        Assert.Equal(target.Id, failure.Location);
+        if (throwOnApply)
+        {
+            string prefix = mutation == PlacementMutationKind.RawProperties
+                ? "Runtime modifier threw "
+                : "Runtime projection threw ";
+            Assert.Equal(
+                prefix + "InvalidOperationException: injected apply exception after partial mutation",
+                failure.Message);
+        }
+        else
+        {
+            Assert.Equal("injected apply failure after partial mutation", failure.Message);
+        }
+        Assert.DoesNotContain(report.Entries, entry => entry.Code == ReportCodes.RuntimeRollbackFailed);
+    }
+
+    [Fact]
     public void Apply_properties_accepts_exact_three_line_acceptance_input()
     {
         CreatorMetadata creator = new CreatorMetadata(
@@ -659,14 +800,21 @@ public sealed class RuntimePlacementManagerTests
         Assert.Equal(new[] { "x=1" }, placement.Properties);
         Assert.Equal(state, session.State);
         Assert.Equal(undoCount, manager.History.UndoCount);
-        Assert.Contains(
-            report.Entries,
-            entry => entry.Code == "RUNTIME_APPLY_FAILED" && entry.Location == placement.Id);
-        ApplyReportEntry rollback = Assert.Single(
-            report.Entries,
-            entry => entry.Code == "RUNTIME_ROLLBACK_FAILED");
+        Assert.Equal(2, report.Entries.Count);
+        ApplyReportEntry rollback = report.Entries[0];
+        Assert.Equal(ApplySeverity.Error, rollback.Severity);
+        Assert.Equal(ReportCodes.RuntimeRollbackFailed, rollback.Code);
         Assert.Equal(placement.Id, rollback.Location);
-        Assert.Contains("InvalidOperationException", rollback.Message);
+        Assert.Equal(
+            "Runtime rollback threw InvalidOperationException: injected apply exception after partial mutation",
+            rollback.Message);
+        ApplyReportEntry failure = report.Entries[1];
+        Assert.Equal(ApplySeverity.Error, failure.Severity);
+        Assert.Equal(ReportCodes.RuntimeApplyFailed, failure.Code);
+        Assert.Equal(placement.Id, failure.Location);
+        Assert.Equal(
+            "Runtime modifier threw InvalidOperationException: injected apply exception after partial mutation",
+            failure.Message);
     }
 
     [Fact]
@@ -1109,6 +1257,29 @@ public sealed class RuntimePlacementManagerTests
         return result.Session;
     }
 
+    private static bool ApplyMutation(
+        RuntimePlacementManager manager,
+        string id,
+        PlacementMutationKind mutation,
+        ApplyReport report)
+    {
+        if (mutation == PlacementMutationKind.Transform)
+        {
+            return manager.TryMove(
+                id,
+                new PlacementTransform(1f, 2f, 0f, 0f, 0f, 0f, 1f, 1f, 1f),
+                report);
+        }
+
+        if (mutation == PlacementMutationKind.Property)
+            return manager.TrySetProperty(id, "count", "7", report);
+
+        if (mutation == PlacementMutationKind.RawProperties)
+            return manager.TryApplyProperties(id, "count=7", report);
+
+        throw new ArgumentOutOfRangeException(nameof(mutation));
+    }
+
     private static FrameworkFileResult CreateEmptyFile()
     {
         string directory = System.IO.Path.Combine(
@@ -1120,6 +1291,13 @@ public sealed class RuntimePlacementManagerTests
         FrameworkFileResult result = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
         System.IO.Directory.Delete(directory, true);
         return result;
+    }
+
+    public enum PlacementMutationKind
+    {
+        Transform,
+        Property,
+        RawProperties
     }
 
     private static string[] ExportedProperties(string path, string placementId)
@@ -1268,6 +1446,7 @@ public sealed class RuntimePlacementManagerTests
         internal bool FailNextApplyAfterMutation;
         internal bool ThrowNextApplyAfterMutation;
         internal bool ThrowOnApply;
+        internal Action<PlacementRecord> ApplyObserver;
         internal PlacementRecord AppliedPlacement { get; private set; }
 
         public bool TryApply(PlacementRecord placement, out string error)
@@ -1281,6 +1460,7 @@ public sealed class RuntimePlacementManagerTests
 
             ApplyCount++;
             AppliedPlacement = placement;
+            ApplyObserver?.Invoke(placement);
             if (ThrowOnApply || ThrowNextApplyAfterMutation)
             {
                 ThrowNextApplyAfterMutation = false;
