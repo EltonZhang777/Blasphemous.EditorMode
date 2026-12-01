@@ -167,13 +167,13 @@ internal sealed class CreatorCatalogActionRouter
     internal Exception ClearPreview()
     {
         PreviewInstance preview = _preview;
-        _preview = null;
         if (preview == null)
             return null;
 
         try
         {
             preview.Dispose();
+            _preview = null;
             return null;
         }
         catch (Exception exception)

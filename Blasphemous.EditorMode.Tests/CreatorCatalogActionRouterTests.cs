@@ -32,6 +32,61 @@ public sealed class CreatorCatalogActionRouterTests
     }
 
     [Fact]
+    public void Failed_preview_cleanup_keeps_ownership_and_a_later_clear_retries()
+    {
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[]
+            {
+                new RuntimeCreatorRegistryEntry("first", true, true),
+                new RuntimeCreatorRegistryEntry("second", true, true)
+            });
+        object source = new();
+        CreatorCatalogController controller = new(
+            inventory,
+            _ => CreatorSourceProbe.Inspect(() => source));
+        int cleanupAttempts = 0;
+        int followAttempts = 0;
+        ContentCatalog catalog = ContentCatalog.FromInventory(
+            inventory,
+            sourcePreviewFactory: (metadata, _) => new PreviewInstance(
+                metadata,
+                () =>
+                {
+                    cleanupAttempts++;
+                    if (cleanupAttempts == 1)
+                        throw new InvalidOperationException("Preview cleanup failed.");
+                },
+                () => followAttempts++));
+        CreatorCatalogActionRouter router = new(
+            controller,
+            catalog,
+            (_, _) => true);
+        Assert.True(router.TrySelect("first", out _));
+        Assert.True(router.TryPreviewSelected(out ApplyReport previewReport), previewReport?.ToSummary("preview"));
+        PreviewInstance preview = router.Preview;
+        Assert.NotNull(preview);
+        router.FollowPreview();
+        Assert.Equal(1, followAttempts);
+
+        Assert.True(router.TrySelect("second", out ApplyReport selectReport), selectReport?.ToSummary("select"));
+
+        Assert.Contains(selectReport.Entries, entry => entry.Code == ReportCodes.PreviewFailed);
+        Assert.Same(preview, router.Preview);
+        Assert.False(preview.IsDisposed);
+        router.FollowPreview();
+        Assert.Equal(2, followAttempts);
+        Assert.Equal(1, cleanupAttempts);
+
+        Assert.Null(router.ClearPreview());
+
+        Assert.Null(router.Preview);
+        Assert.True(preview.IsDisposed);
+        Assert.Equal(2, cleanupAttempts);
+        router.FollowPreview();
+        Assert.Equal(2, followAttempts);
+    }
+
+    [Fact]
     public void Place_without_preview_places_the_selected_creator()
     {
         CreatorCatalogActionRouter router = CreateRouter(

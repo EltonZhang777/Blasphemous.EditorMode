@@ -33,11 +33,10 @@ internal sealed class PreviewInstance : IDisposable
         if (IsDisposed)
             return;
 
+        _dispose?.Invoke();
         IsDisposed = true;
-        Action dispose = _dispose;
         _dispose = null;
         _followCursor = null;
-        dispose?.Invoke();
     }
 }
 
