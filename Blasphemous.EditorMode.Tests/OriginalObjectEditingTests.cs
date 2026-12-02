@@ -3152,6 +3152,51 @@ public sealed class OriginalObjectEditingTests
     }
 
     [Fact]
+    public void Unavailable_modifier_property_edits_reject_a_same_path_replacement_without_committing()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[{\"scene\":\"decoration\",\"path\":\"DECORATION/HERO\",\"type\":\"unknown-modifier\",\"id\":\"imported-id\",\"position\":{\"x\":1,\"y\":2,\"z\":3},\"rotation\":{\"x\":4,\"y\":5,\"z\":6},\"scale\":{\"x\":1,\"y\":1,\"z\":1},\"condition\":\"\",\"properties\":[\"old=1\"]}],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            projector.UnavailableModifierTypes.Add("unknown-modifier");
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+            projector.ResolveAs("decoration", "DECORATION/HERO", "replacement");
+            LevelEditSessionState stateBefore = result.Session.State;
+
+            ApplyReport report = new();
+            bool applied = result.Pages.OriginalObjects.TryApplySelectedProperties(
+                "replacement=1",
+                report);
+
+            Assert.False(applied);
+            Assert.Equal(stateBefore, result.Session.State);
+            Assert.Equal(
+                new[] { "old=1" },
+                Assert.Single(result.Session.Modifications).Properties);
+            Assert.Empty(projector.AppliedModifications);
+            Assert.False(result.Pages.OriginalObjects.History.CanUndo);
+            Assert.Contains(
+                report.Entries,
+                entry => entry.Code == ReportCodes.OriginalObjectUnaddressable
+                    && entry.Message.IndexOf("different object", StringComparison.OrdinalIgnoreCase) >= 0);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
     public void Unavailable_modifier_delete_undo_redo_restores_imported_live_state()
     {
         string directory = MakeDirectory();
@@ -3618,6 +3663,14 @@ public sealed class OriginalObjectEditingTests
         public bool IsModifierAvailable(string type)
         {
             return !UnavailableModifierTypes.Contains(type);
+        }
+
+        public bool TryValidateTarget(
+            string frameworkLevelKey,
+            OriginalObjectTarget target,
+            ApplyReport report)
+        {
+            return TryValidateTarget(target, report);
         }
 
         public bool TryApplyModification(

@@ -1233,6 +1233,12 @@ internal sealed class OriginalObjectPage
         OriginalObjectPageSnapshot before = CaptureSnapshot(_selected.Identity);
         bool modifierAvailable = _projector.IsModifierAvailable(current.Type);
         OriginalObjectLiveState appliedState = null;
+        if (!modifierAvailable
+            && !_projector.TryValidateTarget(
+                _frameworkLevelKey,
+                _selected.Target,
+                report))
+            return false;
         if (modifierAvailable
             && !_projector.TryApplyModification(
                 _frameworkLevelKey,

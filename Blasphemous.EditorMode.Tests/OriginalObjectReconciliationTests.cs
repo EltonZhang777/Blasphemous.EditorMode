@@ -1019,6 +1019,14 @@ public sealed class OriginalObjectReconciliationTests
             return true;
         }
 
+        public bool TryValidateTarget(
+            string frameworkLevelKey,
+            OriginalObjectTarget target,
+            ApplyReport report)
+        {
+            return TryValidateTarget(target, report);
+        }
+
         public bool TryApplyModification(
             string frameworkLevelKey,
             OriginalObjectTarget target,

@@ -43,6 +43,29 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         return RuntimeOriginalObjectModifierSource.IsModifierAvailable(type);
     }
 
+    public bool TryValidateTarget(
+        string frameworkLevelKey,
+        OriginalObjectTarget target,
+        ApplyReport report)
+    {
+        if (report == null)
+            throw new ArgumentNullException(nameof(report));
+        if (target == null)
+        {
+            report.Error(
+                ReportCodes.OriginalObjectIdentityInvalid,
+                "$",
+                "Original Object baseline target is required.");
+            return false;
+        }
+
+        return TryResolve(
+            frameworkLevelKey,
+            target,
+            out _,
+            report);
+    }
+
     public bool TryApplyModification(
         string frameworkLevelKey,
         OriginalObjectTarget target,

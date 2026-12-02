@@ -75,6 +75,11 @@ internal interface IOriginalObjectLiveProjector
 {
     bool IsModifierAvailable(string type);
 
+    bool TryValidateTarget(
+        string frameworkLevelKey,
+        OriginalObjectTarget target,
+        ApplyReport report);
+
     bool TryApplyModification(
         string frameworkLevelKey,
         OriginalObjectTarget target,
