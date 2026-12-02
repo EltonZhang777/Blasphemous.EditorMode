@@ -41,6 +41,21 @@ public sealed class EditorActivationPolicyTests
     }
 
     [Fact]
+    public void A_report_cleared_during_room_transition_cannot_reopen_recovery()
+    {
+        ApplyReportSurface reportSurface = PublishActionableImportReport();
+        reportSurface.Clear();
+
+        Assert.Equal(
+            EditorActivationDecision.RejectedRoomOverlay,
+            EditorActivationPolicy.Decide(
+                hasLevelEditSession: false,
+                hasPlacementManager: false,
+                hasActionableReport: reportSurface.HasActionableMessage,
+                hasWidget: true));
+    }
+
+    [Fact]
     public void Actionable_report_with_a_pending_widget_selects_recovery_without_mutating_editor()
     {
         Assert.Equal(

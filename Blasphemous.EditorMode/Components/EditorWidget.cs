@@ -592,13 +592,10 @@ internal class EditorWidget : MonoBehaviour
         transform.SetAsLastSibling();
     }
 
-    internal void HideRecoveryReport()
+    internal void HideEditorSurface()
     {
         _recoveryOnly = false;
-        if (_recoveryRoot != null)
-        {
-            _recoveryRoot.gameObject.SetActive(false);
-        }
+        SetRecoveryVisibility(false);
 
         if (gameObject.activeSelf)
         {
@@ -609,6 +606,7 @@ internal class EditorWidget : MonoBehaviour
     internal void ShowEditorSurface()
     {
         _recoveryOnly = false;
+        SetRecoveryVisibility(false);
         if (gameObject.activeSelf)
         {
             gameObject.SetActive(false);

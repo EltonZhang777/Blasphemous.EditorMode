@@ -11,6 +11,14 @@ internal sealed class ApplyReportSurface
     internal string ActionableMessage { get; private set; }
     internal bool HasActionableMessage { get { return !string.IsNullOrEmpty(ActionableMessage); } }
 
+    internal void Clear()
+    {
+        LastReport = null;
+        LastOperation = null;
+        UiText = string.Empty;
+        ActionableMessage = null;
+    }
+
     internal bool ClearOperation(string operation)
     {
         if (!string.Equals(LastOperation, operation, StringComparison.Ordinal))
@@ -18,10 +26,7 @@ internal sealed class ApplyReportSurface
             return false;
         }
 
-        LastReport = null;
-        LastOperation = null;
-        UiText = string.Empty;
-        ActionableMessage = null;
+        Clear();
         return true;
     }
 

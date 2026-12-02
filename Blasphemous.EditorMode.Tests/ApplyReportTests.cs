@@ -215,6 +215,22 @@ public sealed class ApplyReportTests
     }
 
     [Fact]
+    public void Clearing_the_surface_discards_a_previous_rooms_actionable_report()
+    {
+        ApplyReport report = new ApplyReport();
+        report.Error("JSON_SYNTAX", "D03Z01S02.json", "Malformed JSON.");
+        ApplyReportSurface surface = new ApplyReportSurface();
+        surface.Publish("Room import", report);
+
+        surface.Clear();
+
+        Assert.Null(surface.LastReport);
+        Assert.Null(surface.LastOperation);
+        Assert.Equal(string.Empty, surface.UiText);
+        Assert.False(surface.HasActionableMessage);
+    }
+
+    [Fact]
     public void Clearing_property_diagnostics_does_not_remove_an_unrelated_report()
     {
         ApplyReportSurface surface = new ApplyReportSurface();

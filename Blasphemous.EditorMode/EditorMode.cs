@@ -65,10 +65,11 @@ internal class EditorMode : BlasMod
         return _editorGuard.TryResumeGameplay(out error);
     }
 
-    private static bool _isStartingEditorWidget = false;
+    private bool _isStartingEditorWidget;
     private bool _verboseDiagnostics;
     private BlasphemousLifecycleBridge _lifecycleBridge;
     private EditorModeGuard _editorGuard;
+    private EditorRecoverySession _recoverySession;
     private ApplyReportPublisher _reportPublisher;
     private UnityRuntimePlacementFactory _runtimeFactory;
     private RoomOverlayReconciler _overlayReconciler;
@@ -77,9 +78,10 @@ internal class EditorMode : BlasMod
     private bool _originalObjectBaselineSubscribed;
     private Coroutine _roomPreparation;
     private Coroutine _creatorPreload;
+    private Coroutine _editorWidgetCreation;
     private bool _creatorPreloadStarted;
     private bool _pickAfterCandidateChoice;
-    private bool _showRecoveryReportAfterWidgetCreation;
+    private int _presentationEpoch;
     private PreviewInstance _preview;
     private IOriginalObjectLiveProjector _originalObjectLiveProjector;
 
@@ -127,6 +129,7 @@ internal class EditorMode : BlasMod
         _editorGuard = new EditorModeGuard(
             BlasphemousEditorRuntimeState.Capture,
             BlasphemousEditorRuntimeState.Apply);
+        _recoverySession = new EditorRecoverySession(_editorGuard, CreateEditorState);
         _lifecycleBridge = new BlasphemousLifecycleBridge(
             OnRoomLoaded,
             OnRoomUnloaded);
@@ -249,7 +252,10 @@ internal class EditorMode : BlasMod
             _originalObjectBaselineSubscribed = false;
         }
         _originalObjectBaseline = null;
-        ExitEditorMode();
+        _presentationEpoch++;
+        _recoverySession?.CancelDeferred();
+        CancelEditorWidgetCreation();
+        ExitEditorMode(hideOnFailure: true);
         DisposePreview();
         ClearRoomOverlay(roomUnloading: true);
     }
@@ -285,11 +291,6 @@ internal class EditorMode : BlasMod
             PlacementManager != null,
             hasActionableReport,
             EditorWidget != null);
-        if (activation != EditorActivationDecision.ShowRecoveryReport)
-        {
-            _showRecoveryReportAfterWidgetCreation = false;
-        }
-
         if (activation == EditorActivationDecision.ShowRecoveryReport)
         {
             _lifecycleBridge.EndEditing();
@@ -334,45 +335,90 @@ internal class EditorMode : BlasMod
 
     private void ShowRecoveryReport()
     {
-        EditorWidget widget = EditorWidget;
-        if (widget == null)
-        {
-            _showRecoveryReportAfterWidgetCreation = true;
-            SafeCreateEditorAfterDelay(1.5f);
-            return;
-        }
-
-        _showRecoveryReportAfterWidgetCreation = false;
         if (ReportSurface == null || !ReportSurface.HasActionableMessage)
         {
             return;
         }
 
-        widget.ShowRecoveryReport(ReportSurface.UiText, ReportSurface.ActionableMessage);
+        if (!_recoverySession.TryBegin(
+                EditorWidget != null,
+                out bool showNow,
+                out string error))
+        {
+            ModLog.Warn(error);
+            return;
+        }
+
+        if (showNow)
+        {
+            ShowRecoveryReportToWidget();
+            return;
+        }
+
+        if (SafeCreateEditorAfterDelay(1.5f))
+            return;
+
+        if (!_recoverySession.TryEnd(out error))
+            ModLog.Error(error);
+        ModLog.Warn("The recovery report could not be shown because the editor widget is unavailable.");
+    }
+
+    private void ShowRecoveryReportToWidget()
+    {
+        EditorWidget widget = EditorWidget;
+        if (widget == null)
+        {
+            if (!_recoverySession.TryEnd(out string error))
+                ModLog.Error(error);
+            ModLog.Warn("The recovery report could not be shown because the editor widget is unavailable.");
+            return;
+        }
+
+        if (ReportSurface == null || !ReportSurface.HasActionableMessage)
+        {
+            ExitEditorMode();
+            return;
+        }
+
+        try
+        {
+            widget.ShowRecoveryReport(ReportSurface.UiText, ReportSurface.ActionableMessage);
+        }
+        catch (System.Exception exception)
+        {
+            bool restored = _recoverySession.TryEnd(out string error);
+            if (!restored)
+                ModLog.Error(error);
+            else
+                widget.HideEditorSurface();
+            ModLog.Error("Recovery report activation failed: " + exception.Message);
+        }
     }
 
     internal void DismissRecoveryReport()
     {
-        EditorWidget widget = EditorWidget;
-        if (widget != null)
-        {
-            widget.HideRecoveryReport();
-        }
+        ExitEditorMode();
     }
 
-    private void ExitEditorMode()
+    private void ExitEditorMode(bool hideOnFailure = false)
     {
-        if (!_editorGuard.TryExit(out string error))
+        _recoverySession?.CancelDeferred();
+        bool exited = _recoverySession != null && _recoverySession.IsActive
+            ? _recoverySession.TryEnd(out string error)
+            : _editorGuard.TryExit(out error);
+        if (!exited)
         {
             ModLog.Error(error);
-            return;
+            if (!hideOnFailure)
+                return;
         }
 
+        CancelEditorWidgetCreation();
         DisposePreview();
         _lifecycleBridge.EndEditing();
         EditorWidget widget = EditorWidget;
         if (widget != null)
-            widget.gameObject.SetActive(false);
+            widget.HideEditorSurface();
     }
 
     internal LevelEditSessionExportResult ExportCurrentRoom()
@@ -1028,9 +1074,13 @@ internal class EditorMode : BlasMod
 
     private void OnRoomUnloaded(RoomIdentity room)
     {
-        ExitEditorMode();
+        _presentationEpoch++;
+        _recoverySession?.CancelDeferred();
+        CancelEditorWidgetCreation();
+        ExitEditorMode(hideOnFailure: true);
         DisposePreview();
         ClearRoomOverlay(roomUnloading: true);
+        _reportPublisher?.Surface.Clear();
         ModLog.Info("Room Overlay cleared: " + room.FrameworkLevelKey);
     }
 
@@ -1343,29 +1393,77 @@ internal class EditorMode : BlasMod
         return obj;
     }
 
-    private IEnumerator DelayAndCreateEditorGameObjectCoroutine(float delaySeconds)
+    private IEnumerator DelayAndCreateEditorGameObjectCoroutine(
+        float delaySeconds,
+        int pendingPresentationEpoch)
     {
         _isStartingEditorWidget = true;
-        yield return new WaitForSeconds(delaySeconds);
-        EditorWidget = CreateEditorGameObject().GetComponent<EditorWidget>();
-        _isStartingEditorWidget = false;
-        if (_showRecoveryReportAfterWidgetCreation)
+        try
         {
-            ShowRecoveryReport();
+            yield return new WaitForSecondsRealtime(delaySeconds);
+            if (_presentationEpoch != pendingPresentationEpoch
+                || _lifecycleBridge == null
+                || _lifecycleBridge.CurrentRoom == null)
+            {
+                yield break;
+            }
+
+            System.Exception failure = null;
+            try
+            {
+                if (EditorWidget == null)
+                    EditorWidget = CreateEditorGameObject().GetComponent<EditorWidget>();
+
+                _editorWidgetCreation = null;
+                if (_recoverySession.TryPresentDeferred())
+                    ShowRecoveryReportToWidget();
+            }
+            catch (System.Exception exception)
+            {
+                failure = exception;
+            }
+
+            _editorWidgetCreation = null;
+            if (failure != null)
+            {
+                ModLog.Error("Editor Mode widget creation failed: " + failure.Message);
+                ExitEditorMode(hideOnFailure: true);
+            }
+        }
+        finally
+        {
+            _isStartingEditorWidget = false;
+            _editorWidgetCreation = null;
         }
     }
 
-    private void SafeCreateEditorAfterDelay(float delaySeconds)
+    private bool SafeCreateEditorAfterDelay(float delaySeconds)
     {
+        if (EditorWidget != null
+            || _editorWidgetCreation != null
+            || _isStartingEditorWidget)
+        {
+            return true;
+        }
+
         if (UIController.instance == null)
         {
             ModLog.Warn("Editor Mode widget creation deferred because UI Framework is not ready.");
-            return;
+            return false;
         }
 
-        if ((EditorWidget == null || GameObject.Find("Editor Widget") == null) && !_isStartingEditorWidget)
-        {
-            UIController.instance.StartCoroutine(DelayAndCreateEditorGameObjectCoroutine(delaySeconds));
-        }
+        int pendingPresentationEpoch = _presentationEpoch;
+        _editorWidgetCreation = UIController.instance.StartCoroutine(
+            DelayAndCreateEditorGameObjectCoroutine(delaySeconds, pendingPresentationEpoch));
+        return _editorWidgetCreation != null;
+    }
+
+    private void CancelEditorWidgetCreation()
+    {
+        if (_editorWidgetCreation != null && UIController.instance != null)
+            UIController.instance.StopCoroutine(_editorWidgetCreation);
+
+        _editorWidgetCreation = null;
+        _isStartingEditorWidget = false;
     }
 }
