@@ -71,6 +71,9 @@ internal class EditorWidget : MonoBehaviour
     private string _selectedId;
     private string _candidateSignature;
     private bool _catalogBuilt;
+    private Transform _recoveryRoot;
+    private Text _recoveryText;
+    private bool _recoveryOnly;
 
     private void Awake()
     {
@@ -102,6 +105,30 @@ internal class EditorWidget : MonoBehaviour
             StatusFontSize,
             TextAnchor.UpperLeft);
         _statusText.verticalOverflow = VerticalWrapMode.Truncate;
+
+        _recoveryRoot = CreatePageRoot("Recovery Report Page");
+        _recoveryRoot.gameObject.SetActive(false);
+        CreateText(
+            "Recovery Header",
+            new Vector2(0f, 160f),
+            new Vector2(560f, 34f),
+            20,
+            TextAnchor.MiddleLeft,
+            _recoveryRoot).text = "Room Import Recovery";
+        _recoveryText = CreateText(
+            "Recovery Message",
+            new Vector2(0f, 25f),
+            new Vector2(560f, 220f),
+            15,
+            TextAnchor.UpperLeft,
+            _recoveryRoot);
+        _recoveryText.verticalOverflow = VerticalWrapMode.Truncate;
+        CreateButton(
+            "Recovery Close",
+            "Close",
+            new Vector2(0f, -170f),
+            () => Main.EditorMode.DismissRecoveryReport(),
+            _recoveryRoot);
 
         CreateText(
             "Catalog Header",
@@ -157,6 +184,11 @@ internal class EditorWidget : MonoBehaviour
     private void OnEnable()
     {
         EnsureUiInput();
+        if (_recoveryOnly)
+        {
+            return;
+        }
+
         Refresh();
         RefreshFreezeButton();
     }
@@ -196,6 +228,11 @@ internal class EditorWidget : MonoBehaviour
 
     private void Update()
     {
+        if (_recoveryOnly)
+        {
+            return;
+        }
+
         EditorMode editor = Main.EditorMode;
         if (editor == null)
             return;
@@ -256,6 +293,11 @@ internal class EditorWidget : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (_recoveryOnly)
+        {
+            return;
+        }
+
         FollowPropertiesCaretHorizontally(_propertiesField, _propertiesScroll);
         FollowPropertiesCaretHorizontally(_originalPropertiesField, _originalPropertiesScroll);
     }
@@ -541,8 +583,49 @@ internal class EditorWidget : MonoBehaviour
         RefreshCore(preservePropertiesDraft);
     }
 
+    internal void ShowRecoveryReport(string summary, string actionableMessage)
+    {
+        _recoveryOnly = true;
+        SetRecoveryMessage(summary, actionableMessage);
+        SetRecoveryVisibility(true);
+        gameObject.SetActive(true);
+        transform.SetAsLastSibling();
+    }
+
+    internal void HideRecoveryReport()
+    {
+        _recoveryOnly = false;
+        if (_recoveryRoot != null)
+        {
+            _recoveryRoot.gameObject.SetActive(false);
+        }
+
+        if (gameObject.activeSelf)
+        {
+            gameObject.SetActive(false);
+        }
+    }
+
+    internal void ShowEditorSurface()
+    {
+        _recoveryOnly = false;
+        if (gameObject.activeSelf)
+        {
+            gameObject.SetActive(false);
+        }
+
+        gameObject.SetActive(true);
+        transform.SetAsLastSibling();
+    }
+
     private void RefreshCore(bool preservePropertiesDraft)
     {
+        if (_recoveryOnly)
+        {
+            RefreshRecoveryReport();
+            return;
+        }
+
         EditorMode editor = Main.EditorMode;
         if (editor == null)
             return;
@@ -602,8 +685,40 @@ internal class EditorWidget : MonoBehaviour
         RefreshCandidateList(editor);
     }
 
+    private void RefreshRecoveryReport()
+    {
+        ApplyReportSurface reportSurface = Main.EditorMode == null
+            ? null
+            : Main.EditorMode.ReportSurface;
+        SetRecoveryMessage(
+            reportSurface == null ? null : reportSurface.UiText,
+            reportSurface == null ? null : reportSurface.ActionableMessage);
+    }
+
+    private void SetRecoveryMessage(string summary, string actionableMessage)
+    {
+        string message;
+        if (string.IsNullOrEmpty(summary))
+        {
+            message = actionableMessage;
+        }
+        else if (string.IsNullOrEmpty(actionableMessage))
+        {
+            message = summary;
+        }
+        else
+        {
+            message = summary + "\n\n" + actionableMessage;
+        }
+
+        _recoveryText.text = string.IsNullOrEmpty(message)
+            ? "No recovery report is available."
+            : message;
+    }
+
     private void RefreshPageVisibility(EditorPage activePage)
     {
+        SetRecoveryVisibility(false);
         bool showOriginal = activePage == EditorPage.OriginalObjects;
         if (_additionsPageRoot != null)
             _additionsPageRoot.gameObject.SetActive(!showOriginal);
@@ -613,6 +728,39 @@ internal class EditorWidget : MonoBehaviour
         Text label = _pageButtonObject?.GetComponentInChildren<Text>();
         if (label != null)
             label.text = showOriginal ? "Page: Original" : "Page: Additions";
+    }
+
+    private void SetRecoveryVisibility(bool showRecovery)
+    {
+        if (_recoveryRoot != null)
+        {
+            _recoveryRoot.gameObject.SetActive(showRecovery);
+        }
+
+        if (_statusText != null)
+        {
+            _statusText.gameObject.SetActive(!showRecovery);
+        }
+
+        if (_pageButtonObject != null)
+        {
+            _pageButtonObject.gameObject.SetActive(!showRecovery);
+        }
+
+        if (!showRecovery)
+        {
+            return;
+        }
+
+        if (_additionsPageRoot != null)
+        {
+            _additionsPageRoot.gameObject.SetActive(false);
+        }
+
+        if (_originalPageRoot != null)
+        {
+            _originalPageRoot.gameObject.SetActive(false);
+        }
     }
 
     private void RefreshOriginalPage(

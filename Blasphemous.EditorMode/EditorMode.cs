@@ -79,6 +79,7 @@ internal class EditorMode : BlasMod
     private Coroutine _creatorPreload;
     private bool _creatorPreloadStarted;
     private bool _pickAfterCandidateChoice;
+    private bool _showRecoveryReportAfterWidgetCreation;
     private PreviewInstance _preview;
     private IOriginalObjectLiveProjector _originalObjectLiveProjector;
 
@@ -277,17 +278,33 @@ internal class EditorMode : BlasMod
             return;
         }
 
-        bool reportOnlyEntry = _roomPreparation == null
-            && ReportSurface != null
+        bool hasActionableReport = ReportSurface != null
             && ReportSurface.HasActionableMessage;
-        if ((Session == null || PlacementManager == null) && !reportOnlyEntry)
+        EditorActivationDecision activation = EditorActivationPolicy.Decide(
+            Session != null,
+            PlacementManager != null,
+            hasActionableReport,
+            EditorWidget != null);
+        if (activation != EditorActivationDecision.ShowRecoveryReport)
+        {
+            _showRecoveryReportAfterWidgetCreation = false;
+        }
+
+        if (activation == EditorActivationDecision.ShowRecoveryReport)
         {
             _lifecycleBridge.EndEditing();
-            ModLog.Warn("Editor Mode activation rejected: Room Overlay session is not ready.");
+            ShowRecoveryReport();
             return;
         }
 
-        if (EditorWidget == null)
+        if (activation == EditorActivationDecision.RejectedRoomOverlay)
+        {
+            _lifecycleBridge.EndEditing();
+            ModLog.Warn("Editor Mode activation rejected: Room Overlay session or placement manager is not ready.");
+            return;
+        }
+
+        if (activation == EditorActivationDecision.DeferredWidget)
         {
             _lifecycleBridge.EndEditing();
             SafeCreateEditorAfterDelay(1.5f);
@@ -304,8 +321,7 @@ internal class EditorMode : BlasMod
 
         try
         {
-            EditorWidget.gameObject.SetActive(true);
-            EditorWidget.gameObject.transform.SetAsLastSibling();
+            EditorWidget.ShowEditorSurface();
         }
         catch (System.Exception exception)
         {
@@ -313,6 +329,34 @@ internal class EditorMode : BlasMod
                 ModLog.Error(error);
             _lifecycleBridge.EndEditing();
             ModLog.Error("Editor Mode widget activation failed: " + exception.Message);
+        }
+    }
+
+    private void ShowRecoveryReport()
+    {
+        EditorWidget widget = EditorWidget;
+        if (widget == null)
+        {
+            _showRecoveryReportAfterWidgetCreation = true;
+            SafeCreateEditorAfterDelay(1.5f);
+            return;
+        }
+
+        _showRecoveryReportAfterWidgetCreation = false;
+        if (ReportSurface == null || !ReportSurface.HasActionableMessage)
+        {
+            return;
+        }
+
+        widget.ShowRecoveryReport(ReportSurface.UiText, ReportSurface.ActionableMessage);
+    }
+
+    internal void DismissRecoveryReport()
+    {
+        EditorWidget widget = EditorWidget;
+        if (widget != null)
+        {
+            widget.HideRecoveryReport();
         }
     }
 
@@ -1305,6 +1349,10 @@ internal class EditorMode : BlasMod
         yield return new WaitForSeconds(delaySeconds);
         EditorWidget = CreateEditorGameObject().GetComponent<EditorWidget>();
         _isStartingEditorWidget = false;
+        if (_showRecoveryReportAfterWidgetCreation)
+        {
+            ShowRecoveryReport();
+        }
     }
 
     private void SafeCreateEditorAfterDelay(float delaySeconds)
