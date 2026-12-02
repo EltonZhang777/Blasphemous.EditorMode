@@ -1575,8 +1575,7 @@ internal sealed class OriginalObjectPage
         FrameworkObjectData currentOperation =
             currentModification ?? currentDeletion;
         bool currentWasImported = WasImported(currentKind, currentOperation);
-        bool restoreImportedEdit = !currentWasImported
-            && _session.HasCurrentImportedOperation(_selected.Identity);
+        bool restoreImportedEdit = _session.ShouldRestoreImportedOriginalObjectEdit(_selected.Identity);
 
         OriginalObjectPageSnapshot before = CaptureSnapshot(_selected.Identity);
         OriginalObjectLiveState restoredState = restoreImportedEdit

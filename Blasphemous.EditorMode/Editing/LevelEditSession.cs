@@ -638,10 +638,16 @@ internal sealed class LevelEditSession
         return true;
     }
 
-    internal bool HasCurrentImportedOperation(OriginalObjectIdentity identity)
+    internal bool ShouldRestoreImportedOriginalObjectEdit(OriginalObjectIdentity identity)
     {
         return identity != null
-            && !_removedImportedEdits.Contains(identity)
+            && !IsCurrentOperationImportedReference(identity.Scene, identity.Path)
+            && HasRestorableImportedOriginalObjectOperation(identity);
+    }
+
+    private bool HasRestorableImportedOriginalObjectOperation(OriginalObjectIdentity identity)
+    {
+        return !_removedImportedEdits.Contains(identity)
             && IsImportedOriginalObjectOperation(identity.Scene, identity.Path);
     }
 

@@ -185,7 +185,7 @@ public sealed class OriginalObjectReconciliationTests
                 result.Session.Modifications.Select(modification => modification.Id));
             Assert.Single(result.Session.Deletions);
             Assert.Equal(LevelEditSessionState.Dirty, result.Session.State);
-            OriginalObjectLiveState authoredModificationState = projector.RestoredStates[projector.RestoredStates.Count - 1];
+            OriginalObjectLiveState authoredModificationState = projector.LastRestoredState;
             Assert.True(authoredModificationState.IsActiveSelf);
             Assert.Equal(1f, authoredModificationState.Transform.PositionX);
             Assert.Equal("one", authoredModificationState.Name);
@@ -203,7 +203,7 @@ public sealed class OriginalObjectReconciliationTests
                     .Position.X);
             Assert.Equal(
                 42f,
-                projector.AppliedModifications[projector.AppliedModifications.Count - 1].Position.X);
+                projector.LastAppliedModification.Position.X);
 
             ApplyReport redoModification = new();
             Assert.True(
@@ -214,7 +214,7 @@ public sealed class OriginalObjectReconciliationTests
                 result.Session.Modifications.Select(modification => modification.Id));
             Assert.Equal(
                 1f,
-                projector.RestoredStates[projector.RestoredStates.Count - 1].Transform.PositionX);
+                projector.LastRestoredState.Transform.PositionX);
 
             SelectOriginal(result, "decoration:DECORATION/ONE");
             ApplyReport applyAfterRemoval = new();
@@ -232,7 +232,7 @@ public sealed class OriginalObjectReconciliationTests
                 result.Session.Modifications.Select(modification => modification.Id));
             Assert.Equal(
                 1f,
-                projector.RestoredStates[projector.RestoredStates.Count - 1].Transform.PositionX);
+                projector.LastRestoredState.Transform.PositionX);
 
             LevelEditSessionExportResult exported = result.Session.Export(path);
             Assert.True(exported.Succeeded, exported.StatusMessage);
@@ -248,7 +248,7 @@ public sealed class OriginalObjectReconciliationTests
                 page.TryRemoveSelectedEdit(removeDeletion),
                 removeDeletion.ToSummary("remove imported deletion"));
             Assert.Empty(result.Session.Deletions);
-            OriginalObjectLiveState authoredDeletionState = projector.RestoredStates[projector.RestoredStates.Count - 1];
+            OriginalObjectLiveState authoredDeletionState = projector.LastRestoredState;
             Assert.True(authoredDeletionState.IsActiveSelf);
             Assert.Equal(14f, authoredDeletionState.Transform.PositionX);
             Assert.Equal("deleted", authoredDeletionState.Name);
@@ -258,7 +258,7 @@ public sealed class OriginalObjectReconciliationTests
                 page.TryUndo(undoDeletion),
                 undoDeletion.ToSummary("undo imported deletion removal"));
             Assert.Single(result.Session.Deletions);
-            DeletionApplication deletionApplication = projector.AppliedDeletions[projector.AppliedDeletions.Count - 1];
+            DeletionApplication deletionApplication = projector.LastAppliedDeletion;
             Assert.False(deletionApplication.AppliedState.IsActiveSelf);
             Assert.Equal(14f, deletionApplication.AuthoredState.Transform.PositionX);
 
@@ -448,7 +448,7 @@ public sealed class OriginalObjectReconciliationTests
                 page.TryRemoveSelectedEdit(removeReport),
                 removeReport.ToSummary("remove kept imported operation"));
             Assert.Empty(result.Session.Modifications);
-            OriginalObjectLiveState authored = projector.RestoredStates[projector.RestoredStates.Count - 1];
+            OriginalObjectLiveState authored = projector.LastRestoredState;
             Assert.True(authored.IsActiveSelf);
             Assert.Equal(1f, authored.Transform.PositionX);
             Assert.Equal("one", authored.Name);
@@ -464,7 +464,7 @@ public sealed class OriginalObjectReconciliationTests
             Assert.Equal(42f, restored.Position.X);
             Assert.Equal(
                 42f,
-                projector.AppliedModifications[projector.AppliedModifications.Count - 1].Position.X);
+                projector.LastAppliedModification.Position.X);
 
             ApplyReport redoReport = new();
             Assert.True(page.TryRedo(redoReport), redoReport.ToSummary("redo kept imported removal"));
@@ -979,6 +979,35 @@ public sealed class OriginalObjectReconciliationTests
         internal List<FrameworkObjectData> AppliedModifications { get; } = [];
         internal List<DeletionApplication> AppliedDeletions { get; } = [];
         internal List<OriginalObjectLiveState> RestoredStates { get; } = [];
+        internal FrameworkObjectData LastAppliedModification
+        {
+            get
+            {
+                return AppliedModifications.Count == 0
+                    ? null
+                    : AppliedModifications[AppliedModifications.Count - 1];
+            }
+        }
+
+        internal DeletionApplication LastAppliedDeletion
+        {
+            get
+            {
+                return AppliedDeletions.Count == 0
+                    ? null
+                    : AppliedDeletions[AppliedDeletions.Count - 1];
+            }
+        }
+
+        internal OriginalObjectLiveState LastRestoredState
+        {
+            get
+            {
+                return RestoredStates.Count == 0
+                    ? null
+                    : RestoredStates[RestoredStates.Count - 1];
+            }
+        }
 
         internal void ExpectTarget(string scene, string path, string objectKey)
         {
