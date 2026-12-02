@@ -75,6 +75,7 @@ internal sealed class LevelEditSession
     private readonly List<FrameworkObjectData> _deletions;
     private readonly HashSet<string> _issuedOriginalObjectIds;
     private readonly Dictionary<OriginalObjectIdentity, FrameworkObjectData> _resolvedImportedEdits = [];
+    private readonly HashSet<OriginalObjectIdentity> _removedImportedEdits = [];
 
     private LevelEditSession(
         RoomIdentity room,
@@ -123,6 +124,11 @@ internal sealed class LevelEditSession
     internal ReadOnlyCollection<FrameworkObjectData> Deletions
     {
         get { return new ReadOnlyCollection<FrameworkObjectData>(_deletions); }
+    }
+
+    internal ReadOnlyCollection<OriginalObjectIdentity> RemovedImportedEdits
+    {
+        get { return new ReadOnlyCollection<OriginalObjectIdentity>([.. _removedImportedEdits]); }
     }
 
     internal static LevelEditSessionImportResult Import(
@@ -575,6 +581,7 @@ internal sealed class LevelEditSession
 
         RemoveMatching(_modifications, identity);
         RemoveMatching(_deletions, identity);
+        _removedImportedEdits.Remove(identity);
         if (IsImportedModification(restored))
         {
             int index = ImportedModificationInsertionIndex(identity, restored);
@@ -617,19 +624,25 @@ internal sealed class LevelEditSession
             return false;
         }
 
-        if (IsImportedOriginalObjectOperation(identity.Scene, identity.Path))
-        {
-            report.Warning(
-                ReportCodes.OriginalObjectEditReadOnly,
-                identity.DisplayText,
-                "The untouched imported Original Object operation is read-only and cannot be removed.");
-            return false;
-        }
-
+        bool removedImported = IsCurrentOperationImportedReference(
+            identity.Scene,
+            identity.Path);
         RemoveMatching(_modifications, identity);
         RemoveMatching(_deletions, identity);
+        if (removedImported)
+        {
+            _removedImportedEdits.Add(identity);
+            _resolvedImportedEdits.Remove(identity);
+        }
         SetState(ResolveRestoredState(State), report);
         return true;
+    }
+
+    internal bool HasCurrentImportedOperation(OriginalObjectIdentity identity)
+    {
+        return identity != null
+            && !_removedImportedEdits.Contains(identity)
+            && IsImportedOriginalObjectOperation(identity.Scene, identity.Path);
     }
 
     internal bool TryResolveOriginalObjectConflict(
@@ -721,6 +734,7 @@ internal sealed class LevelEditSession
     internal void RestoreOriginalObjectEdits(
         IEnumerable<FrameworkObjectData> modifications,
         IEnumerable<FrameworkObjectData> deletions,
+        IEnumerable<OriginalObjectIdentity> removedImportedEdits,
         LevelEditSessionState state,
         ApplyReport report)
     {
@@ -728,6 +742,12 @@ internal sealed class LevelEditSession
         _modifications.AddRange(modifications ?? []);
         _deletions.Clear();
         _deletions.AddRange(deletions ?? []);
+        _removedImportedEdits.Clear();
+        foreach (OriginalObjectIdentity identity in removedImportedEdits ?? [])
+        {
+            if (identity != null)
+                _removedImportedEdits.Add(identity);
+        }
         ReconcileResolvedImportedEdits();
         SetState(ResolveRestoredState(state), report);
     }
@@ -962,6 +982,22 @@ internal sealed class LevelEditSession
         {
             if (SameIdentity(operation, scene, path))
                 return true;
+        }
+
+        return false;
+    }
+
+    private bool IsCurrentOperationImportedReference(string scene, string path)
+    {
+        foreach (FrameworkObjectData operation in _modifications)
+        {
+            if (SameIdentity(operation, scene, path))
+                return IsImportedModification(operation);
+        }
+        foreach (FrameworkObjectData operation in _deletions)
+        {
+            if (SameIdentity(operation, scene, path))
+                return IsImportedDeletion(operation);
         }
 
         return false;

@@ -1575,15 +1575,8 @@ internal sealed class OriginalObjectPage
         FrameworkObjectData currentOperation =
             currentModification ?? currentDeletion;
         bool currentWasImported = WasImported(currentKind, currentOperation);
-        if (currentWasImported)
-        {
-            report.Warning(
-                ReportCodes.OriginalObjectEditReadOnly,
-                _selected.DisplayText,
-                "The untouched imported Original Object operation is read-only and cannot be removed.");
-            return false;
-        }
-        bool restoreImportedEdit = HasImportedOperation(_selected.Identity);
+        bool restoreImportedEdit = !currentWasImported
+            && _session.HasCurrentImportedOperation(_selected.Identity);
 
         OriginalObjectPageSnapshot before = CaptureSnapshot(_selected.Identity);
         OriginalObjectLiveState restoredState = restoreImportedEdit
@@ -1623,7 +1616,9 @@ internal sealed class OriginalObjectPage
             _selected.DisplayText,
             restoreImportedEdit
                 ? "Removed the pending Original Object change and restored the imported state."
-                : "Removed the Original Object operation and restored the authored baseline.");
+                : currentWasImported
+                    ? "Removed the imported Original Object operation and restored the authored baseline."
+                    : "Removed the Original Object operation and restored the authored baseline.");
         return true;
     }
 
@@ -1666,6 +1661,7 @@ internal sealed class OriginalObjectPage
 
         List<FrameworkObjectData> modifications = [.. _session.Modifications];
         List<FrameworkObjectData> deletions = [.. _session.Deletions];
+        List<OriginalObjectIdentity> removedImportedEdits = [.. _session.RemovedImportedEdits];
         LevelEditSessionState state = _session.State;
         Dictionary<OriginalObjectIdentity, OriginalObjectLiveState> liveStates = [];
         HashSet<OriginalObjectIdentity> identities = [];
@@ -1697,6 +1693,7 @@ internal sealed class OriginalObjectPage
         _session.RestoreOriginalObjectEdits(
             _session.ImportedDocument.Modifications,
             _session.ImportedDocument.Deletions,
+            [],
             _session.ImportedState,
             report);
         foreach (OriginalObjectIdentity identity in identities)
@@ -1705,6 +1702,7 @@ internal sealed class OriginalObjectPage
             this,
             modifications,
             deletions,
+            removedImportedEdits,
             state,
             liveStates,
             _selected);
@@ -2033,6 +2031,7 @@ internal sealed class OriginalObjectPage
             _session.RestoreOriginalObjectEdits(
                 snapshot.Modifications,
                 snapshot.Deletions,
+                snapshot.RemovedImportedEdits,
                 snapshot.State,
                 report);
             if (_catalog.TryGetByIdentity(identity, out _))
@@ -2107,6 +2106,7 @@ internal sealed class OriginalObjectPage
         _session.RestoreOriginalObjectEdits(
             snapshot.Modifications,
             snapshot.Deletions,
+            snapshot.RemovedImportedEdits,
             snapshot.State,
             report);
         if (targetModifications.Count == 1)
@@ -2480,6 +2480,7 @@ internal sealed class OriginalObjectPage
             identity,
             _session.Modifications,
             _session.Deletions,
+            _session.RemovedImportedEdits,
             _session.State);
     }
 
@@ -2548,20 +2549,6 @@ internal sealed class OriginalObjectPage
         foreach (OriginalObjectOperationProvenance imported in _importedOperations)
         {
             if (imported.Matches(kind, operation))
-                return true;
-        }
-
-        return false;
-    }
-
-    private bool HasImportedOperation(OriginalObjectIdentity identity)
-    {
-        foreach (OriginalObjectOperationProvenance imported in _importedOperations)
-        {
-            FrameworkObjectData operation = imported.Operation;
-            if (operation != null
-                && string.Equals(operation.Scene, identity.Scene, StringComparison.Ordinal)
-                && string.Equals(operation.Path, identity.Path, StringComparison.Ordinal))
                 return true;
         }
 
@@ -2745,17 +2732,20 @@ internal sealed class OriginalObjectPage
             OriginalObjectIdentity identity,
             IEnumerable<FrameworkObjectData> modifications,
             IEnumerable<FrameworkObjectData> deletions,
+            IEnumerable<OriginalObjectIdentity> removedImportedEdits,
             LevelEditSessionState state)
         {
             Identity = identity ?? throw new ArgumentNullException(nameof(identity));
             Modifications = [.. modifications ?? []];
             Deletions = [.. deletions ?? []];
+            RemovedImportedEdits = [.. removedImportedEdits ?? []];
             State = state;
         }
 
         internal OriginalObjectIdentity Identity { get; }
         internal IList<FrameworkObjectData> Modifications { get; }
         internal IList<FrameworkObjectData> Deletions { get; }
+        internal IList<OriginalObjectIdentity> RemovedImportedEdits { get; }
         internal LevelEditSessionState State { get; }
     }
 
@@ -2764,6 +2754,7 @@ internal sealed class OriginalObjectPage
         private readonly OriginalObjectPage _page;
         private readonly List<FrameworkObjectData> _modifications;
         private readonly List<FrameworkObjectData> _deletions;
+        private readonly List<OriginalObjectIdentity> _removedImportedEdits;
         private readonly LevelEditSessionState _state;
         private readonly List<KeyValuePair<OriginalObjectIdentity, OriginalObjectLiveState>> _liveStates;
         private readonly OriginalObjectCatalogEntry _selected;
@@ -2773,6 +2764,7 @@ internal sealed class OriginalObjectPage
             OriginalObjectPage page,
             IEnumerable<FrameworkObjectData> modifications,
             IEnumerable<FrameworkObjectData> deletions,
+            IEnumerable<OriginalObjectIdentity> removedImportedEdits,
             LevelEditSessionState state,
             IDictionary<OriginalObjectIdentity, OriginalObjectLiveState> liveStates,
             OriginalObjectCatalogEntry selected)
@@ -2780,6 +2772,7 @@ internal sealed class OriginalObjectPage
             _page = page;
             _modifications = [.. modifications ?? []];
             _deletions = [.. deletions ?? []];
+            _removedImportedEdits = [.. removedImportedEdits ?? []];
             _state = state;
             _liveStates = [.. liveStates ?? new Dictionary<OriginalObjectIdentity, OriginalObjectLiveState>()];
             _selected = selected;
@@ -2807,6 +2800,7 @@ internal sealed class OriginalObjectPage
             _page._session.RestoreOriginalObjectEdits(
                 _modifications,
                 _deletions,
+                _removedImportedEdits,
                 _state,
                 report);
             foreach (KeyValuePair<OriginalObjectIdentity, OriginalObjectLiveState> entry in _liveStates)

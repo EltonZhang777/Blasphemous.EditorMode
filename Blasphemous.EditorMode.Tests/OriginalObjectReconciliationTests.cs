@@ -155,7 +155,7 @@ public sealed class OriginalObjectReconciliationTests
     }
 
     [Fact]
-    public void Untouched_imported_modifications_and_deletions_are_read_only_for_remove()
+    public void Imported_modifications_and_deletions_can_be_removed_restored_and_reset()
     {
         string directory = MakeDirectory();
         string path = Path.Combine(directory, RoomKey + ".json");
@@ -175,27 +175,101 @@ public sealed class OriginalObjectReconciliationTests
                 Object("deleted", "logic", "LOGIC/DELETED", 14f));
             SelectOriginal(result, "decoration:DECORATION/ONE");
 
+            OriginalObjectPage page = result.Pages.OriginalObjects;
             ApplyReport removeModification = new();
-            Assert.False(result.Pages.OriginalObjects.TryRemoveSelectedEdit(removeModification));
-            Assert.Contains(
-                removeModification.Entries,
-                entry => entry.Code == ReportCodes.OriginalObjectEditReadOnly);
+            Assert.True(
+                page.TryRemoveSelectedEdit(removeModification),
+                removeModification.ToSummary("remove imported modification"));
+            Assert.Equal(
+                new[] { "first", "last" },
+                result.Session.Modifications.Select(modification => modification.Id));
+            Assert.Single(result.Session.Deletions);
+            Assert.Equal(LevelEditSessionState.Dirty, result.Session.State);
+            OriginalObjectLiveState authoredModificationState = projector.RestoredStates[projector.RestoredStates.Count - 1];
+            Assert.True(authoredModificationState.IsActiveSelf);
+            Assert.Equal(1f, authoredModificationState.Transform.PositionX);
+            Assert.Equal("one", authoredModificationState.Name);
+
+            ApplyReport undoModification = new();
+            Assert.True(
+                page.TryUndo(undoModification),
+                undoModification.ToSummary("undo imported modification removal"));
+            Assert.Equal(
+                new[] { "first", "target", "last" },
+                result.Session.Modifications.Select(modification => modification.Id));
+            Assert.Equal(
+                42f,
+                Assert.Single(result.Session.Modifications, modification => modification.Id == "target")
+                    .Position.X);
+            Assert.Equal(
+                42f,
+                projector.AppliedModifications[projector.AppliedModifications.Count - 1].Position.X);
+
+            ApplyReport redoModification = new();
+            Assert.True(
+                page.TryRedo(redoModification),
+                redoModification.ToSummary("redo imported modification removal"));
+            Assert.Equal(
+                new[] { "first", "last" },
+                result.Session.Modifications.Select(modification => modification.Id));
+            Assert.Equal(
+                1f,
+                projector.RestoredStates[projector.RestoredStates.Count - 1].Transform.PositionX);
+
+            SelectOriginal(result, "decoration:DECORATION/ONE");
+            ApplyReport applyAfterRemoval = new();
+            Assert.True(
+                page.TryApplySelectedModification(
+                    new PlacementTransform(7f, 8f, 9f, 0f, 0f, 0f, 1f, 1f, 1f),
+                    applyAfterRemoval),
+                applyAfterRemoval.ToSummary("apply after imported removal"));
+            ApplyReport removeNewOperation = new();
+            Assert.True(
+                page.TryRemoveSelectedEdit(removeNewOperation),
+                removeNewOperation.ToSummary("remove new operation after imported removal"));
+            Assert.Equal(
+                new[] { "first", "last" },
+                result.Session.Modifications.Select(modification => modification.Id));
+            Assert.Equal(
+                1f,
+                projector.RestoredStates[projector.RestoredStates.Count - 1].Transform.PositionX);
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            JObject exportedJson = JObject.Parse(File.ReadAllText(path));
+            Assert.Equal(
+                new[] { "first", "last" },
+                ((JArray)exportedJson["modifications"]).Select(token => (string)token["id"]));
+            Assert.Single((JArray)exportedJson["deletions"]);
+
+            SelectOriginal(result, "logic:LOGIC/DELETED");
+            ApplyReport removeDeletion = new();
+            Assert.True(
+                page.TryRemoveSelectedEdit(removeDeletion),
+                removeDeletion.ToSummary("remove imported deletion"));
+            Assert.Empty(result.Session.Deletions);
+            OriginalObjectLiveState authoredDeletionState = projector.RestoredStates[projector.RestoredStates.Count - 1];
+            Assert.True(authoredDeletionState.IsActiveSelf);
+            Assert.Equal(14f, authoredDeletionState.Transform.PositionX);
+            Assert.Equal("deleted", authoredDeletionState.Name);
+
+            ApplyReport undoDeletion = new();
+            Assert.True(
+                page.TryUndo(undoDeletion),
+                undoDeletion.ToSummary("undo imported deletion removal"));
+            Assert.Single(result.Session.Deletions);
+            DeletionApplication deletionApplication = projector.AppliedDeletions[projector.AppliedDeletions.Count - 1];
+            Assert.False(deletionApplication.AppliedState.IsActiveSelf);
+            Assert.Equal(14f, deletionApplication.AuthoredState.Transform.PositionX);
+
+            ApplyReport reset = new();
+            Assert.True(result.Pages.TryReset(reset), reset.ToSummary("reset imported removals"));
             Assert.Equal(
                 new[] { "first", "target", "last" },
                 result.Session.Modifications.Select(modification => modification.Id));
             Assert.Single(result.Session.Deletions);
-            Assert.Empty(projector.RestoredStates);
-
-            SelectOriginal(result, "logic:LOGIC/DELETED");
-            ApplyReport removeDeletion = new();
-            Assert.False(result.Pages.OriginalObjects.TryRemoveSelectedEdit(removeDeletion));
-            Assert.Contains(
-                removeDeletion.Entries,
-                entry => entry.Code == ReportCodes.OriginalObjectEditReadOnly);
-            Assert.Equal(3, result.Session.Modifications.Count);
-            Assert.Single(result.Session.Deletions);
-            Assert.Empty(projector.RestoredStates);
-            Assert.Equal(source, File.ReadAllText(path));
+            Assert.False(page.History.CanUndo);
+            Assert.False(page.History.CanRedo);
         }
         finally
         {
@@ -336,6 +410,65 @@ public sealed class OriginalObjectReconciliationTests
             Assert.Equal(
                 42f,
                 projector.RestoredStates[projector.RestoredStates.Count - 1].Transform.PositionX);
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Removing_a_kept_imported_conflict_operation_restores_the_authored_baseline()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, RoomKey + ".json");
+        const string source = "{\"additions\":[],\"modifications\":[{\"scene\":\"decoration\",\"path\":\"DECORATION/ONE\",\"type\":\"first\",\"id\":\"first\"},{\"scene\":\"decoration\",\"path\":\"DECORATION/ONE\",\"type\":\"chosen\",\"id\":\"chosen\",\"position\":{\"x\":42,\"y\":2,\"z\":3}}],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Object("one", "decoration", "DECORATION/ONE", 1f, runtimeX: 42f));
+            SelectOriginal(result, "decoration:DECORATION/ONE");
+            OriginalObjectPage page = result.Pages.OriginalObjects;
+            OriginalObjectOperation chosen = Assert.Single(
+                page.Operations,
+                operation => operation.Id == "chosen");
+
+            ApplyReport keepReport = new();
+            Assert.True(page.TryResolveConflict(chosen, keepReport), keepReport.ToSummary("keep conflict winner"));
+            Assert.Equal("chosen", Assert.Single(result.Session.Modifications).Id);
+
+            ApplyReport removeReport = new();
+            Assert.True(
+                page.TryRemoveSelectedEdit(removeReport),
+                removeReport.ToSummary("remove kept imported operation"));
+            Assert.Empty(result.Session.Modifications);
+            OriginalObjectLiveState authored = projector.RestoredStates[projector.RestoredStates.Count - 1];
+            Assert.True(authored.IsActiveSelf);
+            Assert.Equal(1f, authored.Transform.PositionX);
+            Assert.Equal("one", authored.Name);
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            Assert.Empty((JArray)JObject.Parse(File.ReadAllText(path))["modifications"]);
+
+            ApplyReport undoReport = new();
+            Assert.True(page.TryUndo(undoReport), undoReport.ToSummary("undo kept imported removal"));
+            FrameworkObjectData restored = Assert.Single(result.Session.Modifications);
+            Assert.Equal("chosen", restored.Id);
+            Assert.Equal(42f, restored.Position.X);
+            Assert.Equal(
+                42f,
+                projector.AppliedModifications[projector.AppliedModifications.Count - 1].Position.X);
+
+            ApplyReport redoReport = new();
+            Assert.True(page.TryRedo(redoReport), redoReport.ToSummary("redo kept imported removal"));
+            Assert.Empty(result.Session.Modifications);
         }
         finally
         {
