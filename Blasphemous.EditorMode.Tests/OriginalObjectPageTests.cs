@@ -629,7 +629,7 @@ public sealed class OriginalObjectPageTests
             parsed.Diagnostics);
         RoomIdentity room = CreateRoom();
         RoomOverlayReconciler reconciler = new(
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             new FakeFactory());
 
         return reconciler.Apply(room, file, baseline, resolver);

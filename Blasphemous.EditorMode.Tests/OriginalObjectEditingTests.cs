@@ -413,7 +413,7 @@ public sealed class OriginalObjectEditingTests
                 PlacementTransform.Default,
                 "replacement");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -685,7 +685,7 @@ public sealed class OriginalObjectEditingTests
             LevelEditSessionImportResult reimported = LevelEditSession.Import(
                 CreateRoom(),
                 reimportedFile,
-                new[] { BaseCreatorCatalog.BellIron });
+                new[] { CreatorFixtures.BellIron });
             Assert.True(reimported.Succeeded, reimported.StatusMessage);
             FrameworkObjectData legacyImport = FindModification(
                 reimported.Session.Modifications,
@@ -906,7 +906,7 @@ public sealed class OriginalObjectEditingTests
             LevelEditSessionImportResult imported = LevelEditSession.Import(
                 CreateRoom(),
                 reimported,
-                new[] { BaseCreatorCatalog.BellIron });
+                new[] { CreatorFixtures.BellIron });
             FrameworkObjectData roundTrip = Assert.Single(imported.Session.Deletions);
             Assert.Equal("decoration", roundTrip.Scene);
             Assert.Equal("DECORATION/HERO", roundTrip.Path);
@@ -1310,7 +1310,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "original");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -1372,7 +1372,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "original");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -1809,7 +1809,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "original");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -1866,7 +1866,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "original");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -1933,7 +1933,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "original");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -2005,7 +2005,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(22f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "second");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -2117,7 +2117,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "original");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -2247,7 +2247,7 @@ public sealed class OriginalObjectEditingTests
             PlacementRecord placement;
             Assert.True(
                 result.Manager.TryPlace(
-                    BaseCreatorCatalog.BellIronType,
+                    CreatorFixtures.BellIronType,
                     PlacementTransform.Default,
                     [],
                     additionReport,
@@ -2318,7 +2318,7 @@ public sealed class OriginalObjectEditingTests
             PlacementRecord placement;
             Assert.True(
                 result.Manager.TryPlace(
-                    BaseCreatorCatalog.BellIronType,
+                    CreatorFixtures.BellIronType,
                     PlacementTransform.Default,
                     [],
                     additionReport,
@@ -2465,7 +2465,7 @@ public sealed class OriginalObjectEditingTests
             ApplyReport placeReport = new();
             Assert.True(
                 result.Manager.TryPlace(
-                    BaseCreatorCatalog.BellIronType,
+                    CreatorFixtures.BellIronType,
                     PlacementTransform.Default,
                     [],
                     placeReport,
@@ -2560,7 +2560,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 string.Empty);
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -2617,7 +2617,7 @@ public sealed class OriginalObjectEditingTests
                 "original");
             FakeRuntimeFactory factory = new();
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 factory,
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -2637,7 +2637,7 @@ public sealed class OriginalObjectEditingTests
             ApplyReport placeReport = new();
             Assert.True(
                 result.Manager.TryPlace(
-                    BaseCreatorCatalog.BellIronType,
+                    CreatorFixtures.BellIronType,
                     PlacementTransform.Default,
                     [],
                     placeReport,
@@ -2681,7 +2681,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "original");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -2804,7 +2804,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "original");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -2857,7 +2857,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "original");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             RoomOverlayReconcileResult result = reconciler.Apply(
@@ -2915,7 +2915,7 @@ public sealed class OriginalObjectEditingTests
                 new PlacementTransform(1f, 2f, 3f, 4f, 5f, 6f, 1f, 1f, 1f),
                 "original");
             RoomOverlayReconciler reconciler = new(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 new FakeRuntimeFactory(),
                 projector);
             OriginalObjectBaseline baseline = new(
@@ -3400,7 +3400,7 @@ public sealed class OriginalObjectEditingTests
             LevelEditSessionImportResult imported = LevelEditSession.Import(
                 CreateRoom(),
                 reimported,
-                new[] { BaseCreatorCatalog.BellIron });
+                new[] { CreatorFixtures.BellIron });
 
             Assert.True(imported.Succeeded, imported.StatusMessage);
             Assert.Equal(expected, Assert.Single(imported.Session.Modifications).Properties);
@@ -3448,7 +3448,7 @@ public sealed class OriginalObjectEditingTests
         }
 
         RoomOverlayReconciler reconciler = new(
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory,
             projector);
         RoomOverlayReconcileResult result = reconciler.Apply(

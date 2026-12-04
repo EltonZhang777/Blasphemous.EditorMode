@@ -11,7 +11,7 @@ internal static class PlacementValidation
         CreatorMetadata creator,
         ApplyReport report)
     {
-        if (placement == null || creator == null || !creator.IsSupported)
+        if (placement == null || creator == null)
         {
             report.Error(ReportCodes.PlacementInvalid, placement == null ? "$" : placement.Id, "Placement or creator is invalid.");
             return false;
@@ -55,7 +55,7 @@ internal static class PlacementValidation
                 creator.Type,
                 transform,
                 [],
-                PlacementOwnership.ArchitectOwned),
+                PlacementOwnership.EditableOverlayPlacement),
             creator,
             report);
     }
@@ -95,7 +95,9 @@ internal static class PlacementValidation
         ApplyReport report)
     {
         if (string.IsNullOrEmpty(condition) || condition.Trim().Length == 0)
+        {
             return true;
+        }
 
         int colon = condition.IndexOf(':');
         if (colon <= 0 || colon == condition.Length - 1)
@@ -119,6 +121,27 @@ internal static class PlacementValidation
         return true;
     }
 
+    internal static bool ValidateProperties(
+        PlacementRecord placement,
+        CreatorMetadata creator,
+        ApplyReport report)
+    {
+        bool valid = true;
+        foreach (string property in placement.Properties)
+        {
+            if (creator.TryValidateProperty(property, out string error))
+                continue;
+
+            report.Error(
+                ReportCodes.PropertyUnsupported,
+                placement.Id,
+                "Creator does not support property '" + property + "': " + error);
+            valid = false;
+        }
+
+        return valid;
+    }
+
     private static bool HasTransform(TransformCapabilities value, TransformCapabilities flag)
     {
         return (value & flag) == flag;
@@ -139,7 +162,9 @@ internal static class PlacementValidation
         foreach (float value in values)
         {
             if (float.IsNaN(value) || float.IsInfinity(value))
+            {
                 return false;
+            }
         }
 
         return true;

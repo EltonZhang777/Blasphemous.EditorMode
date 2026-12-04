@@ -36,6 +36,11 @@ internal static class ReportCodes
     internal const string RoomScope = "ROOM_SCOPE";
     internal const string ImportInvalid = "IMPORT_INVALID";
     internal const string CreatorUnsupported = "CREATOR_UNSUPPORTED";
+    internal const string CreatorRegistryUnavailable = "CREATOR_REGISTRY_UNAVAILABLE";
+    internal const string CreatorRegistryEntryInvalid = "CREATOR_REGISTRY_ENTRY_INVALID";
+    internal const string CreatorLoaderMissing = "CREATOR_LOADER_MISSING";
+    internal const string CreatorSourceFailed = "CREATOR_SOURCE_FAILED";
+    internal const string CreatorModifierMissing = "CREATOR_MODIFIER_MISSING";
     internal const string AdditionUneditablePreserved = "ADDITION_UNEDITABLE_PRESERVED";
     internal const string PlacementDuplicateId = "PLACEMENT_DUPLICATE_ID";
     internal const string PlacementRequired = "PLACEMENT_REQUIRED";
@@ -86,7 +91,6 @@ internal static class ReportCodes
 
     internal const string RoomEffectsStoreMissing = "ROOM_EFFECTS_STORE_MISSING";
     internal const string PlaceNotReady = "PLACE_NOT_READY";
-    internal const string PlaceNoPreview = "PLACE_NO_PREVIEW";
     internal const string PickNotReady = "PICK_NOT_READY";
     internal const string PickNoSelection = "PICK_NO_SELECTION";
     internal const string PickNoTarget = "PICK_NO_TARGET";

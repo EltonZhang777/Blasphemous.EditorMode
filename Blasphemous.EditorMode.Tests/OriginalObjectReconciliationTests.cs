@@ -762,7 +762,7 @@ public sealed class OriginalObjectReconciliationTests
             LevelEditSessionImportResult imported = LevelEditSession.Import(
                 CreateRoom(),
                 file,
-                new[] { BaseCreatorCatalog.BellIron });
+                new[] { CreatorFixtures.BellIron });
             Assert.True(imported.Succeeded, imported.StatusMessage);
 
             LevelEditSessionExportResult exported = imported.Session.Export(path);
@@ -783,7 +783,7 @@ public sealed class OriginalObjectReconciliationTests
             LevelEditSessionImportResult reimported = LevelEditSession.Import(
                 CreateRoom(),
                 reimportedFile,
-                new[] { BaseCreatorCatalog.BellIron });
+                new[] { CreatorFixtures.BellIron });
             Assert.True(reimported.Succeeded, reimported.StatusMessage);
             Assert.Equal(
                 new[] { "add-1", "add-2" },
@@ -829,7 +829,7 @@ public sealed class OriginalObjectReconciliationTests
         }
 
         RoomOverlayReconciler reconciler = new(
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             new FakeRuntimeFactory(),
             projector);
         RoomOverlayReconcileResult result = reconciler.Apply(

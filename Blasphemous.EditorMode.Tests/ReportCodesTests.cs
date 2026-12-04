@@ -10,7 +10,7 @@ namespace Blasphemous.EditorMode.Tests;
 public sealed class ReportCodesTests
 {
     [Fact]
-    public void Catalog_preserves_the_exact_existing_static_codes()
+    public void CatalogPreservesTheExactExistingStaticCodes()
     {
         Dictionary<string, string> expected = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -31,6 +31,11 @@ public sealed class ReportCodesTests
             ["RoomScope"] = "ROOM_SCOPE",
             ["ImportInvalid"] = "IMPORT_INVALID",
             ["CreatorUnsupported"] = "CREATOR_UNSUPPORTED",
+            ["CreatorRegistryUnavailable"] = "CREATOR_REGISTRY_UNAVAILABLE",
+            ["CreatorRegistryEntryInvalid"] = "CREATOR_REGISTRY_ENTRY_INVALID",
+            ["CreatorLoaderMissing"] = "CREATOR_LOADER_MISSING",
+            ["CreatorSourceFailed"] = "CREATOR_SOURCE_FAILED",
+            ["CreatorModifierMissing"] = "CREATOR_MODIFIER_MISSING",
             ["AdditionUneditablePreserved"] = "ADDITION_UNEDITABLE_PRESERVED",
             ["PlacementDuplicateId"] = "PLACEMENT_DUPLICATE_ID",
             ["PlacementRequired"] = "PLACEMENT_REQUIRED",
@@ -76,7 +81,6 @@ public sealed class ReportCodesTests
             ["RoundTripMatch"] = "ROUND_TRIP_MATCH",
             ["RoomEffectsStoreMissing"] = "ROOM_EFFECTS_STORE_MISSING",
             ["PlaceNotReady"] = "PLACE_NOT_READY",
-            ["PlaceNoPreview"] = "PLACE_NO_PREVIEW",
             ["PickNotReady"] = "PICK_NOT_READY",
             ["PickNoSelection"] = "PICK_NO_SELECTION",
             ["PickNoTarget"] = "PICK_NO_TARGET",
@@ -143,7 +147,7 @@ public sealed class ReportCodesTests
     }
 
     [Fact]
-    public void P0_code_factory_rejects_an_invalid_check_identity()
+    public void P0CodeFactoryRejectsAnInvalidCheckIdentity()
     {
         Assert.Throws<ArgumentOutOfRangeException>(
             () => ReportCodes.P0Code((P0AcceptanceCheck)int.MaxValue, true));

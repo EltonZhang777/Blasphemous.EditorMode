@@ -168,7 +168,7 @@ public sealed class EditorPageControllerTests
         PlacementRecord placement;
         Assert.True(
             manager.TryPlace(
-                BaseCreatorCatalog.BellIronType,
+                CreatorFixtures.BellIronType,
                 PlacementTransform.Default,
                 [],
                 report,
@@ -191,10 +191,10 @@ public sealed class EditorPageControllerTests
         LevelEditSession session = GetSession(manager);
         PlacementRecord placement = new(
             id,
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
             [],
-            PlacementOwnership.ArchitectOwned);
+            PlacementOwnership.EditableOverlayPlacement);
         ApplyReport report = new ApplyReport();
         Assert.True(session.TryAddPlacement(placement, report), report.ToSummary("seed"));
         Assert.True(manager.TryProjectExisting(placement, report), report.ToSummary("project"));
@@ -227,12 +227,12 @@ public sealed class EditorPageControllerTests
         LevelEditSessionImportResult imported = LevelEditSession.Import(
             room,
             file,
-            new[] { BaseCreatorCatalog.BellIron });
+            new[] { CreatorFixtures.BellIron });
         Assert.True(imported.Succeeded, imported.StatusMessage);
         session = imported.Session;
         return new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             new FakeFactory());
     }
 

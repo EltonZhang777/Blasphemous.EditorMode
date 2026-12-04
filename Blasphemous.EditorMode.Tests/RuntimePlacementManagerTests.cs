@@ -1,3 +1,4 @@
+using Blasphemous.EditorMode.Components;
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Editing;
@@ -14,37 +15,117 @@ namespace Blasphemous.EditorMode.Tests;
 public sealed class RuntimePlacementManagerTests
 {
     [Fact]
-    public void Place_creates_unique_owned_records_and_projection_handles()
+    public void PlaceCreatesUniqueEditableOverlayPlacementsAndProjectionHandles()
     {
         LevelEditSession session = CreateSession();
-        ContentCatalog catalog = ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron });
+        ContentCatalog catalog = ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron });
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(session, catalog, factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord first;
         PlacementRecord second;
 
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out first));
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out second));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out first));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out second));
         Assert.NotEqual(first.Id, second.Id);
-        Assert.Equal(PlacementOwnership.ArchitectOwned, first.Ownership);
+        Assert.Equal(PlacementOwnership.EditableOverlayPlacement, first.Ownership);
         Assert.Equal(2, manager.OwnedPlacementIds.Count);
         Assert.Equal(2, session.Placements.Count);
         Assert.Equal(2, factory.Created.Count);
     }
 
     [Fact]
-    public void Select_move_and_remove_update_domain_and_runtime_once()
+    public void Place_routes_to_the_exact_case_variant_selected_in_the_catalog()
+    {
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[]
+            {
+                new RuntimeCreatorRegistryEntry("Uncurated", true, true),
+                new RuntimeCreatorRegistryEntry("uncurated", true, true)
+            });
+        ContentCatalog catalog = ContentCatalog.FromInventory(inventory);
+        LevelEditSession session = CreateSession();
+        FakeFactory factory = new();
+        RuntimePlacementManager manager = new(session, catalog, factory);
+        ApplyReport report = new();
+
+        Assert.True(manager.TryPlace(
+            "uncurated",
+            PlacementTransform.Default,
+            null,
+            report,
+            out PlacementRecord placement));
+
+        Assert.Equal("uncurated", placement.Type);
+        Assert.Equal("uncurated", session.Placements.Single().Type);
+        Assert.Equal("uncurated", factory.Created.Single().AppliedPlacement.Type);
+        Assert.DoesNotContain(
+            report.Entries,
+            entry => entry.Code == ReportCodes.CreatorUnsupported);
+    }
+
+    [Fact]
+    public void Place_forwards_the_guarded_source_to_the_runtime_placement_factory()
+    {
+        LevelEditSession session = CreateSession();
+        ContentCatalog catalog = ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron });
+        FakeFactory factory = new();
+        RuntimePlacementManager manager = new(session, catalog, factory);
+        ApplyReport report = new();
+        object source = new();
+
+        Assert.True(manager.TryPlace(
+            CreatorFixtures.BellIronType,
+            PlacementTransform.Default,
+            null,
+            string.Empty,
+            source,
+            report,
+            out PlacementRecord placement));
+
+        Assert.Equal("bell-iron-1", placement.Id);
+        Assert.Equal(1, factory.SourceCreateCount);
+        Assert.Same(source, factory.CreatedSource);
+    }
+
+    [Fact]
+    public void Place_with_a_source_rejects_a_factory_without_source_support()
+    {
+        LevelEditSession session = CreateSession();
+        ContentCatalog catalog = ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron });
+        LegacyFactory factory = new();
+        RuntimePlacementManager manager = new(session, catalog, factory);
+        ApplyReport report = new();
+
+        Assert.False(manager.TryPlace(
+            CreatorFixtures.BellIronType,
+            PlacementTransform.Default,
+            null,
+            string.Empty,
+            new object(),
+            report,
+            out PlacementRecord placement));
+
+        Assert.Null(placement);
+        Assert.Equal(0, factory.CreateCount);
+        Assert.Contains(
+            report.Entries,
+            entry => entry.Code == ReportCodes.RuntimeCreateFailed
+                && entry.Message.IndexOf("source", StringComparison.OrdinalIgnoreCase) >= 0);
+    }
+
+    [Fact]
+    public void SelectMoveAndRemoveUpdateDomainAndRuntimeOnce()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out placement));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out placement));
 
         PlacementRecord selected;
         Assert.True(manager.TrySelect(placement.Id, report, out selected));
@@ -62,18 +143,96 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Original_runtime_objects_are_rejected_by_selection_and_creation()
+    public void InspectorValuesRoundTripThroughSelectedPlacement()
+    {
+        LevelEditSession session = CreateSession();
+        FakeFactory factory = new FakeFactory();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
+            factory);
+        ApplyReport report = new ApplyReport();
+        PlacementRecord placement;
+        Assert.True(manager.TryPlace(
+            CreatorFixtures.BellIronType,
+            PlacementTransform.Default,
+            null,
+            report,
+            out placement));
+        string[] position = ["4.25", "-5.5", "6.75"];
+        string[] rotation = ["7.125", "-8.25", "9.5"];
+        string[] scale = ["1.5", "2.5", "3.5"];
+        TransformInspectorValues values = new(
+            new TransformInspectorGroup(position[0], position[1], position[2]),
+            new TransformInspectorGroup(rotation[0], rotation[1], rotation[2]),
+            new TransformInspectorGroup(scale[0], scale[1], scale[2]));
+
+        Assert.True(values.TryCreateTransform(out PlacementTransform expected, out string error), error);
+        Assert.True(manager.TryMove(manager.Selected.Id, expected, report));
+        Assert.True(session.TryGetPlacement(placement.Id, out PlacementRecord stored));
+        Assert.Equal(expected, manager.Selected.Transform);
+        Assert.Equal(expected, stored.Transform);
+    }
+
+    [Fact]
+    public void SelectionChangeUsesCaseInsensitiveIdentityWithoutRewritingStoredId()
+    {
+        LevelEditSession session = CreateSession();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
+            new FakeFactory());
+        ApplyReport report = new ApplyReport();
+        PlacementRecord first;
+        PlacementRecord second;
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out first));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out second));
+
+        Assert.True(manager.TrySelect(first.Id.ToUpperInvariant(), report, out PlacementRecord selected));
+
+        Assert.Equal(first.Id, selected.Id);
+        Assert.Equal(first.Id, manager.Selected.Id);
+        Assert.NotEqual(second.Id, manager.Selected.Id);
+    }
+
+    [Fact]
+    public void TransformOnlyChangeKeepsTheSelectedIdentity()
+    {
+        LevelEditSession session = CreateSession();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
+            new FakeFactory());
+        ApplyReport report = new ApplyReport();
+        PlacementRecord placement;
+        Assert.True(manager.TryPlace(
+            CreatorFixtures.BellIronType,
+            PlacementTransform.Default,
+            null,
+            report,
+            out placement));
+        string selectedId = manager.Selected.Id;
+        PlacementTransform moved = new(1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f, 9f);
+
+        Assert.True(manager.TryMove(selectedId.ToUpperInvariant(), moved, report));
+
+        Assert.Equal(selectedId, manager.Selected.Id);
+        Assert.Equal(moved, manager.Selected.Transform);
+    }
+
+    [Fact]
+    public void OriginalRuntimeObjectsAreRejectedBySelectionAndCreation()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory { ReturnOriginal = true };
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
 
-        Assert.False(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out placement));
+        Assert.False(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out placement));
         Assert.Empty(session.Placements);
 
         PlacementRecord selected;
@@ -85,7 +244,7 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Generated_ids_are_sanitized_and_skip_existing_ids()
+    public void GeneratedIdsAreSanitizedAndSkipExistingIds()
     {
         Assert.Equal(
             "bell-iron-2",
@@ -106,8 +265,8 @@ public sealed class RuntimePlacementManagerTests
             "scene",
             "path",
             TransformCapabilities.Position,
-            new string[0],
-            true);
+            Array.Empty<CreatorPropertyDefinition>(),
+            hasLoader: true);
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
@@ -130,7 +289,100 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Runtime_apply_failures_restore_previous_runtime_and_session_values()
+    public void FailedSourceRetryPlacesAndExportsDistinctImportedAdditionId()
+    {
+        FrameworkObjectData preserved = new(
+            "logic",
+            "TRAPS/BELL",
+            CreatorFixtures.BellIronType,
+            "bell-iron-1",
+            FrameworkVector.Zero,
+            FrameworkVector.Zero,
+            FrameworkVector.One,
+            string.Empty,
+            Array.Empty<string>());
+        FrameworkFileResult file = new(
+            "D03Z02S06.json",
+            string.Empty,
+            new FrameworkLevelEdit(
+                new[] { preserved },
+                Array.Empty<FrameworkObjectData>(),
+                Array.Empty<FrameworkObjectData>()),
+            Array.Empty<FrameworkDiagnostic>());
+        RoomIdentity room;
+        string error;
+        Assert.True(
+            RoomIdentity.TryCreate("D03Z02S06", "D03Z02S06_LOGIC", out room, out error),
+            error);
+        LevelEditSessionImportResult imported = LevelEditSession.Import(
+            room,
+            file,
+            new[] { CreatorFixtures.BellIron },
+            sourceFailure: type => string.Equals(
+                type,
+                CreatorFixtures.BellIronType,
+                StringComparison.OrdinalIgnoreCase)
+                ? "Source was unavailable."
+                : null);
+        Assert.True(imported.Succeeded, imported.StatusMessage);
+        Assert.Empty(imported.Session.Placements);
+        FakeFactory factory = new();
+        ContentCatalog catalog = ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron });
+        RuntimePlacementManager manager = new(imported.Session, catalog, factory);
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[] { new RuntimeCreatorRegistryEntry(CreatorFixtures.BellIronType, true, true) });
+        object source = new();
+        int sourceReads = 0;
+        CreatorCatalogController controller = new(
+            inventory,
+            _ =>
+            {
+                sourceReads++;
+                return sourceReads <= 2
+                    ? CreatorSourceProbeResult.NotLoaded()
+                    : CreatorSourceProbe.Inspect(() => source);
+            });
+        Assert.True(controller.TrySelect(CreatorFixtures.BellIronType));
+        Assert.True(controller.TryFailNextSourceLoad(
+            "Source was unavailable.",
+            out string failedType));
+        Assert.Equal(CreatorFixtures.BellIronType, failedType);
+        Assert.Equal(CreatorCatalogSourceState.Failed, controller.GetSourceState(failedType));
+
+        Assert.True(controller.TrySelect(CreatorFixtures.BellIronType));
+        Assert.True(controller.TryBeginNextSourceLoad(out string retryType, out int generation));
+        Assert.Equal(CreatorFixtures.BellIronType, retryType);
+        Assert.True(controller.CompleteSourceLoad(retryType, generation, true, null));
+        controller.SetPlacementReady(true);
+        Assert.True(controller.PlaceAvailable);
+
+        PlacementRecord placement = null;
+        ApplyReport placementReport = new();
+        CreatorCatalogActionRouter router = new(
+            controller,
+            catalog,
+            (type, retrySource) => manager.TryPlace(
+                type,
+                PlacementTransform.Default,
+                null,
+                string.Empty,
+                retrySource,
+                placementReport,
+                out placement));
+
+        Assert.True(router.TryPlaceSelected(out ApplyReport actionReport), placementReport.ToSummary("place"));
+        Assert.Null(actionReport);
+        Assert.NotNull(placement);
+
+        Assert.Equal("bell-iron-2", placement.Id);
+        FrameworkLevelEdit exported = imported.Session.BuildExportDocument();
+        Assert.Equal(
+            new[] { "bell-iron-1", "bell-iron-2" },
+            exported.Additions.Select(addition => addition.Id));
+    }
+
+    [Fact]
+    public void TransformAndPropertyFailuresLeavePreviousValuesIntact()
     {
         CreatorMetadata creator = new CreatorMetadata(
             "limited",
@@ -140,8 +392,44 @@ public sealed class RuntimePlacementManagerTests
             "scene",
             "path",
             TransformCapabilities.Position,
-            new[] { new CreatorPropertyDefinition("count", CreatorPropertyType.Integer) },
-            true);
+            new[]
+            {
+                new CreatorPropertyDefinition("count", CreatorPropertyType.Integer),
+                new CreatorPropertyDefinition("mode", CreatorPropertyType.Enum, new[] { "safe", "fast" })
+            });
+        LevelEditSession session = CreateSession();
+        FakeFactory factory = new FakeFactory();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { creator }),
+            factory);
+        ApplyReport report = new ApplyReport();
+        PlacementRecord placement;
+        Assert.True(manager.TryPlace(creator.Type, PlacementTransform.Default, null, report, out placement));
+
+        Assert.False(manager.TryMove(
+            placement.Id,
+            new PlacementTransform(1f, 0f, 0f, 0f, 5f, 0f, 1f, 1f, 1f),
+            report));
+
+        Assert.True(session.TryGetPlacement(placement.Id, out placement));
+        Assert.Equal(PlacementTransform.Default, placement.Transform);
+        Assert.Equal(0, factory.Created[0].ApplyCount);
+        Assert.Contains(report.Entries, x => x.Code == "TRANSFORM_UNSUPPORTED");
+    }
+
+    [Fact]
+    public void RuntimeApplyFailuresRestorePreviousRuntimeAndSessionValues()
+    {
+        CreatorMetadata creator = new CreatorMetadata(
+            "limited",
+            "Limited",
+            "Test",
+            CreatorOrigin.Architect,
+            "scene",
+            "path",
+            TransformCapabilities.Position,
+            new[] { new CreatorPropertyDefinition("count", CreatorPropertyType.Integer) });
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
@@ -173,7 +461,148 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Apply_properties_accepts_exact_three_line_acceptance_input()
+    public void PlacementMutationsCommitTheSessionRecordBeforeRuntimeApply()
+    {
+        CreatorMetadata creator = new CreatorMetadata(
+            "limited",
+            "Limited",
+            "Test",
+            CreatorOrigin.Architect,
+            "scene",
+            "path",
+            TransformCapabilities.Position,
+            new[] { new CreatorPropertyDefinition("count", CreatorPropertyType.Integer) });
+        LevelEditSession session = CreateSession();
+        FakeFactory factory = new FakeFactory();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { creator }),
+            factory);
+        ApplyReport report = new ApplyReport();
+        Assert.True(manager.TryPlace(creator.Type, PlacementTransform.Default, null, report, out PlacementRecord placement));
+
+        FakeHandle handle = factory.Created[0];
+        List<PlacementRecord> observed = [];
+        handle.ApplyObserver = applied =>
+        {
+            observed.Add(session.TryGetPlacement(applied.Id, out PlacementRecord committed)
+                ? committed
+                : null);
+        };
+
+        PlacementTransform moved = new PlacementTransform(1f, 2f, 0f, 0f, 0f, 0f, 1f, 1f, 1f);
+        int undoCount = manager.History.UndoCount;
+        report = new ApplyReport();
+        Assert.True(manager.TryMove(placement.Id, moved, report), report.ToSummary("transform"));
+        Assert.Equal(undoCount + 1, manager.History.UndoCount);
+        Assert.Equal(0, manager.History.RedoCount);
+        Assert.Equal(1, report.AppliedCount);
+        Assert.False(report.HasErrors);
+        Assert.False(report.IsPartial);
+        PlacementRecord observedTransform = Assert.Single(observed);
+        Assert.Equal(moved, observedTransform.Transform);
+        Assert.Same(observedTransform, manager.Selected);
+        observed.Clear();
+
+        undoCount = manager.History.UndoCount;
+        report = new ApplyReport();
+        Assert.True(manager.TrySetProperty(placement.Id, "count", "42", report), report.ToSummary("property"));
+        Assert.Equal(undoCount + 1, manager.History.UndoCount);
+        Assert.Equal(0, manager.History.RedoCount);
+        Assert.Equal(1, report.AppliedCount);
+        Assert.False(report.HasErrors);
+        Assert.False(report.IsPartial);
+        PlacementRecord observedProperty = Assert.Single(observed);
+        Assert.Contains("count=42", observedProperty.Properties);
+        Assert.Same(observedProperty, manager.Selected);
+        observed.Clear();
+
+        undoCount = manager.History.UndoCount;
+        report = new ApplyReport();
+        Assert.True(manager.TryApplyProperties(placement.Id, "count=7", report), report.ToSummary("properties"));
+        Assert.Equal(undoCount + 1, manager.History.UndoCount);
+        Assert.Equal(0, manager.History.RedoCount);
+        Assert.Equal(1, report.AppliedCount);
+        Assert.False(report.HasErrors);
+        Assert.False(report.IsPartial);
+        PlacementRecord observedProperties = Assert.Single(observed);
+        Assert.Equal(new[] { "count=7" }, observedProperties.Properties);
+        Assert.Same(observedProperties, manager.Selected);
+    }
+
+    [Theory]
+    [InlineData(PlacementMutationKind.Transform, false)]
+    [InlineData(PlacementMutationKind.Transform, true)]
+    [InlineData(PlacementMutationKind.Property, false)]
+    [InlineData(PlacementMutationKind.Property, true)]
+    [InlineData(PlacementMutationKind.RawProperties, false)]
+    [InlineData(PlacementMutationKind.RawProperties, true)]
+    public void FailedPlacementMutationRestoresPriorSessionRuntimeSelectionStateAndHistory(
+        PlacementMutationKind mutation,
+        bool throwOnApply)
+    {
+        CreatorMetadata creator = new CreatorMetadata(
+            "limited",
+            "Limited",
+            "Test",
+            CreatorOrigin.Architect,
+            "scene",
+            "path",
+            TransformCapabilities.Position,
+            new[] { new CreatorPropertyDefinition("count", CreatorPropertyType.Integer) });
+        LevelEditSession session = CreateSession();
+        FakeFactory factory = new FakeFactory();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { creator }),
+            factory);
+        ApplyReport setup = new ApplyReport();
+        Assert.True(manager.TryPlace(creator.Type, PlacementTransform.Default, null, setup, out PlacementRecord selected));
+        Assert.True(manager.TryPlace(creator.Type, PlacementTransform.Default, null, setup, out PlacementRecord target));
+        Assert.True(session.TryGetPlacement(target.Id, out PlacementRecord priorTarget));
+        Assert.True(manager.TrySelect(selected.Id, setup, out _));
+        session.SetState(LevelEditSessionState.Clean, new ApplyReport());
+        int undoCount = manager.History.UndoCount;
+        int redoCount = manager.History.RedoCount;
+        FakeHandle handle = factory.Created[1];
+        if (throwOnApply)
+            handle.ThrowNextApplyAfterMutation = true;
+        else
+            handle.FailNextApplyAfterMutation = true;
+        ApplyReport report = new ApplyReport();
+
+        Assert.False(ApplyMutation(manager, target.Id, mutation, report));
+
+        Assert.True(session.TryGetPlacement(target.Id, out PlacementRecord restored));
+        Assert.Equal(priorTarget, restored);
+        Assert.Equal(priorTarget, handle.AppliedPlacement);
+        Assert.Equal(LevelEditSessionState.Clean, session.State);
+        Assert.Equal(selected.Id, manager.Selected.Id);
+        Assert.Equal(undoCount, manager.History.UndoCount);
+        Assert.Equal(redoCount, manager.History.RedoCount);
+        ApplyReportEntry failure = Assert.Single(
+            report.Entries,
+            entry => entry.Code == ReportCodes.RuntimeApplyFailed);
+        Assert.Equal(ApplySeverity.Error, failure.Severity);
+        Assert.Equal(target.Id, failure.Location);
+        if (throwOnApply)
+        {
+            string prefix = mutation == PlacementMutationKind.RawProperties
+                ? "Runtime modifier threw "
+                : "Runtime projection threw ";
+            Assert.Equal(
+                prefix + "InvalidOperationException: injected apply exception after partial mutation",
+                failure.Message);
+        }
+        else
+        {
+            Assert.Equal("injected apply failure after partial mutation", failure.Message);
+        }
+        Assert.DoesNotContain(report.Entries, entry => entry.Code == ReportCodes.RuntimeRollbackFailed);
+    }
+
+    [Fact]
+    public void ApplyPropertiesAcceptsExactThreeLineAcceptanceInput()
     {
         CreatorMetadata creator = new CreatorMetadata(
             "typed",
@@ -183,8 +612,7 @@ public sealed class RuntimePlacementManagerTests
             "scene",
             "path",
             TransformCapabilities.Position,
-            new[] { new CreatorPropertyDefinition("count", CreatorPropertyType.Integer) },
-            true);
+            new[] { new CreatorPropertyDefinition("count", CreatorPropertyType.Integer) });
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
@@ -220,7 +648,7 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Apply_properties_splits_trims_and_preserves_raw_duplicate_entries()
+    public void ApplyPropertiesSplitsTrimsAndPreservesRawDuplicateEntries()
     {
         CreatorMetadata creator = new CreatorMetadata(
             "typed",
@@ -230,8 +658,7 @@ public sealed class RuntimePlacementManagerTests
             "scene",
             "path",
             TransformCapabilities.Position,
-            new[] { new CreatorPropertyDefinition("count", CreatorPropertyType.Integer) },
-            true);
+            new[] { new CreatorPropertyDefinition("count", CreatorPropertyType.Integer) });
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
@@ -266,18 +693,18 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Apply_properties_clears_all_entries_for_blank_input()
+    public void ApplyPropertiesClearsAllEntriesForBlankInput()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
         Assert.True(manager.TryPlace(
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
             null,
             report,
@@ -295,18 +722,18 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Apply_properties_no_op_reports_success_without_runtime_dirty_or_history_change()
+    public void ApplyPropertiesNoOpReportsSuccessWithoutRuntimeDirtyOrHistoryChange()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
         Assert.True(manager.TryPlace(
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
             null,
             report,
@@ -331,18 +758,18 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Apply_properties_rejects_locked_placement_without_mutation()
+    public void ApplyPropertiesRejectsLockedPlacementWithoutMutation()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
         Assert.True(manager.TryPlace(
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
             null,
             report,
@@ -369,18 +796,18 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Apply_properties_runtime_rejection_restores_previous_projection_and_history()
+    public void ApplyPropertiesRuntimeRejectionRestoresPreviousProjectionAndHistory()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
         Assert.True(manager.TryPlace(
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
             null,
             report,
@@ -407,18 +834,18 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Apply_properties_runtime_exception_restores_previous_projection_and_history()
+    public void ApplyPropertiesRuntimeExceptionRestoresPreviousProjectionAndHistory()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
         Assert.True(manager.TryPlace(
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
             null,
             report,
@@ -448,18 +875,18 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Apply_properties_rollback_exception_reports_runtime_rollback_failure()
+    public void ApplyPropertiesRollbackExceptionReportsRuntimeRollbackFailure()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
         Assert.True(manager.TryPlace(
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
             null,
             report,
@@ -479,18 +906,25 @@ public sealed class RuntimePlacementManagerTests
         Assert.Equal(new[] { "x=1" }, placement.Properties);
         Assert.Equal(state, session.State);
         Assert.Equal(undoCount, manager.History.UndoCount);
-        Assert.Contains(
-            report.Entries,
-            entry => entry.Code == "RUNTIME_APPLY_FAILED" && entry.Location == placement.Id);
-        ApplyReportEntry rollback = Assert.Single(
-            report.Entries,
-            entry => entry.Code == "RUNTIME_ROLLBACK_FAILED");
+        Assert.Equal(2, report.Entries.Count);
+        ApplyReportEntry rollback = report.Entries[0];
+        Assert.Equal(ApplySeverity.Error, rollback.Severity);
+        Assert.Equal(ReportCodes.RuntimeRollbackFailed, rollback.Code);
         Assert.Equal(placement.Id, rollback.Location);
-        Assert.Contains("InvalidOperationException", rollback.Message);
+        Assert.Equal(
+            "Runtime rollback threw InvalidOperationException: injected apply exception after partial mutation",
+            rollback.Message);
+        ApplyReportEntry failure = report.Entries[1];
+        Assert.Equal(ApplySeverity.Error, failure.Severity);
+        Assert.Equal(ReportCodes.RuntimeApplyFailed, failure.Code);
+        Assert.Equal(placement.Id, failure.Location);
+        Assert.Equal(
+            "Runtime modifier threw InvalidOperationException: injected apply exception after partial mutation",
+            failure.Message);
     }
 
     [Fact]
-    public void Apply_properties_rejects_committed_line_breaks_with_per_property_diagnostics()
+    public void ApplyPropertiesRejectsCommittedLineBreaksWithPerPropertyDiagnostics()
     {
         CreatorMetadata creator = new CreatorMetadata(
             "lined",
@@ -505,8 +939,7 @@ public sealed class RuntimePlacementManagerTests
                 new CreatorPropertyDefinition("safe", CreatorPropertyType.String),
                 new CreatorPropertyDefinition("note", CreatorPropertyType.String),
                 new CreatorPropertyDefinition("middle", CreatorPropertyType.String)
-            },
-            true);
+            });
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
@@ -553,18 +986,18 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Apply_properties_undo_redo_and_export_preserve_complete_ordered_list()
+    public void ApplyPropertiesUndoRedoAndExportPreserveCompleteOrderedList()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
         Assert.True(manager.TryPlace(
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
             null,
             report,
@@ -614,23 +1047,25 @@ public sealed class RuntimePlacementManagerTests
         finally
         {
             if (Directory.Exists(directory))
+            {
                 Directory.Delete(directory, true);
+            }
         }
     }
 
     [Fact]
-    public void Copy_pick_and_paste_preserve_data_but_remap_the_id()
+    public void CopyPickAndPastePreserveDataButRemapTheId()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord source;
         PlacementTransform transform = new PlacementTransform(2f, 3f, 4f, 0f, 0f, 20f, 1f, 1f, 1f);
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, transform, null, "flag:opened", report, out source));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, transform, null, "flag:opened", report, out source));
 
         PlacementRecord cursor;
         Assert.True(manager.TryPick(source.Id, report, out cursor));
@@ -646,18 +1081,18 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Paste_and_direct_placement_preserve_normalized_raw_properties()
+    public void PastePreservesRawPropertiesAcceptedByApply()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord source;
         Assert.True(manager.TryPlace(
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
             null,
             report,
@@ -677,31 +1112,30 @@ public sealed class RuntimePlacementManagerTests
         Assert.Equal(expected, committed.Properties);
         Assert.Equal(2, session.Placements.Count);
 
-        ApplyReport opaqueReport = new ApplyReport();
-        PlacementRecord opaque;
-        Assert.True(manager.TryPlace(
-            BaseCreatorCatalog.BellIronType,
+        ApplyReport invalidReport = new ApplyReport();
+        PlacementRecord rejected;
+        Assert.False(manager.TryPlace(
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
-            new[] { "  OneWayDown  ", "   ", "length = 3.0", "OneWayDown" },
+            new[] { "OneWayDown" },
             null,
-            opaqueReport,
-            out opaque), opaqueReport.ToSummary("opaque placement"));
-        Assert.Equal(new[] { "OneWayDown", "length = 3.0", "OneWayDown" }, opaque.Properties);
-        Assert.DoesNotContain(opaqueReport.Entries, entry => entry.Code == "PROPERTY_UNSUPPORTED");
+            invalidReport,
+            out rejected));
+        Assert.Contains(invalidReport.Entries, entry => entry.Code == "PROPERTY_UNSUPPORTED");
     }
 
     [Fact]
-    public void Lock_is_editor_only_and_blocks_mutating_operations()
+    public void LockIsEditorOnlyAndBlocksMutatingOperations()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out placement));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out placement));
         Assert.True(manager.TrySetLocked(placement.Id, true, report));
         Assert.True(session.TryGetPlacement(placement.Id, out placement));
         Assert.True(placement.IsLocked);
@@ -713,19 +1147,19 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Inactive_conditions_are_not_projected_into_runtime()
+    public void InactiveConditionsAreNotProjectedIntoRuntime()
     {
         LevelEditSession session = CreateSession();
         InactiveConditionFactory factory = new InactiveConditionFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
 
         Assert.False(manager.TryPlace(
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             PlacementTransform.Default,
             null,
             "flag:not-opened",
@@ -738,19 +1172,19 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Undo_and_redo_restore_session_runtime_and_dirty_state()
+    public void UndoAndRedoRestoreSessionRuntimeAndDirtyState()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
 
         Assert.Equal(LevelEditSessionState.Clean, session.State);
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out placement));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out placement));
         Assert.Equal(LevelEditSessionState.Dirty, session.State);
         Assert.True(manager.History.CanUndo);
         Assert.True(manager.TryUndo(report));
@@ -766,19 +1200,67 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Reset_discards_edit_history_and_keeps_imported_source_in_memory_only()
+    public void Undo_and_redo_of_a_transform_refresh_the_selected_placement_inspector()
+    {
+        LevelEditSession session = CreateSession();
+        FakeFactory factory = new FakeFactory();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
+            factory);
+        ApplyReport report = new ApplyReport();
+        PlacementRecord placement;
+        Assert.True(manager.TryPlace(
+            CreatorFixtures.BellIronType,
+            PlacementTransform.Default,
+            null,
+            report,
+            out placement));
+        string renderedId = null;
+        PlacementTransform renderedTransform = null;
+        bool NeedsRefresh()
+        {
+            bool refresh = TransformInspectorValues.ShouldRefreshTransformFields(
+                renderedId,
+                renderedTransform,
+                manager.Selected?.Id,
+                manager.Selected?.Transform,
+                out _);
+            renderedId = manager.Selected?.Id;
+            renderedTransform = manager.Selected?.Transform;
+            return refresh;
+        }
+
+        Assert.True(NeedsRefresh());
+        Assert.False(NeedsRefresh());
+
+        PlacementTransform moved = new PlacementTransform(4f, 5f, 6f, 7f, 8f, 9f, 10f, 11f, 12f);
+        Assert.True(manager.TryMove(placement.Id, moved, report));
+        Assert.True(NeedsRefresh());
+
+        Assert.True(manager.TryUndo(report));
+        Assert.Equal(PlacementTransform.Default, manager.Selected.Transform);
+        Assert.True(NeedsRefresh());
+
+        Assert.True(manager.TryRedo(report));
+        Assert.Equal(moved, manager.Selected.Transform);
+        Assert.True(NeedsRefresh());
+    }
+
+    [Fact]
+    public void ResetDiscardsEditHistoryAndKeepsImportedSourceInMemoryOnly()
     {
         LevelEditSession session = CreateSession();
         string originalSource = session.OriginalSourceText;
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
 
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out placement));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out placement));
         Assert.True(manager.TryReset(report));
         Assert.Empty(session.Placements);
         Assert.Empty(manager.OwnedPlacementIds);
@@ -791,20 +1273,20 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Reset_restores_earlier_projections_when_a_later_destroy_fails()
+    public void ResetRestoresEarlierProjectionsWhenALaterDestroyFails()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord first;
         PlacementRecord second;
 
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out first));
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out second));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out first));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out second));
         factory.FailDestroyCall = 2;
 
         Assert.False(manager.TryReset(report));
@@ -822,20 +1304,20 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
-    public void Reset_reports_the_placement_when_projection_rollback_fails()
+    public void ResetReportsThePlacementWhenProjectionRollbackFails()
     {
         LevelEditSession session = CreateSession();
         FakeFactory factory = new FakeFactory();
         RuntimePlacementManager manager = new RuntimePlacementManager(
             session,
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         ApplyReport report = new ApplyReport();
         PlacementRecord first;
         PlacementRecord second;
 
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out first));
-        Assert.True(manager.TryPlace(BaseCreatorCatalog.BellIronType, PlacementTransform.Default, null, report, out second));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out first));
+        Assert.True(manager.TryPlace(CreatorFixtures.BellIronType, PlacementTransform.Default, null, report, out second));
         factory.FailDestroyCall = 2;
         factory.FailCreateCall = 3;
 
@@ -849,6 +1331,40 @@ public sealed class RuntimePlacementManagerTests
         Assert.Equal(2, session.Placements.Count);
     }
 
+    [Fact]
+    public void Adoption_reports_creator_lookup_failure_while_keeping_transform_projection()
+    {
+        LevelEditSession session = CreateSession();
+        PlacementRecord placement = new(
+            "authored",
+            CreatorFixtures.BellIronType,
+            PlacementTransform.Default,
+            null,
+            PlacementOwnership.EditableOverlayPlacement);
+        ApplyReport setup = new();
+        Assert.True(session.TryAddPlacement(placement, setup), setup.ToSummary("setup"));
+
+        const string reason =
+            "Creator 'bell-iron' could not be resolved; transform-only fallback is active "
+            + "and its creator-specific modifier is unavailable.";
+        FallbackAdoptingFactory factory = new(reason);
+        RuntimePlacementManager manager = new(
+            session,
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
+            factory);
+        ApplyReport projection = new();
+
+        Assert.True(manager.TryProjectExisting(placement, projection), projection.ToSummary("project"));
+        Assert.Contains(
+            projection.Entries,
+            entry => entry.Severity == ApplySeverity.Warning
+                && entry.Code == ReportCodes.CreatorUnsupported
+                && entry.Location == placement.Id
+                && entry.Message == reason);
+        Assert.Equal(1, factory.AdoptionCount);
+        Assert.Single(manager.OwnedPlacementIds);
+    }
+
     private static LevelEditSession CreateSession()
     {
         FrameworkFileResult file = CreateEmptyFile();
@@ -858,9 +1374,32 @@ public sealed class RuntimePlacementManagerTests
         LevelEditSessionImportResult result = LevelEditSession.Import(
             room,
             file,
-            new[] { BaseCreatorCatalog.BellIron });
+            new[] { CreatorFixtures.BellIron });
         Assert.True(result.Succeeded, result.StatusMessage);
         return result.Session;
+    }
+
+    private static bool ApplyMutation(
+        RuntimePlacementManager manager,
+        string id,
+        PlacementMutationKind mutation,
+        ApplyReport report)
+    {
+        if (mutation == PlacementMutationKind.Transform)
+        {
+            return manager.TryMove(
+                id,
+                new PlacementTransform(1f, 2f, 0f, 0f, 0f, 0f, 1f, 1f, 1f),
+                report);
+        }
+
+        if (mutation == PlacementMutationKind.Property)
+            return manager.TrySetProperty(id, "count", "7", report);
+
+        if (mutation == PlacementMutationKind.RawProperties)
+            return manager.TryApplyProperties(id, "count=7", report);
+
+        throw new ArgumentOutOfRangeException(nameof(mutation));
     }
 
     private static FrameworkFileResult CreateEmptyFile()
@@ -876,6 +1415,13 @@ public sealed class RuntimePlacementManagerTests
         return result;
     }
 
+    public enum PlacementMutationKind
+    {
+        Transform,
+        Property,
+        RawProperties
+    }
+
     private static string[] ExportedProperties(string path, string placementId)
     {
         JObject document = JObject.Parse(File.ReadAllText(path));
@@ -885,10 +1431,72 @@ public sealed class RuntimePlacementManagerTests
         return addition["properties"].ToObject<string[]>();
     }
 
-    private sealed class FakeFactory : IRuntimePlacementFactory
+    private sealed class FallbackAdoptingFactory :
+        IRuntimePlacementFactory,
+        IRuntimePlacementAdopter
+    {
+        private readonly string _reason;
+
+        internal FallbackAdoptingFactory(string reason)
+        {
+            _reason = reason;
+        }
+
+        internal int AdoptionCount { get; private set; }
+
+        public IRuntimePlacementHandle Create(PlacementRecord placement)
+        {
+            throw new InvalidOperationException("creation should not replace framework adoption");
+        }
+
+        public bool TryAdopt(
+            PlacementRecord placement,
+            out IRuntimePlacementHandle handle,
+            out string error)
+        {
+            AdoptionCount++;
+            error = null;
+            handle = new FallbackHandle(placement.Id, _reason);
+            return true;
+        }
+    }
+
+    private sealed class FallbackHandle :
+        IRuntimePlacementHandle,
+        IRuntimePlacementCreatorFallback
+    {
+        internal FallbackHandle(string placementId, string creatorLookupFailure)
+        {
+            PlacementId = placementId;
+            CreatorLookupFailure = creatorLookupFailure;
+        }
+
+        public string PlacementId { get; }
+        public string CreatorLookupFailure { get; }
+        public bool IsOriginal { get { return false; } }
+        public bool IsAlive { get { return true; } }
+
+        public bool TryApply(PlacementRecord placement, out string error)
+        {
+            error = null;
+            return true;
+        }
+
+        public bool TryDestroy(out string error)
+        {
+            error = null;
+            return true;
+        }
+    }
+
+    private sealed class FakeFactory :
+        IRuntimePlacementFactory,
+        IRuntimePlacementSourceFactory
     {
         internal bool ReturnOriginal;
         internal readonly List<FakeHandle> Created = new List<FakeHandle>();
+        internal int SourceCreateCount;
+        internal object CreatedSource;
         internal int FailCreateCall;
         internal int FailDestroyCall;
         private int _createCallCount;
@@ -898,17 +1506,37 @@ public sealed class RuntimePlacementManagerTests
         {
             _createCallCount++;
             if (_createCallCount == FailCreateCall)
+            {
                 return null;
+            }
 
             FakeHandle handle = new FakeHandle(placement.Id, ReturnOriginal, placement, this);
             Created.Add(handle);
             return handle;
         }
 
+        public IRuntimePlacementHandle Create(PlacementRecord placement, object source)
+        {
+            SourceCreateCount++;
+            CreatedSource = source;
+            return Create(placement);
+        }
+
         internal bool ShouldFailDestroy()
         {
             _destroyCallCount++;
             return _destroyCallCount == FailDestroyCall;
+        }
+    }
+
+    private sealed class LegacyFactory : IRuntimePlacementFactory
+    {
+        internal int CreateCount;
+
+        public IRuntimePlacementHandle Create(PlacementRecord placement)
+        {
+            CreateCount++;
+            return null;
         }
     }
 
@@ -942,6 +1570,7 @@ public sealed class RuntimePlacementManagerTests
         internal bool FailNextApplyAfterMutation;
         internal bool ThrowNextApplyAfterMutation;
         internal bool ThrowOnApply;
+        internal Action<PlacementRecord> ApplyObserver;
         internal PlacementRecord AppliedPlacement { get; private set; }
 
         public bool TryApply(PlacementRecord placement, out string error)
@@ -955,6 +1584,7 @@ public sealed class RuntimePlacementManagerTests
 
             ApplyCount++;
             AppliedPlacement = placement;
+            ApplyObserver?.Invoke(placement);
             if (ThrowOnApply || ThrowNextApplyAfterMutation)
             {
                 ThrowNextApplyAfterMutation = false;

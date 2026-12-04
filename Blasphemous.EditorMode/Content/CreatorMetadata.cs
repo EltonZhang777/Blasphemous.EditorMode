@@ -14,7 +14,6 @@ internal enum TransformCapabilities
     Rotation = 2,
     Scale = 4
 }
-
 /// <summary>Identifies where a creator is supplied.</summary>
 internal enum CreatorOrigin
 {
@@ -42,10 +41,14 @@ internal sealed class CreatorPropertyDefinition
         IEnumerable<string> allowedValues = null)
     {
         if (string.IsNullOrEmpty(key) || key.Trim().Length == 0)
+        {
             throw new ArgumentException("Property key is required.", nameof(key));
+        }
         List<string> values = [.. allowedValues ?? []];
         if (type == CreatorPropertyType.Enum && values.Count == 0)
+        {
             throw new ArgumentException("Enum properties require allowed values.", nameof(allowedValues));
+        }
 
         Key = key;
         Type = type;
@@ -125,7 +128,9 @@ internal sealed class CreatorPropertyDefinition
     {
         error = null;
         if (string.Equals(serialized, Key, StringComparison.OrdinalIgnoreCase))
+        {
             return true;
+        }
 
         string prefix = Key + "=";
         if (serialized == null || !serialized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
@@ -150,7 +155,9 @@ internal sealed class CreatorMetadata
         string sourcePath,
         TransformCapabilities transformCapabilities,
         IEnumerable<string> propertyKeys,
-        bool isSupported = true)
+        string source = null,
+        bool hasLoader = true,
+        bool hasModifier = true)
         : this(
             type,
             displayName,
@@ -160,7 +167,9 @@ internal sealed class CreatorMetadata
             sourcePath,
             transformCapabilities,
             CreatePropertyDefinitions(propertyKeys),
-            isSupported)
+            source,
+            hasLoader,
+            hasModifier)
     {
     }
 
@@ -173,23 +182,36 @@ internal sealed class CreatorMetadata
         string sourcePath,
         TransformCapabilities transformCapabilities,
         IEnumerable<CreatorPropertyDefinition> propertyDefinitions,
-        bool isSupported)
+        string source = null,
+        bool hasLoader = true,
+        bool hasModifier = true)
     {
         if (IsBlank(type))
+        {
             throw new ArgumentException("Creator type is required.", nameof(type));
+        }
         if (IsBlank(displayName))
+        {
             throw new ArgumentException("Creator display name is required.", nameof(displayName));
+        }
         if (IsBlank(category))
+        {
             throw new ArgumentException("Creator category is required.", nameof(category));
+        }
         if (IsBlank(sourceScene))
+        {
             throw new ArgumentException("Creator source scene is required.", nameof(sourceScene));
+        }
         if (IsBlank(sourcePath))
+        {
             throw new ArgumentException("Creator source path is required.", nameof(sourcePath));
+        }
 
         Type = type;
         DisplayName = displayName;
         Category = category;
         Origin = origin;
+        Source = IsBlank(source) ? DefaultSource(origin) : source;
         SourceScene = sourceScene;
         SourcePath = sourcePath;
         TransformCapabilities = transformCapabilities;
@@ -197,19 +219,24 @@ internal sealed class CreatorMetadata
             [.. propertyDefinitions ?? []]);
         PropertyKeys = new ReadOnlyCollection<string>(
             GetPropertyKeys(PropertyDefinitions));
-        IsSupported = isSupported;
+        HasLoader = hasLoader;
+        HasModifier = hasModifier;
     }
 
     internal string Type { get; }
     internal string DisplayName { get; }
     internal string Category { get; }
     internal CreatorOrigin Origin { get; }
+    internal string Source { get; }
     internal string SourceScene { get; }
     internal string SourcePath { get; }
     internal TransformCapabilities TransformCapabilities { get; }
     internal ReadOnlyCollection<CreatorPropertyDefinition> PropertyDefinitions { get; }
     internal ReadOnlyCollection<string> PropertyKeys { get; }
-    internal bool IsSupported { get; }
+    internal bool HasLoader { get; }
+    internal bool HasModifier { get; }
+    internal bool CanPreview { get { return HasLoader; } }
+    internal bool CanPlace { get { return HasLoader && HasModifier; } }
 
     internal bool TryGetProperty(string key, out CreatorPropertyDefinition definition)
     {
@@ -232,7 +259,9 @@ internal sealed class CreatorMetadata
         foreach (CreatorPropertyDefinition definition in PropertyDefinitions)
         {
             if (definition.IsValidSerialized(serialized, out error))
+            {
                 return true;
+            }
         }
 
         error ??= "Property key is not supported by this creator.";
@@ -259,36 +288,19 @@ internal sealed class CreatorMetadata
     {
         return string.IsNullOrEmpty(value) || value.Trim().Length == 0;
     }
-}
 
-/// <summary>Default base Framework creator metadata used by the first catalog slice.</summary>
-internal static class BaseCreatorCatalog
-{
-    internal const string BellIronType = "bell-iron";
-
-#if DEBUG
-    private static readonly string[] SmokeFixtureBellIronPropertyKeys =
-        RawPropertiesSmokeFixture.ResolveBellIronPropertyKeys(
-            Environment.GetEnvironmentVariable(RawPropertiesSmokeFixture.ActivationVariable));
-#else
-    private static readonly string[] SmokeFixtureBellIronPropertyKeys = [];
-#endif
-
-    internal static readonly CreatorMetadata BellIron = new(
-        BellIronType,
-        "Iron Bell",
-        "Traps",
-        CreatorOrigin.BaseFramework,
-        "D03Z02S06_LOGIC",
-        "TRAPS/TRAP_SHOCK_CHAIN_REACTION",
-        TransformCapabilities.Position | TransformCapabilities.Rotation | TransformCapabilities.Scale,
-        SmokeFixtureBellIronPropertyKeys);
-
-    private static readonly ReadOnlyCollection<CreatorMetadata> All =
-        new([BellIron]);
-
-    internal static IEnumerable<CreatorMetadata> Entries
+    private static string DefaultSource(CreatorOrigin origin)
     {
-        get { return All; }
+        switch (origin)
+        {
+            case CreatorOrigin.BaseFramework:
+                return "Level Framework";
+            case CreatorOrigin.OptionalExtension:
+                return "Optional extension";
+            case CreatorOrigin.Architect:
+                return "Editor Mode";
+            default:
+                return "Unknown";
+        }
     }
 }

@@ -131,7 +131,7 @@ public sealed class OriginalObjectModifierPipelineTests
             "bell-iron",
             PlacementTransform.Default,
             [],
-            PlacementOwnership.ArchitectOwned);
+            PlacementOwnership.EditableOverlayPlacement);
 
         ObjectData payload = RuntimeObjectData.Create(placement);
 
