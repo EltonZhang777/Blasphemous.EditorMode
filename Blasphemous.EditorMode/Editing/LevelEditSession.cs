@@ -65,14 +65,14 @@ internal sealed class LevelEditSessionExportResult
 internal sealed class LevelEditSession
 {
     private readonly List<PlacementRecord> _placements;
-    private readonly HashSet<string> _preservedAdditionIds;
+    private readonly HashSet<FrameworkObjectData> _preservedAdditions;
 
     private LevelEditSession(
         RoomIdentity room,
         FrameworkLevelEdit importedDocument,
         string sourceText,
         IEnumerable<PlacementRecord> placements,
-        IEnumerable<string> preservedAdditionIds,
+        IEnumerable<FrameworkObjectData> preservedAdditions,
         LevelEditSessionState state,
         ApplyReport report)
     {
@@ -80,9 +80,8 @@ internal sealed class LevelEditSession
         ImportedDocument = importedDocument;
         OriginalSourceText = sourceText;
         _placements = [.. placements ?? []];
-        _preservedAdditionIds = new HashSet<string>(
-            preservedAdditionIds ?? [],
-            StringComparer.OrdinalIgnoreCase);
+        _preservedAdditions = new HashSet<FrameworkObjectData>(
+            preservedAdditions ?? []);
         State = state;
         LastReport = report;
     }
@@ -101,7 +100,8 @@ internal sealed class LevelEditSession
     internal static LevelEditSessionImportResult Import(
         RoomIdentity room,
         FrameworkFileResult file,
-        IEnumerable<CreatorMetadata> supportedCreators)
+        IEnumerable<CreatorMetadata> supportedCreators,
+        Func<string, string> sourceFailure = null)
     {
         ApplyReport report = new();
         if (room == null)
@@ -139,10 +139,10 @@ internal sealed class LevelEditSession
         }
 
         report.MergeFrameworkDiagnostics(file.Diagnostics);
-        Dictionary<string, CreatorMetadata> creators = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, CreatorMetadata> creators = new(StringComparer.Ordinal);
         foreach (CreatorMetadata creator in supportedCreators ?? [])
         {
-            if (creator != null && creator.IsSupported && !creators.ContainsKey(creator.Type))
+            if (creator != null && !creators.ContainsKey(creator.Type))
             {
                 creators.Add(creator.Type, creator);
             }
@@ -150,6 +150,7 @@ internal sealed class LevelEditSession
 
         List<PlacementRecord> placements = [];
         HashSet<string> ids = new(StringComparer.OrdinalIgnoreCase);
+        HashSet<FrameworkObjectData> preservedAdditions = new();
         foreach (FrameworkObjectData data in file.Document.Additions)
         {
             if (data.PreserveOriginalAddition)
@@ -168,13 +169,24 @@ internal sealed class LevelEditSession
                 {
                     if (originalCreator != null)
                     {
-                        PlacementValidation.Validate(data, originalCreator, report);
+                        if (!originalCreator.HasLoader)
+                        {
+                            report.Error(
+                                ReportCodes.CreatorLoaderMissing,
+                                location,
+                                "Creator '" + data.Type + "' has no loader; the source addition was retained unchanged.");
+                        }
+                        else
+                        {
+                            PlacementValidation.Validate(data, originalCreator, report);
+                        }
                     }
                     report.Error(
                         ReportCodes.AdditionUneditablePreserved,
                         location,
                         "The source addition cannot be represented by this editor profile and was retained unchanged.");
                 }
+                preservedAdditions.Add(data);
                 continue;
             }
 
@@ -184,11 +196,35 @@ internal sealed class LevelEditSession
                     ReportCodes.CreatorUnsupported,
                     "additions[" + data.Id + "]",
                     "Creator '" + data.Type + "' is unavailable in the current profile.");
+                preservedAdditions.Add(data);
+                continue;
+            }
+
+            string sourceFailureReason = sourceFailure?.Invoke(data.Type);
+            if (!string.IsNullOrEmpty(sourceFailureReason))
+            {
+                report.Error(
+                    ReportCodes.CreatorSourceFailed,
+                    "additions[" + data.Id + "]",
+                    "Creator '" + data.Type + "' source is unavailable; the source addition was retained unchanged. "
+                        + sourceFailureReason);
+                preservedAdditions.Add(data);
+                continue;
+            }
+
+            if (!creator.HasLoader)
+            {
+                report.Error(
+                    ReportCodes.CreatorLoaderMissing,
+                    "additions[" + data.Id + "]",
+                    "Creator '" + data.Type + "' has no loader; the source addition was retained unchanged.");
+                preservedAdditions.Add(data);
                 continue;
             }
 
             if (!PlacementValidation.Validate(data, creator, report))
             {
+                preservedAdditions.Add(data);
                 continue;
             }
 
@@ -198,20 +234,12 @@ internal sealed class LevelEditSession
                     ReportCodes.PlacementDuplicateId,
                     "additions[" + data.Id + "]",
                     "Placement id is duplicated in the session.");
+                preservedAdditions.Add(data);
                 continue;
             }
 
             placements.Add(PlacementRecord.FromFramework(data));
             report.Applied();
-        }
-
-        HashSet<string> preservedAdditionIds = new(StringComparer.OrdinalIgnoreCase);
-        foreach (FrameworkObjectData data in file.Document.Additions)
-        {
-            if (!ids.Contains(data.Id))
-            {
-                preservedAdditionIds.Add(data.Id);
-            }
         }
 
         if (file.Document.Modifications.Count > 0 || file.Document.Deletions.Count > 0)
@@ -230,10 +258,41 @@ internal sealed class LevelEditSession
             file.Document,
             file.OriginalText,
             placements,
-            preservedAdditionIds,
+            preservedAdditions,
             state,
             report);
         return new LevelEditSessionImportResult(session, state, report, file.OriginalText);
+    }
+
+    internal static ReadOnlyCollection<string> GetReferencedCreatorTypes(
+        FrameworkFileResult file,
+        IEnumerable<CreatorMetadata> supportedCreators)
+    {
+        List<string> types = [];
+        if (file == null || file.Document == null)
+            return new ReadOnlyCollection<string>(types);
+
+        Dictionary<string, CreatorMetadata> supported = new(StringComparer.Ordinal);
+        foreach (CreatorMetadata creator in supportedCreators ?? [])
+        {
+            if (creator != null && !supported.ContainsKey(creator.Type))
+                supported.Add(creator.Type, creator);
+        }
+
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        foreach (FrameworkObjectData data in file.Document.Additions)
+        {
+            if (data == null || data.PreserveOriginalAddition)
+                continue;
+            if (string.IsNullOrEmpty(data.Type)
+                || !supported.TryGetValue(data.Type, out CreatorMetadata creator)
+                || !creator.HasLoader)
+                continue;
+            if (seen.Add(data.Type))
+                types.Add(data.Type);
+        }
+
+        return new ReadOnlyCollection<string>(types);
     }
 
     internal bool TryGetPlacement(string id, out PlacementRecord placement)
@@ -363,7 +422,7 @@ internal sealed class LevelEditSession
         {
             importedIds.Add(sourceAddition.Id);
             if (sourceAddition.PreserveOriginalAddition
-                || _preservedAdditionIds.Contains(sourceAddition.Id))
+                || _preservedAdditions.Contains(sourceAddition))
             {
                 additions.Add(sourceAddition.WithPreservedOriginalAddition());
                 continue;
@@ -418,7 +477,7 @@ internal sealed class LevelEditSession
         foreach (FrameworkObjectData addition in ImportedDocument.Additions)
         {
             if (addition.PreserveOriginalAddition
-                || _preservedAdditionIds.Contains(addition.Id))
+                || _preservedAdditions.Contains(addition))
             {
                 report.Warning(
                     ReportCodes.UneditableAdditionPreserved,

@@ -1,5 +1,6 @@
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Framework;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -22,6 +23,11 @@ internal interface IRuntimePlacementFactory
     IRuntimePlacementHandle Create(PlacementRecord placement);
 }
 
+internal interface IRuntimePlacementSourceFactory
+{
+    IRuntimePlacementHandle Create(PlacementRecord placement, object source);
+}
+
 /// <summary>Optional runtime condition seam for Framework-compatible placements.</summary>
 internal interface IRuntimePlacementConditionFilter
 {
@@ -35,6 +41,11 @@ internal interface IRuntimePlacementAdopter
         PlacementRecord placement,
         out IRuntimePlacementHandle handle,
         out string error);
+}
+
+internal interface IRuntimePlacementCreatorFallback
+{
+    string CreatorLookupFailure { get; }
 }
 
 internal interface IRuntimePlacementAdoptionPass
@@ -136,7 +147,7 @@ internal sealed class RuntimePlacementManager
         ApplyReport report,
         out PlacementRecord placement)
     {
-        return TryPlace(type, transform, properties, string.Empty, report, out placement);
+        return TryPlace(type, transform, properties, string.Empty, null, report, out placement);
     }
 
     internal bool TryPlace(
@@ -147,7 +158,28 @@ internal sealed class RuntimePlacementManager
         ApplyReport report,
         out PlacementRecord placement)
     {
-        return TryPlaceCore(type, transform, properties, report, "place", condition, true, out placement);
+        return TryPlace(type, transform, properties, condition, null, report, out placement);
+    }
+
+    internal bool TryPlace(
+        string type,
+        PlacementTransform transform,
+        IEnumerable<string> properties,
+        string condition,
+        object source,
+        ApplyReport report,
+        out PlacementRecord placement)
+    {
+        return TryPlaceCore(
+            type,
+            transform,
+            properties,
+            report,
+            "place",
+            condition,
+            true,
+            source,
+            out placement);
     }
 
     private bool TryPlaceCore(
@@ -158,6 +190,7 @@ internal sealed class RuntimePlacementManager
         string commandName,
         string condition,
         bool validatePropertySchema,
+        object source,
         out PlacementRecord placement)
     {
         PlacementManagerSnapshot before = CaptureSnapshot();
@@ -216,7 +249,24 @@ internal sealed class RuntimePlacementManager
         IRuntimePlacementHandle handle;
         try
         {
-            handle = _factory.Create(placement);
+            if (source != null)
+            {
+                if (_factory is not IRuntimePlacementSourceFactory sourceFactory)
+                {
+                    report.Error(
+                        ReportCodes.RuntimeCreateFailed,
+                        id,
+                        "Runtime factory does not support the loaded creator source.");
+                    placement = null;
+                    return false;
+                }
+
+                handle = sourceFactory.Create(placement, source);
+            }
+            else
+            {
+                handle = _factory.Create(placement);
+            }
         }
         catch (Exception exception)
         {
@@ -368,6 +418,7 @@ internal sealed class RuntimePlacementManager
                     return false;
                 }
 
+                ReportCreatorLookupFallback(handle, report);
                 _projections.Add(placement.Id, handle);
                 report.Applied();
                 return true;
@@ -406,6 +457,21 @@ internal sealed class RuntimePlacementManager
         _projections.Add(placement.Id, handle);
         report.Applied();
         return true;
+    }
+
+    internal static void ReportCreatorLookupFallback(
+        IRuntimePlacementHandle handle,
+        ApplyReport report)
+    {
+        if (report == null
+            || handle is not IRuntimePlacementCreatorFallback fallback
+            || string.IsNullOrEmpty(fallback.CreatorLookupFailure))
+            return;
+
+        report.Warning(
+            ReportCodes.CreatorUnsupported,
+            handle.PlacementId,
+            fallback.CreatorLookupFailure);
     }
 
     internal bool TryCopy(string id, ApplyReport report, out PlacementRecord copied)
@@ -459,6 +525,7 @@ internal sealed class RuntimePlacementManager
             "paste",
             Clipboard.Condition,
             false,
+            null,
             out pasted);
     }
 
@@ -536,16 +603,16 @@ internal sealed class RuntimePlacementManager
         }
 
         PlacementRecord changed = current.WithTransform(transform);
-        if (!handle.TryApply(changed, out string error))
+        if (!TryCommitAndApplyPlacement(
+            before,
+            current,
+            changed,
+            id,
+            handle,
+            "Runtime projection rejected the transform.",
+            "Runtime projection threw ",
+            report))
         {
-            RestoreRuntime(handle, current, report);
-            report.Error(ReportCodes.RuntimeApplyFailed, id, error ?? "Runtime projection rejected the transform.");
-            return false;
-        }
-
-        if (!_session.TryReplacePlacement(changed, report))
-        {
-            RestoreRuntime(handle, current, report);
             return false;
         }
 
@@ -606,16 +673,16 @@ internal sealed class RuntimePlacementManager
         }
 
         PlacementRecord changed = current.WithProperties(properties);
-        if (!handle.TryApply(changed, out error))
+        if (!TryCommitAndApplyPlacement(
+            before,
+            current,
+            changed,
+            id,
+            handle,
+            "Runtime projection rejected the property.",
+            "Runtime projection threw ",
+            report))
         {
-            RestoreRuntime(handle, current, report);
-            report.Error(ReportCodes.RuntimeApplyFailed, id, error ?? "Runtime projection rejected the property.");
-            return false;
-        }
-
-        if (!_session.TryReplacePlacement(changed, report))
-        {
-            RestoreRuntime(handle, current, report);
             return false;
         }
 
@@ -654,35 +721,16 @@ internal sealed class RuntimePlacementManager
         }
 
         PlacementRecord changed = current.WithProperties(properties);
-        bool applied;
-        string error;
-        try
+        if (!TryCommitAndApplyPlacement(
+            before,
+            current,
+            changed,
+            id,
+            handle,
+            "Runtime projection rejected the properties.",
+            "Runtime modifier threw ",
+            report))
         {
-            applied = handle.TryApply(changed, out error);
-        }
-        catch (Exception exception)
-        {
-            RestoreRuntime(handle, current, report);
-            report.Error(
-                ReportCodes.RuntimeApplyFailed,
-                id,
-                "Runtime modifier threw " + exception.GetType().Name + ": " + exception.Message);
-            return false;
-        }
-
-        if (!applied)
-        {
-            RestoreRuntime(handle, current, report);
-            report.Error(
-                ReportCodes.RuntimeApplyFailed,
-                id,
-                error ?? "Runtime projection rejected the properties.");
-            return false;
-        }
-
-        if (!_session.TryReplacePlacement(changed, report))
-        {
-            RestoreRuntime(handle, current, report);
             return false;
         }
 
@@ -706,6 +754,14 @@ internal sealed class RuntimePlacementManager
         if (current.IsLocked)
         {
             report.Error(ReportCodes.PlacementLocked, id, "Locked placement cannot be removed.");
+            return false;
+        }
+        if (_catalog.RegistryUnavailable)
+        {
+            report.Error(
+                ReportCodes.CreatorRegistryUnavailable,
+                id,
+                "Placements cannot be removed while the Level Framework creator registry is unavailable; undo would require recreating the removed object.");
             return false;
         }
 
@@ -1030,6 +1086,65 @@ internal sealed class RuntimePlacementManager
         }
     }
 
+    private bool TryCommitAndApplyPlacement(
+        PlacementManagerSnapshot before,
+        PlacementRecord current,
+        PlacementRecord changed,
+        string location,
+        IRuntimePlacementHandle handle,
+        string rejectionMessage,
+        string exceptionMessagePrefix,
+        ApplyReport report)
+    {
+        if (!_session.TryReplacePlacement(changed, report))
+            return false;
+
+        bool applied;
+        string error;
+        try
+        {
+            applied = handle.TryApply(changed, out error);
+        }
+        catch (Exception exception)
+        {
+            RestoreFailedPlacementMutation(before, current, handle, report);
+            report.Error(
+                ReportCodes.RuntimeApplyFailed,
+                location,
+                exceptionMessagePrefix + exception.GetType().Name + ": " + exception.Message);
+            return false;
+        }
+
+        if (!applied)
+        {
+            RestoreFailedPlacementMutation(before, current, handle, report);
+            report.Error(
+                ReportCodes.RuntimeApplyFailed,
+                location,
+                error ?? rejectionMessage);
+            return false;
+        }
+
+        return true;
+    }
+
+    private void RestoreFailedPlacementMutation(
+        PlacementManagerSnapshot before,
+        PlacementRecord current,
+        IRuntimePlacementHandle handle,
+        ApplyReport report)
+    {
+        _session.RestorePlacements(before.Placements, before.State, report);
+        Selected = null;
+        if (before.SelectedId != null
+            && _session.TryGetPlacement(before.SelectedId, out PlacementRecord selected))
+        {
+            Selected = selected;
+        }
+
+        RestoreRuntime(handle, current, report);
+    }
+
     private static void RestoreRuntime(
         IRuntimePlacementHandle handle,
         PlacementRecord placement,
@@ -1179,5 +1294,7 @@ internal sealed class RuntimePlacementManager
             yield return placement.Id;
         foreach (string id in _projections.Keys)
             yield return id;
+        foreach (FrameworkObjectData addition in _session.ImportedDocument.Additions)
+            yield return addition.Id;
     }
 }

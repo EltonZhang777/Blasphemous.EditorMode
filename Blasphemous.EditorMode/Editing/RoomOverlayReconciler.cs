@@ -35,14 +35,19 @@ internal sealed class RoomOverlayReconciler
 {
     private readonly ContentCatalog _catalog;
     private readonly IRuntimePlacementFactory _factory;
+    private readonly Func<string, string> _sourceFailure;
     private RuntimePlacementManager _manager;
     private RoomIdentity _room;
     private LevelEditSession _session;
 
-    internal RoomOverlayReconciler(ContentCatalog catalog, IRuntimePlacementFactory factory)
+    internal RoomOverlayReconciler(
+        ContentCatalog catalog,
+        IRuntimePlacementFactory factory,
+        Func<string, string> sourceFailure = null)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _sourceFailure = sourceFailure;
     }
 
     internal RoomIdentity CurrentRoom { get { return _room; } }
@@ -52,7 +57,19 @@ internal sealed class RoomOverlayReconciler
     internal RoomOverlayReconcileResult Apply(RoomIdentity room, FrameworkFileResult file)
     {
         ApplyReport report = new();
-        LevelEditSessionImportResult imported = LevelEditSession.Import(room, file, _catalog.Entries);
+        if (_catalog.RegistryUnavailable)
+        {
+            report.Warning(
+                ReportCodes.CreatorRegistryUnavailable,
+                "<registry>",
+                "Level Framework creator registry is unavailable; additions are preserved unchanged and Preview and Place are disabled.");
+        }
+
+        LevelEditSessionImportResult imported = LevelEditSession.Import(
+            room,
+            file,
+            _catalog.Entries,
+            _sourceFailure);
         report.Merge(imported.Report);
         if (!imported.Succeeded)
         {

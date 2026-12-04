@@ -28,11 +28,21 @@ internal class EditorMode : BlasMod
     internal bool IsActive { get { return _editorGuard != null && _editorGuard.IsActive; } }
     internal static SpriteStorage SpriteStorage { get; private set; }
     internal ContentCatalog Catalog { get; private set; }
+    internal RuntimeCreatorInventory CreatorInventory { get; private set; }
+    internal CreatorCatalogController CreatorCatalog { get; private set; }
     internal RoomIdentity CurrentRoom { get { return _lifecycleBridge?.CurrentRoom; } }
     internal LevelEditSession Session { get { return _overlayReconciler?.CurrentSession; } }
     internal RuntimePlacementManager PlacementManager { get { return _overlayReconciler?.Manager; } }
     internal ApplyReportSurface ReportSurface { get { return _reportPublisher.Surface; } }
-    internal string PreviewStatus { get { return _preview == null ? "none" : _preview.Metadata.DisplayName + " (follows cursor)"; } }
+    internal string PreviewStatus
+    {
+        get
+        {
+            return _catalogActions == null
+                ? "none"
+                : _catalogActions.PreviewStatus;
+        }
+    }
 
     internal string ClipboardStatus
     {
@@ -63,9 +73,11 @@ internal class EditorMode : BlasMod
     private UnityRuntimePlacementFactory _runtimeFactory;
     private RoomOverlayReconciler _overlayReconciler;
     private Coroutine _roomPreparation;
-    private Coroutine _creatorPreload;
-    private bool _creatorPreloadStarted;
-    private PreviewInstance _preview;
+    private RoomIdentity _pendingRoomPreparation;
+    private bool _creatorSourceLoadRunning;
+    private bool _creatorSourceLoadsDisabled;
+    private int _creatorSourceLoadToken;
+    private CreatorCatalogActionRouter _catalogActions;
 
     internal EditorMode() : base(ModInfo.MOD_ID, ModInfo.MOD_NAME, ModInfo.MOD_AUTHOR, ModInfo.MOD_VERSION) { }
 
@@ -167,7 +179,6 @@ internal class EditorMode : BlasMod
 
         if (roomLoaded)
         {
-            StartCreatorPreload();
             SafeCreateEditorAfterDelay(1.5f);
         }
     }
@@ -179,36 +190,63 @@ internal class EditorMode : BlasMod
 
     protected override void OnAllInitialized()
     {
-        CreatorProbeResult result = RuntimeCreatorProbe.Inspect(BaseCreatorCatalog.Entries);
-        ModLog.Info(result.Message);
-        foreach (CreatorProbeDiagnostic diagnostic in result.Diagnostics)
-            ModLog.Warn(diagnostic.Message);
-
-        Catalog = ContentCatalog.FromProbe(
-            result,
-            metadata => UnityPreviewFactory.Create(
+        _creatorSourceLoadsDisabled = false;
+        CreatorInventory = RuntimeCreatorInventoryReader.Read();
+        List<string> invalidatedLoadedSourceTypes = [];
+        if (CreatorCatalog != null)
+        {
+            CreatorCatalog.ResetSourceStates();
+            invalidatedLoadedSourceTypes.AddRange(
+                CreatorCatalog.GetInvalidatedLoadedSourceTypes());
+            InvalidateCreatorSourceLoads();
+        }
+        CreatorCatalog = new CreatorCatalogController(
+            CreatorInventory,
+            TryInspectRuntimeSource,
+            invalidatedLoadedSourceTypes);
+        Catalog = ContentCatalog.FromInventory(
+            CreatorInventory,
+            sourcePreviewFactory: (metadata, source) => UnityPreviewFactory.Create(
                 metadata,
+                source,
                 FindCurrentObjectHolder,
                 CursorWorldPosition,
                 _verboseDiagnostics));
-        _runtimeFactory = new UnityRuntimePlacementFactory(FindCurrentObjectHolder, _verboseDiagnostics);
-        _overlayReconciler = new RoomOverlayReconciler(Catalog, _runtimeFactory);
+        _catalogActions = new CreatorCatalogActionRouter(
+            CreatorCatalog,
+            Catalog,
+            TryPlaceAtCursor);
+        PublishCreatorInventoryDiagnostics(CreatorInventory);
+        PublishCreatorSourceProbeFailures(CreatorCatalog);
+        _runtimeFactory = new UnityRuntimePlacementFactory(
+            FindCurrentObjectHolder,
+            _verboseDiagnostics,
+            MarkCreatorRuntimeLookupFailed);
+        _overlayReconciler = new RoomOverlayReconciler(
+            Catalog,
+            _runtimeFactory,
+            type => CreatorCatalog == null ? null : CreatorCatalog.GetFailedSourceReason(type));
         if (_lifecycleBridge.CurrentRoom != null)
         {
-            StartCreatorPreload();
             StartRoomPreparation(_lifecycleBridge.CurrentRoom);
         }
     }
 
     protected override void OnDispose()
     {
+        _creatorSourceLoadsDisabled = true;
         ExitEditorMode();
         DisposePreview();
         ClearRoomOverlay();
+        InvalidateCreatorSourceLoads();
+        CreatorCatalog?.ResetSourceStates();
     }
 
     protected override void OnUpdate()
     {
+        if (_pendingRoomPreparation != null)
+            TryStartRoomPreparation();
+
         if (InputHandler.GetKeyDown("OpenEditor"))
         {
             ToggleEditorMode();
@@ -251,7 +289,7 @@ internal class EditorMode : BlasMod
             return;
         }
 
-        if (!_editorGuard.TryEnter(true, true, CreateEditorState(), out string error))
+        if (!_editorGuard.TryEnter(true, CreateEditorState(), out string error))
         {
             _lifecycleBridge.EndEditing();
             ModLog.Warn(error);
@@ -283,6 +321,7 @@ internal class EditorMode : BlasMod
         }
 
         DisposePreview();
+        CreatorCatalog?.InvalidateActiveSourceLoad();
         _lifecycleBridge.EndEditing();
         EditorWidget?.gameObject.SetActive(false);
     }
@@ -302,7 +341,7 @@ internal class EditorMode : BlasMod
         return result;
     }
 
-    internal bool ImportCurrentRoom()
+    internal bool TryBeginImportCurrentRoom()
     {
         RoomIdentity room = _lifecycleBridge.CurrentRoom;
         if (room == null || _overlayReconciler == null)
@@ -313,10 +352,11 @@ internal class EditorMode : BlasMod
             return false;
         }
 
-        return PrepareRoom(room);
+        StartRoomPreparation(room);
+        return true;
     }
 
-    internal bool TryPlaceAtCursor(string type)
+    internal bool TryPlaceAtCursor(string type, object source)
     {
         RuntimePlacementManager manager = PlacementManager;
         if (manager == null)
@@ -343,23 +383,12 @@ internal class EditorMode : BlasMod
                 1f,
                 1f),
             [],
+            string.Empty,
+            source,
             report,
             out _);
         PublishReport("Place", report, !result);
         return result;
-    }
-
-    internal bool TryPlacePreviewAtCursor()
-    {
-        if (_preview != null)
-        {
-            return TryPlaceAtCursor(_preview.Metadata.Type);
-        }
-
-        ApplyReport report = new();
-        report.Warning(ReportCodes.PlaceNoPreview, "preview", "Select a catalog entry and create a preview before placing it.");
-        PublishReport("Place", report);
-        return false;
     }
 
     internal bool TryUndo()
@@ -441,20 +470,22 @@ internal class EditorMode : BlasMod
     {
         if (!TryFindAtCursor(out IRuntimePlacementHandle handle, out string error))
         {
-            ApplyReport report = new();
+            ApplyReport failure = new();
             if (error == null)
             {
-                report.Warning(ReportCodes.PickNoTarget, "cursor", "Point to an Editable Overlay Placement before pressing P.");
+                failure.Warning(ReportCodes.PickNoTarget, "cursor", "Point to an Editable Overlay Placement before pressing P.");
             }
             else
             {
-                report.Error(ReportCodes.PickFailed, "cursor", error);
+                failure.Error(ReportCodes.PickFailed, "cursor", error);
             }
-            PublishReport("Pick at cursor", report);
+            PublishReport("Pick at cursor", failure);
             return false;
         }
 
-        return TryPickPlacement(handle.PlacementId, "Pick at cursor");
+        ApplyReport report = new();
+        RuntimePlacementManager.ReportCreatorLookupFallback(handle, report);
+        return TryPickPlacement(handle.PlacementId, "Pick at cursor", report);
     }
 
     internal void ReportPickBlockedByEditorControl()
@@ -500,50 +531,87 @@ internal class EditorMode : BlasMod
         return result;
     }
 
-    internal bool TryPreviewAtCursor(string type)
+    internal bool TrySelectCatalogCreator(string type)
     {
-        if (Catalog == null)
+        CreatorCatalogActionRouter actions = _catalogActions;
+        if (actions == null)
         {
+            return false;
+        }
+
+        bool selected = actions.TrySelect(type, out ApplyReport report);
+        if (report != null)
+            PublishReport("Preview", report);
+        else if (selected)
+            EditorWidget?.RefreshAfterReport(true);
+        if (selected)
+            EnsureCreatorSourceLoad();
+        return selected;
+    }
+
+    internal bool TryPreviewSelectedCreator()
+    {
+        CreatorCatalogActionRouter actions = _catalogActions;
+        if (actions == null)
+        {
+            PublishCatalogActionUnavailable(
+                "Preview",
+                ReportCodes.PreviewFailed,
+                "The creator catalog is not ready.");
             return false;
         }
 
         LogCursorPosition("CURSOR_PREVIEW", CursorWorldPosition());
-        DisposePreview();
-        if (!Catalog.TryCreatePreview(type, out _preview, out string error))
-        {
-            ApplyReport report = new();
-            report.Error(ReportCodes.PreviewFailed, type ?? "<null>", error);
+        bool result = actions.TryPreviewSelected(out ApplyReport report);
+        if (report != null)
             PublishReport("Preview", report);
+        return result;
+    }
+
+    internal bool TryPlaceSelectedCreator()
+    {
+        CreatorCatalogActionRouter actions = _catalogActions;
+        if (actions == null)
+        {
+            PublishCatalogActionUnavailable(
+                "Place",
+                ReportCodes.PlaceNotReady,
+                "The creator catalog is not ready.");
             return false;
         }
 
-        ApplyReport success = new();
-        success.Info(
-            ReportCodes.PreviewCreated,
-            type,
-            "Preview follows the pointer through the level view; Clear removes it. It is not part of the Room Overlay.");
-        PublishReport("Preview", success);
-        return true;
+        bool result = actions.TryPlaceSelected(out ApplyReport report);
+        if (report != null)
+            PublishReport("Place", report);
+        return result;
     }
 
     internal void UpdatePreviewAtCursor()
     {
-        if (IsActive && _preview != null)
-        {
-            _preview.FollowCursor();
-        }
+        if (IsActive)
+            _catalogActions?.FollowPreview();
     }
 
     internal void ClearPreview()
     {
-        if (_preview == null)
+        if (_catalogActions == null || _catalogActions.Preview == null)
         {
             return;
         }
 
-        DisposePreview();
         ApplyReport report = new();
-        report.Info(ReportCodes.PreviewDisposed, "preview", "Isolated preview discarded.");
+        System.Exception error = _catalogActions.ClearPreview();
+        if (error == null)
+        {
+            report.Info(ReportCodes.PreviewDisposed, "preview", "Isolated preview discarded.");
+        }
+        else
+        {
+            report.Error(
+                ReportCodes.PreviewFailed,
+                "preview",
+                "The isolated preview could not be discarded: " + error.Message);
+        }
         PublishReport("Preview", report);
     }
 
@@ -618,6 +686,7 @@ internal class EditorMode : BlasMod
         }
 
         ApplyReport report = new();
+        RuntimePlacementManager.ReportCreatorLookupFallback(handle, report);
         bool result = PlacementManager.TrySelectRuntimeObject(handle, report, out _);
         PublishReport("Select", report, !result);
         return result;
@@ -640,6 +709,28 @@ internal class EditorMode : BlasMod
     {
         _reportPublisher.Publish(operation, report);
         EditorWidget?.RefreshAfterReport(preservePropertiesDraft);
+    }
+
+    private void PublishCreatorInventoryDiagnostics(RuntimeCreatorInventory inventory)
+    {
+        if (inventory.Diagnostics.Count == 0)
+        {
+            ModLog.Info(inventory.Message);
+            return;
+        }
+
+        ApplyReport report = new();
+        foreach (CreatorInventoryDiagnostic diagnostic in inventory.Diagnostics)
+        {
+            if (diagnostic.Severity == ApplySeverity.Error)
+                report.Error(diagnostic.Code, diagnostic.Location, diagnostic.Message);
+            else if (diagnostic.Severity == ApplySeverity.Warning)
+                report.Warning(diagnostic.Code, diagnostic.Location, diagnostic.Message);
+            else
+                report.Info(diagnostic.Code, diagnostic.Location, diagnostic.Message);
+        }
+
+        PublishReport("Creator inventory", report);
     }
 
     private bool RunManagerCommand(
@@ -669,6 +760,12 @@ internal class EditorMode : BlasMod
         ExitEditorMode();
         DisposePreview();
         ClearRoomOverlay();
+        InvalidateCreatorSourceLoads();
+        CreatorCatalog?.ResetSourceStates();
+        CreatorCatalog?.SetPlacementReady(
+            false,
+            "No editable Room Overlay is loaded.");
+        PublishCreatorSourceProbeFailures(CreatorCatalog);
         ModLog.Info("Room Overlay cleared: " + room.FrameworkLevelKey);
     }
 
@@ -679,12 +776,27 @@ internal class EditorMode : BlasMod
             return;
         }
 
-        if (UIController.instance == null)
+        _pendingRoomPreparation = room;
+        TryStartRoomPreparation();
+    }
+
+    private void TryStartRoomPreparation()
+    {
+        RoomIdentity room = _pendingRoomPreparation;
+        if (room == null || _overlayReconciler == null)
         {
-            PrepareRoom(room);
+            _pendingRoomPreparation = null;
             return;
         }
+        if (!IsCurrentRoom(room))
+        {
+            _pendingRoomPreparation = null;
+            return;
+        }
+        if (UIController.instance == null)
+            return;
 
+        _pendingRoomPreparation = null;
         if (_roomPreparation != null)
         {
             UIController.instance.StopCoroutine(_roomPreparation);
@@ -695,38 +807,94 @@ internal class EditorMode : BlasMod
     private IEnumerator PrepareRoomAfterFrame(RoomIdentity room)
     {
         yield return null;
-        while (_creatorPreload != null)
-            yield return null;
-        _roomPreparation = null;
-        if (_lifecycleBridge.CurrentRoom == null || !_lifecycleBridge.CurrentRoom.Equals(room))
+        if (!IsCurrentRoom(room))
         {
+            _roomPreparation = null;
             yield break;
         }
-        PrepareRoom(room);
-    }
 
-    private bool PrepareRoom(RoomIdentity room)
-    {
-        if (room == null || _overlayReconciler == null)
+        FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(
+            RoomExportPath(room),
+            room.ExportFileKey);
+        List<string> sourceTypes = [.. LevelEditSession.GetReferencedCreatorTypes(
+            file,
+            Catalog.Entries)];
+        foreach (string type in sourceTypes)
+            CreatorCatalog?.RequireSourceLoad(type);
+        EnsureCreatorSourceLoad();
+
+        while (RequiresSourcePreparation(sourceTypes))
         {
-            return false;
+            if (!IsCurrentRoom(room))
+            {
+                _roomPreparation = null;
+                yield break;
+            }
+
+            foreach (string type in sourceTypes)
+            {
+                if (CreatorCatalog?.GetSourceState(type) == CreatorCatalogSourceState.NotRequested)
+                    CreatorCatalog.RequireSourceLoad(type);
+            }
+            EnsureCreatorSourceLoad();
+            yield return null;
         }
 
-        string path = RoomExportPath(room);
-        FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, room.ExportFileKey);
+        _roomPreparation = null;
+        if (!IsCurrentRoom(room))
+            yield break;
+
+        PrepareRoom(room, file);
+    }
+
+    private bool IsCurrentRoom(RoomIdentity room)
+    {
+        return _lifecycleBridge != null
+            && _lifecycleBridge.CurrentRoom != null
+            && _lifecycleBridge.CurrentRoom.Equals(room);
+    }
+
+    private bool RequiresSourcePreparation(IEnumerable<string> types)
+    {
+        if (CreatorCatalog == null)
+            return false;
+
+        foreach (string type in types)
+        {
+            CreatorCatalogSourceState state = CreatorCatalog.GetSourceState(type);
+            if (state == CreatorCatalogSourceState.NotRequested
+                || state == CreatorCatalogSourceState.Loading)
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool PrepareRoom(RoomIdentity room, FrameworkFileResult file)
+    {
+        if (room == null || _overlayReconciler == null || file == null)
+            return false;
+
         RoomOverlayReconcileResult result = _overlayReconciler.Apply(room, file);
-        PublishReport("Room import", result.Report, false);
         if (!result.Succeeded)
         {
+            CreatorCatalog?.SetPlacementReady(
+                false,
+                "The editable Room Overlay is not ready.");
+            PublishReport("Room import", result.Report, false);
             ModLog.Warn("Room Overlay session was not created; see the Room import summary.");
             return false;
         }
 
+        CreatorCatalog?.SetPlacementReady(true);
+        PublishReport("Room import", result.Report, false);
+        EditorWidget?.RefreshAfterReport(true);
         return true;
     }
 
     private void ClearRoomOverlay()
     {
+        _pendingRoomPreparation = null;
         if (_roomPreparation != null && UIController.instance != null)
         {
             UIController.instance.StopCoroutine(_roomPreparation);
@@ -747,93 +915,316 @@ internal class EditorMode : BlasMod
 
     private void DisposePreview()
     {
-        if (_preview == null)
-        {
-            return;
-        }
-
-        _preview.Dispose();
-        _preview = null;
+        System.Exception error = _catalogActions?.ClearPreview();
+        if (error != null)
+            ModLog.Error("Preview cleanup failed: " + error.Message);
     }
 
-    private void StartCreatorPreload()
+    private void PublishCatalogActionUnavailable(
+        string operation,
+        string code,
+        string reason)
     {
-        // Level Framework preload from MainMenu previously failed with "Scene to unload is invalid".
-        if (_lifecycleBridge == null
-            || _lifecycleBridge.CurrentRoom == null
-            || _creatorPreloadStarted
-            || Catalog == null
-            || UIController.instance == null)
-        {
-            return;
-        }
-
-        _creatorPreloadStarted = true;
-        _creatorPreload = UIController.instance.StartCoroutine(PreloadCreatorSources());
+        ApplyReport report = new();
+        report.Warning(
+            code,
+            operation.ToLowerInvariant(),
+            string.IsNullOrEmpty(reason)
+                ? "The selected creator is not available for " + operation.ToLowerInvariant() + "."
+                : reason);
+        PublishReport(operation, report);
     }
 
-    private IEnumerator PreloadCreatorSources()
+    private void PublishCreatorSourceFailure(
+        string type,
+        string reason,
+        bool registryFailure)
     {
         try
         {
-            yield return null;
-            foreach (CreatorMetadata metadata in Catalog.Entries)
+            ApplyReport failure = new();
+            failure.Error(
+                registryFailure
+                    ? ReportCodes.CreatorUnsupported
+                    : ReportCodes.RuntimeCreateFailed,
+                type,
+                reason);
+            PublishReport("Creator source", failure);
+        }
+        catch (System.Exception exception)
+        {
+            ModLog.Error("Creator source failure could not be reported: " + exception.Message);
+        }
+    }
+
+    private void MarkCreatorRuntimeLookupFailed(string type, string reason)
+    {
+        if (string.IsNullOrEmpty(type))
+            return;
+
+        CreatorCatalog?.TrySetSourceState(
+            type,
+            CreatorCatalogSourceState.Failed,
+            reason);
+    }
+
+    private void RefreshEditorAfterCreatorSourceLoad()
+    {
+        try
+        {
+            EditorWidget?.RefreshAfterReport(true);
+        }
+        catch (System.Exception exception)
+        {
+            ModLog.Error("Creator source UI refresh failed: " + exception.Message);
+        }
+    }
+
+    private void EnsureCreatorSourceLoad()
+    {
+        if (_creatorSourceLoadsDisabled
+            || _creatorSourceLoadRunning
+            || CreatorCatalog == null
+            || UIController.instance == null)
+            return;
+
+        _creatorSourceLoadRunning = true;
+        int token = ++_creatorSourceLoadToken;
+        try
+        {
+            UIController.instance.StartCoroutine(ProcessCreatorSourceLoads(token, CreatorCatalog));
+        }
+        catch (System.Exception exception)
+        {
+            _creatorSourceLoadRunning = false;
+            string reason = "Creator source load could not start: " + exception.Message;
+            ModLog.Error(reason);
+            try
             {
-                if (!RuntimeCreatorRegistry.TryGet(metadata.Type, out Blasphemous.Framework.Levels.ObjectCreator creator, out string error))
+                if (CreatorCatalog != null
+                    && CreatorCatalog.TryFailNextSourceLoad(reason, out string failedType))
                 {
-                    ModLog.Warn(error);
-                    continue;
-                }
-                if (creator.Loader == null || creator.Loader.Result != null)
-                {
-                    continue;
+                    PublishCreatorSourceFailure(failedType, reason, false);
                 }
 
-                IEnumerator load;
-                try
-                {
-                    load = creator.Loader.Apply();
-                }
-                catch (System.Exception exception)
-                {
-                    ModLog.Error("Creator source preload could not start for " + metadata.Type + ": " + exception.Message);
-                    continue;
-                }
+                PublishCreatorSourceProbeFailures(CreatorCatalog);
+                RefreshEditorAfterCreatorSourceLoad();
+            }
+            catch (System.Exception reportingError)
+            {
+                ModLog.Error("Creator source scheduling failure could not be reported: " + reportingError.Message);
+            }
+        }
+    }
 
-                while (true)
+    private void InvalidateCreatorSourceLoads()
+    {
+        _creatorSourceLoadToken++;
+    }
+
+    private IEnumerator ProcessCreatorSourceLoads(
+        int token,
+        CreatorCatalogController catalog)
+    {
+        string activeType = null;
+        int activeGeneration = 0;
+        bool completionRecorded = false;
+        bool loadIterationInProgress = false;
+        try
+        {
+            while (token == _creatorSourceLoadToken
+                && ReferenceEquals(CreatorCatalog, catalog)
+                && catalog.TryBeginNextSourceLoad(out string type, out int generation))
+            {
+                loadIterationInProgress = true;
+                activeType = type;
+                activeGeneration = generation;
+                completionRecorded = false;
+                ModLog.Info(
+                    string.Equals(catalog.SelectedType, type, System.StringComparison.Ordinal)
+                        ? "Creator source loading: " + type
+                            + "; Preview disabled: " + catalog.PreviewUnavailableReason
+                            + "; Place disabled: " + catalog.PlaceUnavailableReason
+                        : "Creator source loading: " + type);
+                string reason = null;
+                bool registryFailure = false;
+                bool succeeded = false;
+
+                if (!RuntimeCreatorRegistry.TryGet(
+                    type,
+                    out Blasphemous.Framework.Levels.ObjectCreator creator,
+                    out reason))
                 {
-                    bool hasNext;
-                    object current = null;
+                    registryFailure = true;
+                }
+                else if (creator.Loader == null)
+                {
+                    reason = "Creator has no runtime loader.";
+                }
+                else
+                {
+                    IEnumerator load = null;
                     try
                     {
-                        hasNext = load.MoveNext();
-                        if (hasNext)
-                        {
-                            current = load.Current;
-                        }
+                        load = creator.Loader.Apply();
                     }
                     catch (System.Exception exception)
                     {
-                        ModLog.Error("Creator source preload failed for " + metadata.Type + ": " + exception.Message);
-                        break;
+                        reason = "Creator source load could not start: " + exception.Message;
                     }
 
-                    if (!hasNext)
+                    if (load == null)
                     {
-                        break;
+                        reason ??= "Creator source load returned no enumerator.";
                     }
-                    yield return current;
+                    else
+                    {
+                        RefreshEditorAfterCreatorSourceLoad();
+                        yield return null;
+
+                        bool failed = false;
+                        while (true)
+                        {
+                            bool hasNext;
+                            object current = null;
+                            try
+                            {
+                                hasNext = load.MoveNext();
+                                if (hasNext)
+                                    current = load.Current;
+                            }
+                            catch (System.Exception exception)
+                            {
+                                failed = true;
+                                reason = "Creator source load failed: " + exception.Message;
+                                break;
+                            }
+
+                            if (!hasNext)
+                                break;
+
+                            yield return current;
+                        }
+
+                        if (failed)
+                        {
+                            reason ??= "Creator source load failed.";
+                        }
+                        else
+                        {
+                            if (CreatorSourceProbe.TryConfirmLoadedSource(
+                                () => creator.Loader.Result,
+                                out string sourceFailure,
+                                IsUnavailableUnityObject))
+                                succeeded = true;
+                            else
+                                reason = sourceFailure;
+                        }
+                    }
                 }
 
-                if (creator.Loader.Result == null)
+                bool currentCompletion = catalog.CompleteSourceLoad(
+                    type,
+                    generation,
+                    succeeded,
+                    reason);
+                completionRecorded = true;
+                activeType = null;
+                if (currentCompletion && !succeeded)
                 {
-                    ModLog.Warn("Creator source preload returned no object: " + metadata.Type);
+                    PublishCreatorSourceFailure(type, reason, registryFailure);
                 }
+                else if (currentCompletion)
+                {
+                    ModLog.Info("Creator source ready: " + type);
+                }
+
+                yield return null;
+                loadIterationInProgress = false;
             }
         }
         finally
         {
-            _creatorPreload = null;
+            _creatorSourceLoadRunning = false;
+            bool interrupted = !completionRecorded && activeType != null;
+            if (!completionRecorded && activeType != null)
+            {
+                try
+                {
+                    if (catalog.CompleteSourceLoad(
+                        activeType,
+                        activeGeneration,
+                        false,
+                        "Creator source load was interrupted."))
+                    {
+                        PublishCreatorSourceFailure(
+                            activeType,
+                            "Creator source load was interrupted.",
+                            false);
+                    }
+                }
+                catch (System.Exception exception)
+                {
+                    ModLog.Error("Creator source interruption could not be recorded: " + exception.Message);
+                }
+            }
+
+            if (!_creatorSourceLoadsDisabled)
+            {
+                try
+                {
+                    if (ReferenceEquals(CreatorCatalog, catalog))
+                        PublishCreatorSourceProbeFailures(catalog);
+                    RefreshEditorAfterCreatorSourceLoad();
+                    if (interrupted
+                        || loadIterationInProgress
+                        || token != _creatorSourceLoadToken
+                        || !ReferenceEquals(CreatorCatalog, catalog))
+                    {
+                        EnsureCreatorSourceLoad();
+                    }
+                }
+                catch (System.Exception exception)
+                {
+                    ModLog.Error("Creator source scheduler cleanup failed: " + exception.Message);
+                }
+            }
+        }
+    }
+
+    private static CreatorSourceProbeResult TryInspectRuntimeSource(string type)
+    {
+        if (!RuntimeCreatorRegistry.TryGet(
+                type,
+                out Blasphemous.Framework.Levels.ObjectCreator creator,
+                out string error))
+        {
+            return CreatorSourceProbeResult.Failed(error, true);
+        }
+        if (creator.Loader == null)
+            return CreatorSourceProbeResult.Failed("Creator has no runtime loader.");
+
+        return CreatorSourceProbe.Inspect(
+            () => creator.Loader.Result,
+            IsUnavailableUnityObject);
+    }
+
+    private static bool IsUnavailableUnityObject(object value)
+    {
+        return value is UnityEngine.Object unityObject && unityObject == null;
+    }
+
+    private void PublishCreatorSourceProbeFailures(CreatorCatalogController catalog)
+    {
+        if (catalog == null)
+            return;
+
+        foreach (CreatorSourceProbeFailure failure in catalog.DrainProbeFailures())
+        {
+            PublishCreatorSourceFailure(
+                failure.Type,
+                failure.Reason,
+                failure.RegistryFailure);
         }
     }
 
@@ -889,10 +1280,13 @@ internal class EditorMode : BlasMod
             + " pixelRect=" + (camera == null ? "<none>" : camera.pixelRect.ToString()));
     }
 
-    private bool TryPickPlacement(string id, string action)
+    private bool TryPickPlacement(
+        string id,
+        string action,
+        ApplyReport report = null)
     {
         RuntimePlacementManager manager = PlacementManager;
-        ApplyReport report = new();
+        report ??= new();
         if (manager == null)
         {
             report.Error(ReportCodes.PickNotReady, "clipboard", "Placement editing is not ready.");
