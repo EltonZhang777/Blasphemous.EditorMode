@@ -31,7 +31,7 @@ public sealed class RawPropertiesFixtureTests
     ];
 
     [Fact]
-    public void Smoke_fixture_imports_as_an_editable_placement_with_ordered_raw_properties()
+    public void SmokeFixtureImportsAsAnEditableOverlayPlacementWithOrderedRawProperties()
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "D01Z02S01.json");
         Assert.True(File.Exists(path), path);

@@ -54,7 +54,7 @@ public sealed class ContentCatalogTests
     }
 
     [Fact]
-    public void Preview_is_isolated_and_discard_is_idempotent()
+    public void PreviewIsIsolatedAndDiscardIsIdempotent()
     {
         int disposed = 0;
         ContentCatalog catalog = ContentCatalog.FromEntries(
@@ -75,7 +75,7 @@ public sealed class ContentCatalogTests
     }
 
     [Fact]
-    public void Preview_follows_cursor_until_disposed()
+    public void PreviewFollowsCursorUntilDisposed()
     {
         int updates = 0;
         PreviewInstance preview = new(

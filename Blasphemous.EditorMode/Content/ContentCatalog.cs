@@ -25,13 +25,17 @@ internal sealed class PreviewInstance : IDisposable
     internal void FollowCursor()
     {
         if (!IsDisposed && _followCursor != null)
+        {
             _followCursor();
+        }
     }
 
     public void Dispose()
     {
         if (IsDisposed)
+        {
             return;
+        }
 
         _dispose?.Invoke();
         IsDisposed = true;
@@ -59,7 +63,9 @@ internal sealed class ContentCatalog
         foreach (CreatorMetadata metadata in available ?? [])
         {
             if (metadata == null || _byType.ContainsKey(metadata.Type))
+            {
                 continue;
+            }
 
             _byType.Add(metadata.Type, metadata);
             entries.Add(metadata);

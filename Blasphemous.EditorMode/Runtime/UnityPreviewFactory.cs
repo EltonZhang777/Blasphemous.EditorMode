@@ -18,13 +18,19 @@ internal static class UnityPreviewFactory
         bool verboseDiagnostics)
     {
         if (metadata == null)
+        {
             throw new ArgumentNullException(nameof(metadata));
+        }
 
         if (!RuntimeCreatorRegistry.TryGet(metadata.Type, out ObjectCreator creator, out string error))
+        {
             throw new InvalidOperationException(error);
+        }
         if (creator.Loader == null)
+        {
             throw new InvalidOperationException(
                 "Creator '" + metadata.Type + "' has no loaded source object.");
+        }
 
         CreatorSourceProbeResult source = CreatorSourceProbe.Inspect(
             () => creator.Loader.Result,
@@ -108,7 +114,7 @@ internal static class UnityPreviewFactory
                     1f,
                     1f),
                 [],
-                PlacementOwnership.ArchitectOwned);
+                PlacementOwnership.EditableOverlayPlacement);
             ObjectData data = RuntimeObjectData.Create(placement);
             BaseModifier baseModifier = new();
             baseModifier.Apply(previewObject, data);
@@ -122,7 +128,9 @@ internal static class UnityPreviewFactory
                 foreach (Renderer renderer in previewObject.GetComponentsInChildren<Renderer>(true))
                 {
                     if (renderer == null)
+                    {
                         continue;
+                    }
 
                     bool cameraIncludesLayer = camera != null
                         && (camera.cullingMask & (1 << renderer.gameObject.layer)) != 0;
@@ -145,7 +153,9 @@ internal static class UnityPreviewFactory
                 () =>
                 {
                     if (previewObject != null && positionProvider != null)
+                    {
                         previewObject.transform.position = positionProvider();
+                    }
                 });
         }
         catch

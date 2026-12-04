@@ -143,7 +143,9 @@ internal sealed class LevelEditSession
         foreach (CreatorMetadata creator in supportedCreators ?? [])
         {
             if (creator != null && !creators.ContainsKey(creator.Type))
+            {
                 creators.Add(creator.Type, creator);
+            }
         }
 
         List<PlacementRecord> placements = [];
@@ -315,9 +317,9 @@ internal sealed class LevelEditSession
             report.Error(ReportCodes.PlacementRequired, "$", "Placement is required.");
             return false;
         }
-        if (placement.Ownership != PlacementOwnership.ArchitectOwned)
+        if (placement.Ownership != PlacementOwnership.EditableOverlayPlacement)
         {
-            report.Error(ReportCodes.OwnershipRejected, placement.Id, "Only Architect-owned placements can be edited.");
+            report.Error(ReportCodes.OwnershipRejected, placement.Id, "Only Editable Overlay Placements can be edited.");
             return false;
         }
         if (TryGetPlacement(placement.Id, out _))
@@ -333,7 +335,7 @@ internal sealed class LevelEditSession
 
     internal bool TryReplacePlacement(PlacementRecord placement, ApplyReport report)
     {
-        if (placement == null || placement.Ownership != PlacementOwnership.ArchitectOwned)
+        if (placement == null || placement.Ownership != PlacementOwnership.EditableOverlayPlacement)
         {
             report.Error(ReportCodes.OwnershipRejected, placement == null ? "$" : placement.Id, "Placement is not editable.");
             return false;
@@ -342,7 +344,9 @@ internal sealed class LevelEditSession
         for (int index = 0; index < _placements.Count; index++)
         {
             if (!string.Equals(_placements[index].Id, placement.Id, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
+            }
 
             _placements[index] = placement;
             MarkDirty(report);
@@ -360,8 +364,10 @@ internal sealed class LevelEditSession
         {
             PlacementRecord placement = _placements[index];
             if (!string.Equals(placement.Id, id, StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
-            if (placement.Ownership != PlacementOwnership.ArchitectOwned)
+            }
+            if (placement.Ownership != PlacementOwnership.EditableOverlayPlacement)
             {
                 report.Error(ReportCodes.OwnershipRejected, id, "Original objects cannot be removed.");
                 return false;
@@ -405,8 +411,10 @@ internal sealed class LevelEditSession
         Dictionary<string, PlacementRecord> currentById = new(StringComparer.OrdinalIgnoreCase);
         foreach (PlacementRecord placement in _placements)
         {
-            if (placement.Ownership == PlacementOwnership.ArchitectOwned)
+            if (placement.Ownership == PlacementOwnership.EditableOverlayPlacement)
+            {
                 currentById.Add(placement.Id, placement);
+            }
         }
 
         HashSet<string> importedIds = new(StringComparer.OrdinalIgnoreCase);
@@ -421,12 +429,14 @@ internal sealed class LevelEditSession
             }
 
             if (currentById.TryGetValue(sourceAddition.Id, out PlacementRecord placement))
+            {
                 additions.Add(placement.ToFrameworkData());
+            }
         }
 
         foreach (PlacementRecord placement in _placements)
         {
-            if (placement.Ownership == PlacementOwnership.ArchitectOwned
+            if (placement.Ownership == PlacementOwnership.EditableOverlayPlacement
                 && !importedIds.Contains(placement.Id))
             {
                 additions.Add(placement.ToFrameworkData());
@@ -489,14 +499,18 @@ internal sealed class LevelEditSession
         foreach (FrameworkDiagnostic diagnostic in diagnostics ?? [])
         {
             if (diagnostic.Severity != FrameworkDiagnosticSeverity.Error)
+            {
                 continue;
+            }
             if (diagnostic.Location == "$"
                 || diagnostic.Location == LevelFrameworkContract.AdditionsField
                 || diagnostic.Location == LevelFrameworkContract.ModificationsField
                 || diagnostic.Location == LevelFrameworkContract.DeletionsField
                 || diagnostic.Location.StartsWith(LevelFrameworkContract.ModificationsField + "[", StringComparison.Ordinal)
                 || diagnostic.Location.StartsWith(LevelFrameworkContract.DeletionsField + "[", StringComparison.Ordinal))
+            {
                 return true;
+            }
         }
 
         return false;
