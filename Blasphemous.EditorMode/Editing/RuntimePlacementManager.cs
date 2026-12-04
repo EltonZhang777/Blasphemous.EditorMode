@@ -1,3 +1,4 @@
+using Blasphemous.EditorMode.Components;
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Framework;
@@ -52,6 +53,26 @@ internal interface IRuntimePlacementAdoptionPass
 {
     void BeginAdoptionPass();
     void EndAdoptionPass();
+}
+
+/// <summary>One concrete addition hit that may be selected from the active page.</summary>
+internal sealed class PlacementCandidate
+{
+    internal PlacementCandidate(
+        PlacementRecord placement,
+        IRuntimePlacementHandle handle)
+    {
+        Placement = placement ?? throw new ArgumentNullException(nameof(placement));
+        Handle = handle ?? throw new ArgumentNullException(nameof(handle));
+    }
+
+    internal EditorPage Page { get { return EditorPage.Additions; } }
+    internal PlacementRecord Placement { get; }
+    internal IRuntimePlacementHandle Handle { get; }
+    internal string Id { get { return Placement.Id; } }
+    internal string Type { get { return Placement.Type; } }
+    internal string Identity { get { return Placement.Type + "/" + Placement.Id; } }
+    internal string DisplayText { get { return Placement.Type + " / " + Placement.Id; } }
 }
 
 /// <summary>Creates deterministic, non-conflicting IDs for one session.</summary>
@@ -113,6 +134,7 @@ internal sealed class RuntimePlacementManager
     private readonly Dictionary<string, IRuntimePlacementHandle> _projections =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly EditCommandHistory _history = new();
+    private readonly List<PlacementCandidate> _candidates = [];
     private PlacementManagerSnapshot _initialSnapshot;
 
     internal RuntimePlacementManager(
@@ -139,6 +161,99 @@ internal sealed class RuntimePlacementManager
     internal PlacementRecord Selected { get; private set; }
     internal PlacementRecord Clipboard { get; private set; }
     internal EditCommandHistory History { get { return _history; } }
+    internal LevelEditSession Session { get { return _session; } }
+    internal ReadOnlyCollection<PlacementCandidate> Candidates
+    {
+        get { return new ReadOnlyCollection<PlacementCandidate>(_candidates); }
+    }
+
+    internal bool TryPresentCandidates(
+        IEnumerable<IRuntimePlacementHandle> hits,
+        ApplyReport report)
+    {
+        if (report == null)
+            throw new ArgumentNullException(nameof(report));
+
+        Dictionary<string, PlacementCandidate> unique = new(StringComparer.OrdinalIgnoreCase);
+        foreach (IRuntimePlacementHandle handle in hits ?? [])
+        {
+            if (handle == null
+                || handle.IsOriginal
+                || !handle.IsAlive
+                || !_projections.ContainsKey(handle.PlacementId)
+                || !_session.TryGetPlacement(handle.PlacementId, out PlacementRecord placement))
+                continue;
+
+            PlacementCandidate candidate = new(placement, handle);
+            if (!unique.ContainsKey(candidate.Identity))
+                unique.Add(candidate.Identity, candidate);
+        }
+
+        List<PlacementCandidate> ordered = [.. unique.Values];
+        ordered.Sort(CompareCandidates);
+        _candidates.Clear();
+        _candidates.AddRange(ordered);
+
+        if (ordered.Count == 0)
+        {
+            report.Warning(
+                ReportCodes.SelectionNoCandidates,
+                EditorPage.Additions.ToString(),
+                "No overlapping Additions candidates were found at the pointer.");
+            return false;
+        }
+
+        if (ordered.Count == 1)
+        {
+            if (!TrySelect(ordered[0].Id, report, out _))
+                return false;
+
+            report.Info(
+                ReportCodes.SelectionCandidateSelected,
+                ordered[0].Identity,
+                "Selected the only Additions candidate.");
+            return true;
+        }
+
+        report.Info(
+            ReportCodes.SelectionCandidatesAvailable,
+            EditorPage.Additions.ToString(),
+            string.Format(
+                "{0} overlapping Additions candidates require a list-row choice.",
+                ordered.Count));
+        return true;
+    }
+
+    internal bool TryChooseCandidate(
+        string identity,
+        ApplyReport report,
+        out PlacementRecord selected)
+    {
+        selected = null;
+        if (report == null)
+            throw new ArgumentNullException(nameof(report));
+
+        foreach (PlacementCandidate candidate in _candidates)
+        {
+            if (!string.Equals(candidate.Identity, identity, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (!TrySelect(candidate.Id, report, out selected))
+                return false;
+
+            report.Info(
+                ReportCodes.SelectionCandidateSelected,
+                candidate.Identity,
+                "Selected Additions candidate " + candidate.DisplayText + ".");
+            return true;
+        }
+
+        report.Error(
+            ReportCodes.SelectionCandidateNotFound,
+            identity ?? "$",
+            "The selected Additions candidate is no longer available.");
+        return false;
+    }
 
     internal bool TryPlace(
         string type,
@@ -177,8 +292,8 @@ internal sealed class RuntimePlacementManager
             report,
             "place",
             condition,
-            true,
             source,
+            true,
             out placement);
     }
 
@@ -189,8 +304,8 @@ internal sealed class RuntimePlacementManager
         ApplyReport report,
         string commandName,
         string condition,
-        bool validatePropertySchema,
         object source,
+        bool validatePropertySchema,
         out PlacementRecord placement)
     {
         PlacementManagerSnapshot before = CaptureSnapshot();
@@ -208,7 +323,7 @@ internal sealed class RuntimePlacementManager
                 id,
                 creator.Type,
                 transform,
-                properties,
+                LevelFrameworkProperties.Normalize(properties),
                 PlacementOwnership.EditableOverlayPlacement,
                 false,
                 condition);
@@ -222,6 +337,7 @@ internal sealed class RuntimePlacementManager
 
         bool placementValid = validatePropertySchema
             ? PlacementValidation.Validate(placement, creator, report)
+                && PlacementValidation.ValidateProperties(placement, creator, report)
             : PlacementValidation.ValidateTransform(placement.Transform, creator, id, report);
         if (!placementValid)
         {
@@ -329,7 +445,10 @@ internal sealed class RuntimePlacementManager
         placement = null;
         if (handle == null || handle.IsOriginal)
         {
-            report.Error(ReportCodes.OwnershipRejected, "$", "Original game objects are read-only and cannot be selected.");
+            report.Error(
+                ReportCodes.OwnershipRejected,
+                "$",
+                "Original game objects are selected and edited through the Original Objects page.");
             return false;
         }
 
@@ -524,8 +643,8 @@ internal sealed class RuntimePlacementManager
             report,
             "paste",
             Clipboard.Condition,
-            false,
             null,
+            false,
             out pasted);
     }
 
@@ -576,6 +695,7 @@ internal sealed class RuntimePlacementManager
         if (success)
         {
             Selected = null;
+            _candidates.Clear();
         }
         return success;
     }
@@ -713,8 +833,8 @@ internal sealed class RuntimePlacementManager
             return false;
         }
 
-        List<string> properties = NormalizeRawProperties(rawText);
-        if (PropertiesEqual(current.Properties, properties))
+        List<string> properties = RawPropertiesText.Normalize(rawText);
+        if (RawPropertiesText.SequenceEqual(current.Properties, properties))
         {
             report.Applied();
             return true;
@@ -777,6 +897,8 @@ internal sealed class RuntimePlacementManager
         }
 
         _projections.Remove(id);
+        _candidates.RemoveAll(candidate =>
+            string.Equals(candidate.Id, id, StringComparison.OrdinalIgnoreCase));
         if (Selected != null && string.Equals(Selected.Id, id, StringComparison.OrdinalIgnoreCase))
         {
             Selected = null;
@@ -983,6 +1105,8 @@ internal sealed class RuntimePlacementManager
             _projections[createdProjection.Key] = createdProjection.Value;
 
         Clipboard = snapshot.Clipboard;
+        _candidates.RemoveAll(candidate =>
+            !snapshot.Projections.ContainsKey(candidate.Id));
         Selected = null;
         if (snapshot.SelectedId != null)
         {
@@ -1135,6 +1259,7 @@ internal sealed class RuntimePlacementManager
         ApplyReport report)
     {
         _session.RestorePlacements(before.Placements, before.State, report);
+        _session.SetState(before.State, report);
         Selected = null;
         if (before.SelectedId != null
             && _session.TryGetPlacement(before.SelectedId, out PlacementRecord selected))
@@ -1290,11 +1415,26 @@ internal sealed class RuntimePlacementManager
 
     private IEnumerable<string> AllIds()
     {
+        foreach (string id in _session.IssuedIds())
+            yield return id;
         foreach (PlacementRecord placement in _session.Placements)
             yield return placement.Id;
         foreach (string id in _projections.Keys)
             yield return id;
+        foreach (FrameworkObjectData modification in _session.Modifications)
+        {
+            if (modification != null && !string.IsNullOrEmpty(modification.Id))
+                yield return modification.Id;
+        }
         foreach (FrameworkObjectData addition in _session.ImportedDocument.Additions)
             yield return addition.Id;
+    }
+
+    private static int CompareCandidates(PlacementCandidate left, PlacementCandidate right)
+    {
+        int type = StringComparer.Ordinal.Compare(left.Type, right.Type);
+        return type != 0
+            ? type
+            : StringComparer.Ordinal.Compare(left.Id, right.Id);
     }
 }

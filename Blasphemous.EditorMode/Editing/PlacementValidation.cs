@@ -1,23 +1,11 @@
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
-using Blasphemous.EditorMode.Framework;
 
 namespace Blasphemous.EditorMode.Editing;
 
-/// <summary>Single validation boundary shared by import and runtime edits.</summary>
+/// <summary>Shared validation rules for import and runtime edits.</summary>
 internal static class PlacementValidation
 {
-    internal static bool Validate(
-        FrameworkObjectData data,
-        CreatorMetadata creator,
-        ApplyReport report)
-    {
-        return Validate(
-            PlacementRecord.FromFramework(data),
-            creator,
-            report);
-    }
-
     internal static bool Validate(
         PlacementRecord placement,
         CreatorMetadata creator,
@@ -49,24 +37,31 @@ internal static class PlacementValidation
             valid = false;
         }
 
-        foreach (string property in placement.Properties)
-        {
-            if (!creator.TryValidateProperty(property, out string error))
-            {
-                report.Error(
-                    ReportCodes.PropertyUnsupported,
-                    placement.Id,
-                    "Creator does not support property '" + property + "': " + error);
-                valid = false;
-            }
-        }
-
         return valid;
     }
 
     internal static bool ValidateTransform(
         PlacementTransform transform,
         CreatorMetadata creator,
+        string location,
+        ApplyReport report)
+    {
+        if (!ValidateFiniteTransform(transform, location, report))
+            return false;
+
+        return Validate(
+            new PlacementRecord(
+                "validation",
+                creator.Type,
+                transform,
+                [],
+                PlacementOwnership.EditableOverlayPlacement),
+            creator,
+            report);
+    }
+
+    internal static bool ValidateFiniteTransform(
+        PlacementTransform transform,
         string location,
         ApplyReport report)
     {
@@ -91,15 +86,7 @@ internal static class PlacementValidation
             return false;
         }
 
-        return Validate(
-            new PlacementRecord(
-                "validation",
-                creator.Type,
-                transform,
-                [],
-                PlacementOwnership.EditableOverlayPlacement),
-            creator,
-            report);
+        return true;
     }
 
     internal static bool ValidateCondition(
@@ -132,6 +119,27 @@ internal static class PlacementValidation
         }
 
         return true;
+    }
+
+    internal static bool ValidateProperties(
+        PlacementRecord placement,
+        CreatorMetadata creator,
+        ApplyReport report)
+    {
+        bool valid = true;
+        foreach (string property in placement.Properties)
+        {
+            if (creator.TryValidateProperty(property, out string error))
+                continue;
+
+            report.Error(
+                ReportCodes.PropertyUnsupported,
+                placement.Id,
+                "Creator does not support property '" + property + "': " + error);
+            valid = false;
+        }
+
+        return valid;
     }
 
     private static bool HasTransform(TransformCapabilities value, TransformCapabilities flag)

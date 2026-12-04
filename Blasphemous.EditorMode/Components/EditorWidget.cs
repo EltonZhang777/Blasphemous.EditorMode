@@ -1,12 +1,15 @@
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Editing;
+using Blasphemous.EditorMode.Framework;
 using Blasphemous.Framework.UI;
 using Blasphemous.ModdingAPI;
 using Framework.Managers;
 using Gameplay.UI;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.EventSystems;
@@ -34,33 +37,44 @@ internal class EditorWidget : MonoBehaviour
     private bool _addedCanvasRaycaster;
     private bool _canvasRaycasterWasEnabled;
     private Text _statusText;
+    private Text _originalStatusText;
+    private GameObject _pageButtonObject;
+    private Transform _additionsPageRoot;
+    private Transform _originalPageRoot;
+    private Transform _defaultParent;
     private Transform _catalogRoot;
+    private Transform _candidateRoot;
+    private Transform _originalCandidateRoot;
+    private ScrollRect _originalCandidateScroll;
+    private Transform _originalOperationsRoot;
+    private ScrollRect _originalOperationsScroll;
+    private Text _originalInspectorText;
     private Transform _propertyRoot;
-    private RectTransform _propertiesViewport;
-    private RectTransform _propertiesContent;
     private InputField _propertiesField;
     private Text _propertiesWarning;
     private Button _propertiesApplyButton;
     private readonly RawPropertiesDraftState _propertiesDraft = new();
     private bool _settingPropertiesText;
-    private readonly TextGenerator _propertiesLayoutGenerator = new();
-    private readonly TextGenerator _propertiesPreferredWidthGenerator = new();
-    private string _propertiesSizedText;
-    private float _propertiesSizedFieldWidth;
-    private float _propertiesSizedFieldHeight;
-    private float _propertiesSizedPixelsPerUnit;
-    private string _propertiesGeneratorText;
-    private float _propertiesGeneratorPixelsPerUnit;
-    private string _propertiesFollowText;
-    private int _propertiesFollowCaret = -1;
-    private float _propertiesFollowViewportWidth = float.NaN;
-    private float _propertiesFollowContentWidth = float.NaN;
+    private readonly PropertiesScrollViewState _propertiesScroll = new();
+    private InputField _originalPropertiesField;
+    private Text _originalPropertiesWarning;
+    private Button _originalPropertiesApplyButton;
+    private readonly RawPropertiesDraftState _originalPropertiesDraft = new(StringComparer.Ordinal);
+    private bool _settingOriginalPropertiesText;
+    private readonly PropertiesScrollViewState _originalPropertiesScroll = new();
     private InputField[] _positionFields;
     private InputField[] _rotationFields;
     private InputField[] _scaleFields;
+    private InputField[] _originalPositionFields;
+    private InputField[] _originalRotationFields;
+    private InputField[] _originalScaleFields;
     private string _selectedId;
+    private string _candidateSignature;
     private PlacementTransform _selectedTransform;
     private bool _catalogBuilt;
+    private Transform _recoveryRoot;
+    private Text _recoveryText;
+    private bool _recoveryOnly;
     private CreatorCatalogController _catalogController;
     private CatalogRowView[] _catalogRows;
     private Button _catalogPreviousButton;
@@ -94,13 +108,49 @@ internal class EditorWidget : MonoBehaviour
         background.color = new Color(0f, 0f, 0f, 0.78f);
         background.raycastTarget = true;
 
+        _additionsPageRoot = CreatePageRoot("Additions Page");
+        _originalPageRoot = CreatePageRoot("Original Objects Page");
+        _defaultParent = _additionsPageRoot;
+        Button pageButton = CreateButton(
+            "Page Toggle",
+            "Page: Additions",
+            new Vector2(0f, 190f),
+            () => Main.EditorMode.TrySwitchPage(),
+            transform);
+        pageButton.GetComponent<RectTransform>().sizeDelta = new Vector2(150f, 26f);
+        _pageButtonObject = pageButton.gameObject;
+
         _statusText = CreateText(
             "Editor Status",
-            new Vector2(0f, 165f),
-            new Vector2(600f, 90f),
+            new Vector2(0f, 148f),
+            new Vector2(600f, 62f),
             StatusFontSize,
             TextAnchor.UpperLeft);
         _statusText.verticalOverflow = VerticalWrapMode.Truncate;
+
+        _recoveryRoot = CreatePageRoot("Recovery Report Page");
+        _recoveryRoot.gameObject.SetActive(false);
+        CreateText(
+            "Recovery Header",
+            new Vector2(0f, 160f),
+            new Vector2(560f, 34f),
+            20,
+            TextAnchor.MiddleLeft,
+            _recoveryRoot).text = "Room Import Recovery";
+        _recoveryText = CreateText(
+            "Recovery Message",
+            new Vector2(0f, 25f),
+            new Vector2(560f, 220f),
+            15,
+            TextAnchor.UpperLeft,
+            _recoveryRoot);
+        _recoveryText.verticalOverflow = VerticalWrapMode.Truncate;
+        CreateButton(
+            "Recovery Close",
+            "Close",
+            new Vector2(0f, -170f),
+            () => Main.EditorMode.DismissRecoveryReport(),
+            _recoveryRoot);
 
         CreateText(
             "Catalog Header",
@@ -109,8 +159,11 @@ internal class EditorWidget : MonoBehaviour
             18,
             TextAnchor.MiddleLeft).text = "Content Catalog";
         _catalogRoot = new GameObject("Catalog").transform;
-        _catalogRoot.SetParent(transform, false);
+        _catalogRoot.SetParent(_additionsPageRoot, false);
         _catalogRoot.localScale = Vector3.one;
+        _candidateRoot = new GameObject("Overlap Candidates").transform;
+        _candidateRoot.SetParent(_additionsPageRoot, false);
+        _candidateRoot.localScale = Vector3.one;
 
         CreateText(
             "Inspector Header",
@@ -145,18 +198,27 @@ internal class EditorWidget : MonoBehaviour
             OnFreezeGameButtonClicked).gameObject;
         CreateButton("Pick", "Pick P", new Vector2(165f, -160f), () => Main.EditorMode.TryPickSelected());
         CreateButton("Clear Preview", "Clear", new Vector2(245f, -160f), () => Main.EditorMode.ClearPreview());
+
+        BuildOriginalPageShell();
+        _originalPageRoot.gameObject.SetActive(false);
     }
 
     private void OnEnable()
     {
         EnsureUiInput();
+        if (_recoveryOnly)
+        {
+            return;
+        }
+
         Refresh();
         RefreshFreezeButton();
     }
 
     private void OnDisable()
     {
-        _canvasRaycaster?.enabled = !_addedCanvasRaycaster && _canvasRaycasterWasEnabled;
+        if (_canvasRaycaster != null)
+            _canvasRaycaster.enabled = !_addedCanvasRaycaster && _canvasRaycasterWasEnabled;
 
         if (_standaloneInputModuleWasAdded && _standaloneInputModule != null)
         {
@@ -168,24 +230,31 @@ internal class EditorWidget : MonoBehaviour
         {
             for (int i = 0; i < _inputModulesBeforeEditor.Length; i++)
             {
-                _inputModulesBeforeEditor[i]?.enabled = _inputModulesWereEnabled[i];
+                if (_inputModulesBeforeEditor[i] != null)
+                    _inputModulesBeforeEditor[i].enabled = _inputModulesWereEnabled[i];
             }
         }
 
         _inputModulesBeforeEditor = null;
         _inputModulesWereEnabled = null;
         _standaloneInputModule = null;
-        _fallbackEventSystem?.SetActive(false);
+        if (_fallbackEventSystem != null)
+            _fallbackEventSystem.SetActive(false);
     }
 
     private void OnDestroy()
     {
-        ((IDisposable)_propertiesLayoutGenerator).Dispose();
-        ((IDisposable)_propertiesPreferredWidthGenerator).Dispose();
+        _propertiesScroll.Dispose();
+        _originalPropertiesScroll.Dispose();
     }
 
     private void Update()
     {
+        if (_recoveryOnly)
+        {
+            return;
+        }
+
         EditorMode editor = Main.EditorMode;
         if (editor == null)
         {
@@ -196,6 +265,15 @@ internal class EditorWidget : MonoBehaviour
 
         if (IsInputFieldFocused())
         {
+            return;
+        }
+
+        if (editor.ActivePage == EditorPage.OriginalObjects)
+        {
+            bool selectOriginal = editor.IsInputActionPressed("PickPlacement")
+                || editor.IsInputActionPressed("SelectPlacement");
+            if (selectOriginal && !IsPointerOverEditorControl())
+                editor.TrySelectOriginalAtCursor();
             return;
         }
 
@@ -241,129 +319,122 @@ internal class EditorWidget : MonoBehaviour
 
     private void LateUpdate()
     {
-        FollowPropertiesCaretHorizontally();
+        if (_recoveryOnly)
+        {
+            return;
+        }
+
+        FollowPropertiesCaretHorizontally(_propertiesField, _propertiesScroll);
+        FollowPropertiesCaretHorizontally(_originalPropertiesField, _originalPropertiesScroll);
     }
 
-    private void FollowPropertiesCaretHorizontally()
+    private void FollowPropertiesCaretHorizontally(
+        InputField field,
+        PropertiesScrollViewState scroll)
     {
-        if (_propertiesField == null
-            || _propertiesField.textComponent == null
-            || _propertiesViewport == null
-            || _propertiesContent == null)
+        if (field == null
+            || field.textComponent == null
+            || scroll.Viewport == null
+            || scroll.Content == null)
+            return;
+
+        if (!field.isFocused)
         {
+            SetPropertiesHorizontalOffset(scroll, 0f);
+            ClearPropertiesFollowCache(scroll);
             return;
         }
 
-        if (!_propertiesField.isFocused)
-        {
-            SetPropertiesHorizontalOffset(0f);
-            ClearPropertiesFollowCache();
-            return;
-        }
-
-        string fullText = _propertiesField.text ?? string.Empty;
-        Text text = _propertiesField.textComponent;
+        string fullText = field.text ?? string.Empty;
+        Text text = field.textComponent;
         string displayedText = text.text ?? string.Empty;
         if (displayedText.Length == 0)
         {
-            SetPropertiesHorizontalOffset(0f);
-            ClearPropertiesFollowCache();
+            SetPropertiesHorizontalOffset(scroll, 0f);
+            ClearPropertiesFollowCache(scroll);
             return;
         }
 
-        TextGenerator generator = PreparePropertiesGenerator(text, displayedText);
-        UpdatePropertiesLayout(text, displayedText, generator);
-        float viewportWidth = _propertiesViewport.rect.width;
+        TextGenerator generator = PreparePropertiesGenerator(scroll, text, displayedText);
+        UpdatePropertiesLayout(field, scroll, text, displayedText, generator);
+        float viewportWidth = scroll.Viewport.rect.width;
         if (viewportWidth <= 0f)
-        {
             return;
-        }
 
-        int caretPosition = _propertiesField.caretPosition;
-        float contentWidth = _propertiesContent.rect.width;
-        if (string.Equals(_propertiesFollowText, displayedText, StringComparison.Ordinal)
-            && _propertiesFollowCaret == caretPosition
-            && Mathf.Approximately(_propertiesFollowViewportWidth, viewportWidth)
-            && Mathf.Approximately(_propertiesFollowContentWidth, contentWidth))
-        {
+        int caretPosition = field.caretPosition;
+        float contentWidth = scroll.Content.rect.width;
+        if (string.Equals(scroll.FollowText, displayedText, StringComparison.Ordinal)
+            && scroll.FollowCaret == caretPosition
+            && Mathf.Approximately(scroll.FollowViewportWidth, viewportWidth)
+            && Mathf.Approximately(scroll.FollowContentWidth, contentWidth))
             return;
-        }
 
-        _propertiesFollowText = displayedText;
-        _propertiesFollowCaret = caretPosition;
-        _propertiesFollowViewportWidth = viewportWidth;
-        _propertiesFollowContentWidth = contentWidth;
+        scroll.FollowText = displayedText;
+        scroll.FollowCaret = caretPosition;
+        scroll.FollowViewportWidth = viewportWidth;
+        scroll.FollowContentWidth = contentWidth;
 
         int displayedStart = FindDisplayedStartIndex(fullText, displayedText, caretPosition);
         int localCaret = Mathf.Clamp(caretPosition - displayedStart, 0, displayedText.Length);
         float caretX = GetPropertiesCaretX(text, generator, displayedText, localCaret);
-        float offset = _propertiesContent.anchoredPosition.x;
-        float caretPositionInView = caretX + offset;
-        float leftEdge = 2f;
-        float rightEdge = viewportWidth - 2f;
-
-        if (caretPositionInView > rightEdge)
-        {
-            offset -= caretPositionInView - rightEdge;
-        }
-        else if (caretPositionInView < leftEdge)
-        {
-            offset += leftEdge - caretPositionInView;
-        }
-
-        float minimumOffset = Mathf.Min(0f, viewportWidth - contentWidth);
-        SetPropertiesHorizontalOffset(Mathf.Clamp(offset, minimumOffset, 0f));
+        float offset = scroll.Content.anchoredPosition.x;
+        float followedOffset = PropertiesHorizontalScroll.FollowCaret(
+            caretX,
+            offset,
+            viewportWidth,
+            contentWidth);
+        SetPropertiesHorizontalOffset(scroll, followedOffset);
     }
 
-    private TextGenerator PreparePropertiesGenerator(Text text, string displayedText)
+    private TextGenerator PreparePropertiesGenerator(
+        PropertiesScrollViewState scroll,
+        Text text,
+        string displayedText)
     {
         float pixelsPerUnit = text.pixelsPerUnit;
-        if (string.Equals(_propertiesGeneratorText, displayedText, StringComparison.Ordinal)
-            && Mathf.Approximately(_propertiesGeneratorPixelsPerUnit, pixelsPerUnit))
+        if (string.Equals(scroll.GeneratorText, displayedText, StringComparison.Ordinal)
+            && Mathf.Approximately(scroll.GeneratorPixelsPerUnit, pixelsPerUnit))
         {
-            return _propertiesLayoutGenerator;
+            return scroll.LayoutGenerator;
         }
 
         TextGenerationSettings settings = text.GetGenerationSettings(Vector2.zero);
         settings.generateOutOfBounds = true;
-        _propertiesLayoutGenerator.Populate(displayedText, settings);
-        _propertiesGeneratorText = displayedText;
-        _propertiesGeneratorPixelsPerUnit = pixelsPerUnit;
-        return _propertiesLayoutGenerator;
+        scroll.LayoutGenerator.Populate(displayedText, settings);
+        scroll.GeneratorText = displayedText;
+        scroll.GeneratorPixelsPerUnit = pixelsPerUnit;
+        return scroll.LayoutGenerator;
     }
 
-    private void UpdatePropertiesLayout(Text text, string displayedText, TextGenerator generator)
+    private void UpdatePropertiesLayout(
+        InputField field,
+        PropertiesScrollViewState scroll,
+        Text text,
+        string displayedText,
+        TextGenerator generator)
     {
-        if (_propertiesViewport == null || _propertiesContent == null)
-        {
+        if (scroll.Viewport == null || scroll.Content == null)
             return;
-        }
 
-        RectTransform fieldRect = _propertiesField.transform as RectTransform;
+        RectTransform fieldRect = field.transform as RectTransform;
         if (fieldRect == null)
-        {
             return;
-        }
 
         float fieldWidth = fieldRect.rect.width;
         float fieldHeight = fieldRect.rect.height;
         if (fieldWidth <= 0f || fieldHeight <= 0f)
-        {
             return;
-        }
 
-        if (string.Equals(_propertiesSizedText, displayedText, StringComparison.Ordinal)
-            && Mathf.Approximately(_propertiesSizedFieldWidth, fieldWidth)
-            && Mathf.Approximately(_propertiesSizedFieldHeight, fieldHeight)
-            && Mathf.Approximately(_propertiesSizedPixelsPerUnit, text.pixelsPerUnit))
-        {
+        if (string.Equals(scroll.SizedText, displayedText, StringComparison.Ordinal)
+            && Mathf.Approximately(scroll.SizedFieldWidth, fieldWidth)
+            && Mathf.Approximately(scroll.SizedFieldHeight, fieldHeight)
+            && Mathf.Approximately(scroll.SizedPixelsPerUnit, text.pixelsPerUnit))
             return;
-        }
 
-        _propertiesSizedText = displayedText;
-        _propertiesSizedFieldWidth = fieldWidth;
-        _propertiesSizedFieldHeight = fieldHeight;
-        _propertiesSizedPixelsPerUnit = text.pixelsPerUnit;
+        scroll.SizedText = displayedText;
+        scroll.SizedFieldWidth = fieldWidth;
+        scroll.SizedFieldHeight = fieldHeight;
+        scroll.SizedPixelsPerUnit = text.pixelsPerUnit;
         float innerWidth = Mathf.Max(1f, fieldWidth - 8f);
         float innerHeight = Mathf.Max(1f, fieldHeight - 8f);
         float lineHeight = generator.lineCount > 0
@@ -377,40 +448,32 @@ internal class EditorWidget : MonoBehaviour
         }
 
         TextGenerationSettings widthSettings = text.GetGenerationSettings(Vector2.zero);
-        float contentWidth = _propertiesPreferredWidthGenerator.GetPreferredWidth(displayedText, widthSettings)
+        float contentWidth = scroll.PreferredWidthGenerator.GetPreferredWidth(displayedText, widthSettings)
             / text.pixelsPerUnit;
-        _propertiesContent.sizeDelta = new Vector2(
+        scroll.Content.sizeDelta = new Vector2(
             Mathf.Max(innerWidth, contentWidth + 4f),
             contentHeight);
-        SetPropertiesViewportHeight(contentHeight);
+        SetPropertiesViewportHeight(scroll, contentHeight);
     }
 
-    private void SetPropertiesViewportHeight(float height)
+    private void SetPropertiesViewportHeight(PropertiesScrollViewState scroll, float height)
     {
-        RectTransform parent = _propertiesViewport?.parent as RectTransform;
+        RectTransform parent = scroll.Viewport?.parent as RectTransform;
         if (parent == null)
-        {
             return;
-        }
 
         float parentHeight = parent.rect.height;
         if (parentHeight <= 0f)
-        {
             return;
-        }
 
-        Vector2 min = _propertiesViewport.offsetMin;
+        Vector2 min = scroll.Viewport.offsetMin;
         min.y = Mathf.Max(4f, parentHeight - 4f - height);
-        Vector2 max = _propertiesViewport.offsetMax;
+        Vector2 max = scroll.Viewport.offsetMax;
         max.y = -4f;
-        if (!Mathf.Approximately(_propertiesViewport.offsetMin.y, min.y))
-        {
-            _propertiesViewport.offsetMin = min;
-        }
-        if (!Mathf.Approximately(_propertiesViewport.offsetMax.y, max.y))
-        {
-            _propertiesViewport.offsetMax = max;
-        }
+        if (!Mathf.Approximately(scroll.Viewport.offsetMin.y, min.y))
+            scroll.Viewport.offsetMin = min;
+        if (!Mathf.Approximately(scroll.Viewport.offsetMax.y, max.y))
+            scroll.Viewport.offsetMax = max;
     }
 
     private static int FindDisplayedStartIndex(string fullText, string displayedText, int caretPosition)
@@ -421,9 +484,7 @@ internal class EditorWidget : MonoBehaviour
         {
             int end = candidate + displayedText.Length;
             if (caretPosition >= candidate && caretPosition <= end)
-            {
                 return candidate;
-            }
 
             candidate = fullText.IndexOf(displayedText, candidate + 1, StringComparison.Ordinal);
         }
@@ -456,29 +517,25 @@ internal class EditorWidget : MonoBehaviour
         return x / text.pixelsPerUnit;
     }
 
-    private void SetPropertiesHorizontalOffset(float offset)
+    private void SetPropertiesHorizontalOffset(PropertiesScrollViewState scroll, float offset)
     {
-        if (_propertiesContent == null)
-        {
+        if (scroll.Content == null)
             return;
-        }
 
-        Vector2 position = _propertiesContent.anchoredPosition;
+        Vector2 position = scroll.Content.anchoredPosition;
         if (Mathf.Approximately(position.x, offset))
-        {
             return;
-        }
 
         position.x = offset;
-        _propertiesContent.anchoredPosition = position;
+        scroll.Content.anchoredPosition = position;
     }
 
-    private void ClearPropertiesFollowCache()
+    private void ClearPropertiesFollowCache(PropertiesScrollViewState scroll)
     {
-        _propertiesFollowText = null;
-        _propertiesFollowCaret = -1;
-        _propertiesFollowViewportWidth = float.NaN;
-        _propertiesFollowContentWidth = float.NaN;
+        scroll.FollowText = null;
+        scroll.FollowCaret = -1;
+        scroll.FollowViewportWidth = float.NaN;
+        scroll.FollowContentWidth = float.NaN;
     }
 
     private bool IsPointerOverEditorControl()
@@ -496,18 +553,53 @@ internal class EditorWidget : MonoBehaviour
         List<RaycastResult> raycastResults = [];
         eventSystem.RaycastAll(pointer, raycastResults);
 
+        List<EditorPointerHit> hits = [];
         foreach (RaycastResult result in raycastResults)
         {
             GameObject hit = result.gameObject;
-            if (hit != null
-                && hit.transform.IsChildOf(transform)
-                && hit.GetComponentInParent<Selectable>() != null)
+            if (hit == null)
+                continue;
+
+            Transform hitTransform = hit.transform;
+            bool belongsToEditor = hitTransform == transform || hitTransform.IsChildOf(transform);
+            bool hasEnabledSelectable = false;
+            bool hasEnabledScrollRect = false;
+            if (belongsToEditor)
             {
-                return true;
+                FindEnabledEditorControls(
+                    hitTransform,
+                    out hasEnabledSelectable,
+                    out hasEnabledScrollRect);
             }
+            hits.Add(new EditorPointerHit(
+                belongsToEditor,
+                hasEnabledSelectable,
+                hasEnabledScrollRect));
         }
 
-        return false;
+        return EditorPointerHitPolicy.IsPointerOverInteractiveControl(hits);
+    }
+
+    private void FindEnabledEditorControls(
+        Transform hitTransform,
+        out bool hasEnabledSelectable,
+        out bool hasEnabledScrollRect)
+    {
+        hasEnabledSelectable = false;
+        hasEnabledScrollRect = false;
+        for (Transform current = hitTransform; current != null; current = current.parent)
+        {
+            Selectable selectable = current.GetComponent<Selectable>();
+            if (selectable != null && selectable.isActiveAndEnabled && selectable.IsInteractable())
+                hasEnabledSelectable = true;
+
+            ScrollRect scrollRect = current.GetComponent<ScrollRect>();
+            if (scrollRect != null && scrollRect.isActiveAndEnabled)
+                hasEnabledScrollRect = true;
+
+            if (current == transform)
+                break;
+        }
     }
 
     internal void Refresh()
@@ -521,11 +613,58 @@ internal class EditorWidget : MonoBehaviour
         RefreshCore(preservePropertiesDraft);
     }
 
+    internal void ShowRecoveryReport(string summary, string actionableMessage)
+    {
+        _recoveryOnly = true;
+        SetRecoveryMessage(summary, actionableMessage);
+        SetRecoveryVisibility(true);
+        gameObject.SetActive(true);
+        transform.SetAsLastSibling();
+    }
+
+    internal void HideEditorSurface()
+    {
+        _recoveryOnly = false;
+        SetRecoveryVisibility(false);
+
+        if (gameObject.activeSelf)
+        {
+            gameObject.SetActive(false);
+        }
+    }
+
+    internal void ShowEditorSurface()
+    {
+        _recoveryOnly = false;
+        SetRecoveryVisibility(false);
+        if (gameObject.activeSelf)
+        {
+            gameObject.SetActive(false);
+        }
+
+        gameObject.SetActive(true);
+        transform.SetAsLastSibling();
+    }
+
     private void RefreshCore(bool preservePropertiesDraft)
     {
+        if (_recoveryOnly)
+        {
+            RefreshRecoveryReport();
+            return;
+        }
+
         EditorMode editor = Main.EditorMode;
         if (editor == null)
         {
+            return;
+        }
+
+        EditorPage activePage = editor.ActivePage;
+        RefreshPageVisibility(activePage);
+        if (activePage == EditorPage.OriginalObjects)
+        {
+            RefreshOriginalPage(editor, preservePropertiesDraft);
             return;
         }
 
@@ -587,6 +726,347 @@ internal class EditorWidget : MonoBehaviour
             ? statusPrefix + "—"
             : ComposeStatusText(reportSurface, statusPrefix);
         _statusText.text = status;
+        RefreshCandidateList(editor);
+    }
+
+    private void RefreshRecoveryReport()
+    {
+        ApplyReportSurface reportSurface = Main.EditorMode == null
+            ? null
+            : Main.EditorMode.ReportSurface;
+        SetRecoveryMessage(
+            reportSurface == null ? null : reportSurface.UiText,
+            reportSurface == null ? null : reportSurface.ActionableMessage);
+    }
+
+    private void SetRecoveryMessage(string summary, string actionableMessage)
+    {
+        string message;
+        if (string.IsNullOrEmpty(summary))
+        {
+            message = actionableMessage;
+        }
+        else if (string.IsNullOrEmpty(actionableMessage))
+        {
+            message = summary;
+        }
+        else
+        {
+            message = summary + "\n\n" + actionableMessage;
+        }
+
+        _recoveryText.text = string.IsNullOrEmpty(message)
+            ? "No recovery report is available."
+            : message;
+    }
+
+    private void RefreshPageVisibility(EditorPage activePage)
+    {
+        SetRecoveryVisibility(false);
+        bool showOriginal = activePage == EditorPage.OriginalObjects;
+        if (_additionsPageRoot != null)
+            _additionsPageRoot.gameObject.SetActive(!showOriginal);
+        if (_originalPageRoot != null)
+            _originalPageRoot.gameObject.SetActive(showOriginal);
+
+        Text label = _pageButtonObject?.GetComponentInChildren<Text>();
+        if (label != null)
+            label.text = showOriginal ? "Page: Original" : "Page: Additions";
+    }
+
+    private void SetRecoveryVisibility(bool showRecovery)
+    {
+        if (_recoveryRoot != null)
+        {
+            _recoveryRoot.gameObject.SetActive(showRecovery);
+        }
+
+        if (_statusText != null)
+        {
+            _statusText.gameObject.SetActive(!showRecovery);
+        }
+
+        if (_pageButtonObject != null)
+        {
+            _pageButtonObject.gameObject.SetActive(!showRecovery);
+        }
+
+        if (!showRecovery)
+        {
+            return;
+        }
+
+        if (_additionsPageRoot != null)
+        {
+            _additionsPageRoot.gameObject.SetActive(false);
+        }
+
+        if (_originalPageRoot != null)
+        {
+            _originalPageRoot.gameObject.SetActive(false);
+        }
+    }
+
+    private void RefreshOriginalPage(
+        EditorMode editor,
+        bool preservePropertiesDraft)
+    {
+        if (_originalStatusText == null)
+            return;
+
+        OriginalObjectPage page = editor.Pages?.OriginalObjects;
+        string room = editor.CurrentRoom == null
+            ? "<none>"
+            : editor.CurrentRoom.FrameworkLevelKey + editor.CurrentRoom.TargetSceneSuffix;
+        string selected = page?.Selected == null
+            ? "<none>"
+            : page.Selected.DisplayText;
+        string status = string.Format(
+            "Room: {0}   Session: {1}\nCatalog: {2} locatable   Visible: {3}   Overlap candidates: {4}\nSelected Original Object: {5}",
+            room,
+            editor.Session == null ? "not-ready" : editor.Session.State.ToString(),
+            page == null ? 0 : page.CatalogCount,
+            page == null ? 0 : page.VisibleCount,
+            page == null ? 0 : page.Candidates.Count,
+            selected);
+        ApplyReportSurface reportSurface = editor.ReportSurface;
+        if (reportSurface != null && !string.IsNullOrEmpty(reportSurface.UiText))
+        {
+            status += "\nLast: " + reportSurface.UiText;
+            if (reportSurface.HasActionableMessage)
+                status += " " + reportSurface.ActionableMessage;
+        }
+        _originalStatusText.text = status;
+
+        if (_originalInspectorText != null)
+        {
+            _originalInspectorText.text = page?.Selected == null
+                ? "No Original Object selected.\nUse P or click an object in the room.\nMultiple overlaps require a row click."
+                : string.Format(
+                    "Identity: {0}\nActive at baseline: {1}   Active now: {2}\nRuntime key: {3}\nEdit: {4}",
+                    page.Selected.DisplayText,
+                    page.Selected.IsActive ? "yes" : "no (targeted)",
+                    page.SelectedIsRuntimeActive ? "yes" : "no",
+                    page.Selected.ObjectKey,
+                    FormatOriginalEditState(page));
+        }
+
+        SetOriginalTransformFields(page);
+        SetOriginalPropertiesEditor(page, preservePropertiesDraft);
+        BuildOriginalOperations(page);
+        BuildOriginalCandidates(page);
+    }
+
+    private static string FormatOriginalEditState(OriginalObjectPage page)
+    {
+        if (page.SelectedHasConflict)
+            return "conflict; resolve duplicate imported operations";
+        if (page.SelectedHasDeletion)
+            return "deletion preview";
+
+        FrameworkObjectData modification = page.SelectedModification;
+        return modification == null
+            ? "baseline; Apply Modify creates a pending transform edit"
+            : "modification " + modification.Type + " / " + modification.Id;
+    }
+
+    private void BuildOriginalCandidates(OriginalObjectPage page)
+    {
+        if (_originalCandidateRoot == null)
+            return;
+
+        for (int index = _originalCandidateRoot.childCount - 1; index >= 0; index--)
+            UnityEngine.Object.Destroy(_originalCandidateRoot.GetChild(index).gameObject);
+
+        IList<OriginalObjectCandidate> candidates =
+            page == null ? new OriginalObjectCandidate[0] : page.Candidates;
+        if (candidates.Count == 0)
+        {
+            if (_originalCandidateScroll != null)
+                _originalCandidateScroll.gameObject.SetActive(false);
+            SetScrollContentHeight(_originalCandidateRoot, _originalCandidateScroll, _originalCandidateRoot.parent as RectTransform, 0f);
+            return;
+        }
+
+        if (_originalCandidateScroll != null)
+            _originalCandidateScroll.gameObject.SetActive(true);
+        float contentHeight = 8f + (candidates.Count * 24f);
+        for (int index = 0; index < candidates.Count; index++)
+        {
+            OriginalObjectCandidate candidate = candidates[index];
+            Button row = CreateButton(
+                "Original Candidate " + index,
+                candidate.DisplayText,
+                new Vector2(0f, -4f - (index * 24f)),
+                () => Main.EditorMode.TryChooseOriginalCandidate(candidate.DisplayText),
+                _originalCandidateRoot);
+            RectTransform rowRect = row.GetComponent<RectTransform>();
+            ConfigureTopAnchored(rowRect, new Vector2(0f, -4f - (index * 24f)), new Vector2(240f, 22f));
+        }
+
+        SetScrollContentHeight(
+            _originalCandidateRoot,
+            _originalCandidateScroll,
+            _originalCandidateRoot.parent as RectTransform,
+            contentHeight);
+    }
+
+    private void BuildOriginalOperations(OriginalObjectPage page)
+    {
+        if (_originalOperationsRoot == null)
+            return;
+
+        for (int index = _originalOperationsRoot.childCount - 1; index >= 0; index--)
+            UnityEngine.Object.Destroy(_originalOperationsRoot.GetChild(index).gameObject);
+
+        if (page == null || page.Operations.Count == 0)
+        {
+            Text empty = CreateText(
+                "Original Operations Empty",
+                Vector2.zero,
+                new Vector2(240f, 44f),
+                10,
+                TextAnchor.UpperLeft,
+                _originalOperationsRoot);
+            empty.text = "No imported or pending modifications/deletions.";
+            ConfigureTopAnchored(
+                empty.rectTransform,
+                new Vector2(0f, -4f),
+                new Vector2(240f, 44f));
+            SetScrollContentHeight(
+                _originalOperationsRoot,
+                _originalOperationsScroll,
+                _originalOperationsScroll?.viewport,
+                132f);
+            return;
+        }
+
+        const float rowHeight = 56f;
+        for (int index = 0; index < page.Operations.Count; index++)
+        {
+            OriginalObjectOperation operation = page.Operations[index];
+            float y = -4f - (index * rowHeight);
+            bool showKeep = operation.IsLocatable && operation.HasConflict;
+            float textX = operation.IsLocatable ? (showKeep ? -55f : -30f) : 0f;
+            float textWidth = operation.IsLocatable ? (showKeep ? 130f : 180f) : 230f;
+            Text rowText = CreateText(
+                "Original Operation " + index,
+                Vector2.zero,
+                new Vector2(textWidth, 48f),
+                9,
+                TextAnchor.UpperLeft,
+                _originalOperationsRoot);
+            rowText.text = FormatOriginalOperation(operation);
+            ConfigureTopAnchored(
+                rowText.rectTransform,
+                new Vector2(textX, y),
+                new Vector2(textWidth, 48f));
+
+            if (!operation.IsLocatable)
+                continue;
+
+            Button select = CreateButton(
+                "Select Original Operation " + index,
+                "Select",
+                Vector2.zero,
+                () => Main.EditorMode.TrySelectOriginal(operation.DisplayIdentity),
+                _originalOperationsRoot);
+            ConfigureTopAnchored(
+                select.GetComponent<RectTransform>(),
+                new Vector2(showKeep ? 24f : 96f, y - (showKeep ? 24f : 0f)),
+                new Vector2(showKeep ? 50f : 54f, 22f));
+            if (!showKeep)
+                continue;
+
+            Button keep = CreateButton(
+                "Resolve Original Conflict " + index,
+                "Keep",
+                Vector2.zero,
+                () => Main.EditorMode.TryResolveOriginalConflict(operation),
+                _originalOperationsRoot);
+            ConfigureTopAnchored(
+                keep.GetComponent<RectTransform>(),
+                new Vector2(86f, y - 24f),
+                new Vector2(50f, 22f));
+        }
+
+        SetScrollContentHeight(
+            _originalOperationsRoot,
+            _originalOperationsScroll,
+            _originalOperationsScroll?.viewport,
+            8f + (page.Operations.Count * rowHeight));
+    }
+
+    private static string FormatOriginalOperation(OriginalObjectOperation operation)
+    {
+        StringBuilder text = new();
+        text.Append(operation.Kind == OriginalObjectOperationKind.Modification ? "MODIFY " : "DELETE ")
+            .Append(operation.Source)
+            .Append(operation.IsImported ? " [imported]" : operation.IsPending ? " [pending]" : " [unknown status]")
+            .Append(operation.IsLocatable ? " [LOCATABLE]" : " [UNLOCATABLE]")
+            .Append(operation.HasConflict ? " [CONFLICT]" : string.Empty)
+            .Append('\n')
+            .Append(operation.DisplayIdentity);
+        if (!string.IsNullOrEmpty(operation.Type))
+            text.Append(" type=").Append(operation.Type);
+        if (!string.IsNullOrEmpty(operation.Id))
+            text.Append(" id=").Append(operation.Id);
+        return text.ToString();
+    }
+
+    private void RefreshCandidateList(EditorMode editor)
+    {
+        if (_candidateRoot == null)
+            return;
+
+        RuntimePlacementManager manager = editor.Pages?.Additions ?? editor.PlacementManager;
+        IList<PlacementCandidate> candidates =
+            manager == null ? new PlacementCandidate[0] : manager.Candidates;
+        string signature = BuildCandidateSignature(candidates);
+        if (string.Equals(signature, _candidateSignature, StringComparison.Ordinal))
+            return;
+
+        _candidateSignature = signature;
+        for (int index = _candidateRoot.childCount - 1; index >= 0; index--)
+            UnityEngine.Object.Destroy(_candidateRoot.GetChild(index).gameObject);
+
+        bool hasCandidates = candidates.Count > 0;
+        _candidateRoot.gameObject.SetActive(hasCandidates);
+        if (_catalogRoot != null)
+            _catalogRoot.gameObject.SetActive(!hasCandidates);
+        if (!hasCandidates)
+            return;
+
+        CreateText(
+            "Overlap Candidates Header",
+            new Vector2(-195f, 98f),
+            new Vector2(230f, 24f),
+            14,
+            TextAnchor.MiddleLeft,
+            _candidateRoot).text = "Overlapping Additions";
+        for (int index = 0; index < candidates.Count; index++)
+        {
+            PlacementCandidate candidate = candidates[index];
+            Button row = CreateButton(
+                "Candidate " + candidate.Identity,
+                candidate.DisplayText,
+                new Vector2(-195f, 70f - (index * 30f)),
+                () => Main.EditorMode.TryChooseAdditionCandidate(candidate.Identity),
+                _candidateRoot);
+            row.GetComponent<RectTransform>().sizeDelta = new Vector2(230f, 26f);
+        }
+    }
+
+    private static string BuildCandidateSignature(IList<PlacementCandidate> candidates)
+    {
+        StringBuilder signature = new();
+        for (int index = 0; index < candidates.Count; index++)
+        {
+            if (index > 0)
+                signature.Append('|');
+            signature.Append(candidates[index].Identity);
+        }
+        return signature.ToString();
     }
 
     private string ComposeStatusText(ApplyReportSurface reportSurface, string prefix)
@@ -633,7 +1113,7 @@ internal class EditorWidget : MonoBehaviour
             fields[index] = CreateInputField(
                 group + " " + axes[index],
                 new Vector2(x, 50f - (index * 30f)),
-                transform);
+                _additionsPageRoot);
         }
 
         return fields;
@@ -655,6 +1135,25 @@ internal class EditorWidget : MonoBehaviour
             (index, text) => SetFieldValue(_positionFields, index, text),
             (index, text) => SetFieldValue(_rotationFields, index, text),
             (index, text) => SetFieldValue(_scaleFields, index, text));
+    }
+
+    private void SetOriginalTransformFields(OriginalObjectPage page)
+    {
+        PlacementTransform transform = page == null ? null : page.SelectedTransform;
+        if (transform == null)
+        {
+            ClearFieldValues(_originalPositionFields);
+            ClearFieldValues(_originalRotationFields);
+            ClearFieldValues(_originalScaleFields);
+            return;
+        }
+
+        TransformInspectorValues values = TransformInspectorValues.FromTransform(transform);
+        TransformInspectorFieldMapping.WriteValues(
+            values,
+            (index, text) => SetFieldValue(_originalPositionFields, index, text),
+            (index, text) => SetFieldValue(_originalRotationFields, index, text),
+            (index, text) => SetFieldValue(_originalScaleFields, index, text));
     }
 
     private static void ClearFieldValues(InputField[] fields)
@@ -690,10 +1189,17 @@ internal class EditorWidget : MonoBehaviour
             return;
         }
 
+        bool original = Main.EditorMode.ActivePage == EditorPage.OriginalObjects;
         TransformInspectorValues values = TransformInspectorFieldMapping.ReadValues(
-            index => ReadFieldValue(_positionFields, index),
-            index => ReadFieldValue(_rotationFields, index),
-            index => ReadFieldValue(_scaleFields, index));
+            index => ReadFieldValue(
+                original ? _originalPositionFields : _positionFields,
+                index),
+            index => ReadFieldValue(
+                original ? _originalRotationFields : _rotationFields,
+                index),
+            index => ReadFieldValue(
+                original ? _originalScaleFields : _scaleFields,
+                index));
         Main.EditorMode.TryApplySelectedTransform(values);
     }
 
@@ -707,7 +1213,7 @@ internal class EditorWidget : MonoBehaviour
     private void CreatePropertiesEditor()
     {
         _propertyRoot = new GameObject("Properties Section").transform;
-        _propertyRoot.SetParent(transform, false);
+        _propertyRoot.SetParent(_additionsPageRoot, false);
         _propertyRoot.localScale = Vector3.one;
 
         CreateText(
@@ -731,8 +1237,11 @@ internal class EditorWidget : MonoBehaviour
             new Vector2(100f, -108f),
             new Vector2(230f, 72f),
             _propertyRoot,
-            out _propertiesViewport,
-            out _propertiesContent);
+            out RectTransform propertiesViewport,
+            out RectTransform propertiesContent,
+            OnPropertiesTextChanged);
+        _propertiesScroll.Viewport = propertiesViewport;
+        _propertiesScroll.Content = propertiesContent;
         _propertiesApplyButton = CreateButton(
             "Apply Properties",
             "Apply",
@@ -755,11 +1264,69 @@ internal class EditorWidget : MonoBehaviour
         if (textChanged)
         {
             SetPropertiesFieldText(properties.Text);
-            ResetPropertiesView();
+            ResetPropertiesScrollView(_propertiesField, _propertiesScroll);
         }
         _propertiesWarning.text = properties.ContainsLineBreak ? "Stored CR/LF: read-only" : string.Empty;
         _propertiesWarning.gameObject.SetActive(properties.ContainsLineBreak);
         _propertiesApplyButton.interactable = editable;
+    }
+
+    private void SetOriginalPropertiesEditor(
+        OriginalObjectPage page,
+        bool preservePropertiesDraft)
+    {
+        RawPropertiesText properties = page == null
+            ? RawPropertiesText.Create([])
+            : page.SelectedPropertiesText;
+        string selectedIdentity = page?.Selected?.Identity.DisplayText;
+        bool textChanged = _originalPropertiesDraft.Reload(
+            selectedIdentity,
+            properties.Text,
+            preservePropertiesDraft);
+        bool editable = page != null && page.CanEditSelectedProperties;
+
+        _originalPropertiesField.readOnly = !editable;
+        if (textChanged)
+        {
+            SetOriginalPropertiesFieldText(properties.Text);
+            ResetPropertiesScrollView(_originalPropertiesField, _originalPropertiesScroll);
+        }
+        _originalPropertiesWarning.text = properties.ContainsLineBreak
+            ? "Stored CR/LF: read-only"
+            : string.Empty;
+        _originalPropertiesWarning.gameObject.SetActive(properties.ContainsLineBreak);
+        _originalPropertiesApplyButton.interactable = editable;
+    }
+
+    private void SetOriginalPropertiesFieldText(string text)
+    {
+        _settingOriginalPropertiesText = true;
+        try
+        {
+            _originalPropertiesField.text = text;
+        }
+        finally
+        {
+            _settingOriginalPropertiesText = false;
+        }
+    }
+
+    private void OnOriginalPropertiesTextChanged(string text)
+    {
+        if (_settingOriginalPropertiesText)
+            return;
+        if (!_originalPropertiesDraft.Edit(text) || Main.EditorMode == null)
+            return;
+
+        Main.EditorMode.OnRawPropertiesEditStarted();
+    }
+
+    private void ApplyOriginalProperties()
+    {
+        if (Main.EditorMode == null || _originalPropertiesField == null)
+            return;
+
+        Main.EditorMode.TryApplySelectedProperties(_originalPropertiesField.text);
     }
 
     private void SetPropertiesFieldText(string text)
@@ -800,32 +1367,34 @@ internal class EditorWidget : MonoBehaviour
         Main.EditorMode.TryApplySelectedProperties(_propertiesField.text);
     }
 
-    private void ResetPropertiesView()
+    private void ResetPropertiesScrollView(
+        InputField field,
+        PropertiesScrollViewState scroll)
     {
-        _propertiesField.caretPosition = 0;
-        _propertiesField.ForceLabelUpdate();
-        _propertiesSizedText = null;
-        _propertiesSizedFieldWidth = float.NaN;
-        _propertiesSizedFieldHeight = float.NaN;
-        _propertiesSizedPixelsPerUnit = float.NaN;
-        _propertiesGeneratorText = null;
-        _propertiesGeneratorPixelsPerUnit = float.NaN;
-        ClearPropertiesFollowCache();
-        SetPropertiesHorizontalOffset(0f);
-        RefreshPropertiesLayout();
+        field.caretPosition = 0;
+        field.ForceLabelUpdate();
+        scroll.SizedText = null;
+        scroll.SizedFieldWidth = float.NaN;
+        scroll.SizedFieldHeight = float.NaN;
+        scroll.SizedPixelsPerUnit = float.NaN;
+        scroll.GeneratorText = null;
+        scroll.GeneratorPixelsPerUnit = float.NaN;
+        ClearPropertiesFollowCache(scroll);
+        SetPropertiesHorizontalOffset(scroll, 0f);
+        RefreshPropertiesLayout(field, scroll);
     }
 
-    private void RefreshPropertiesLayout()
+    private void RefreshPropertiesLayout(
+        InputField field,
+        PropertiesScrollViewState scroll)
     {
-        if (_propertiesField == null || _propertiesField.textComponent == null)
-        {
+        if (field == null || field.textComponent == null)
             return;
-        }
 
-        Text text = _propertiesField.textComponent;
+        Text text = field.textComponent;
         string displayedText = text.text ?? string.Empty;
-        TextGenerator generator = PreparePropertiesGenerator(text, displayedText);
-        UpdatePropertiesLayout(text, displayedText, generator);
+        TextGenerator generator = PreparePropertiesGenerator(scroll, text, displayedText);
+        UpdatePropertiesLayout(field, scroll, text, displayedText, generator);
     }
 
     private InputField CreatePropertiesInputField(
@@ -834,7 +1403,8 @@ internal class EditorWidget : MonoBehaviour
         Vector2 size,
         Transform parent,
         out RectTransform viewport,
-        out RectTransform content)
+        out RectTransform content,
+        UnityAction<string> onChanged)
     {
         GameObject obj = new(name)
         {
@@ -905,7 +1475,7 @@ internal class EditorWidget : MonoBehaviour
         text.lineSpacing = 1f;
         input.readOnly = true;
         input.caretWidth = 1;
-        input.onValueChanged.AddListener(OnPropertiesTextChanged);
+        input.onValueChanged.AddListener(onChanged);
         return input;
     }
 
@@ -1065,6 +1635,290 @@ internal class EditorWidget : MonoBehaviour
             RefreshCatalog();
     }
 
+    private void BuildOriginalPageShell()
+    {
+        CreateText(
+            "Original Objects Header",
+            new Vector2(-195f, 108f),
+            new Vector2(230f, 28f),
+            18,
+            TextAnchor.MiddleLeft,
+            _originalPageRoot).text = "Original Objects";
+        CreateText(
+            "Original Inspector Header",
+            new Vector2(150f, 108f),
+            new Vector2(250f, 28f),
+            18,
+            TextAnchor.MiddleLeft,
+            _originalPageRoot).text = "Inspector / Original Object";
+        _originalStatusText = CreateText(
+            "Original Objects Status",
+            new Vector2(0f, 148f),
+            new Vector2(560f, 62f),
+            StatusFontSize,
+            TextAnchor.UpperLeft,
+            _originalPageRoot);
+        _originalStatusText.verticalOverflow = VerticalWrapMode.Truncate;
+        _originalInspectorText = CreateText(
+            "Original Inspector",
+            new Vector2(165f, 67f),
+            new Vector2(250f, 40f),
+            10,
+            TextAnchor.UpperLeft,
+            _originalPageRoot);
+        CreateText(
+            "Original Position Label",
+            new Vector2(90f, 37f),
+            new Vector2(64f, 18f),
+            10,
+            TextAnchor.MiddleCenter,
+            _originalPageRoot).text = "Position";
+        CreateText(
+            "Original Rotation Label",
+            new Vector2(165f, 37f),
+            new Vector2(64f, 18f),
+            10,
+            TextAnchor.MiddleCenter,
+            _originalPageRoot).text = "Rotation";
+        CreateText(
+            "Original Scale Label",
+            new Vector2(240f, 37f),
+            new Vector2(64f, 18f),
+            10,
+            TextAnchor.MiddleCenter,
+            _originalPageRoot).text = "Scale";
+        _originalPositionFields = CreateOriginalTransformFields("Original Position", 90f);
+        _originalRotationFields = CreateOriginalTransformFields("Original Rotation", 165f);
+        _originalScaleFields = CreateOriginalTransformFields("Original Scale", 240f);
+        Button apply = CreateButton(
+            "Apply Original Modification",
+            "Apply Modify",
+            new Vector2(112f, -56f),
+            ApplyTransform,
+            _originalPageRoot);
+        apply.GetComponent<RectTransform>().sizeDelta = new Vector2(110f, 26f);
+        Button remove = CreateButton(
+            "Remove Original Edit",
+            "Remove Edit",
+            new Vector2(238f, -56f),
+            () => Main.EditorMode.TryRemoveSelectedOriginalEdit(),
+            _originalPageRoot);
+        remove.GetComponent<RectTransform>().sizeDelta = new Vector2(86f, 26f);
+        CreateText(
+            "Original Properties Heading",
+            new Vector2(95f, -76f),
+            new Vector2(90f, 10f),
+            11,
+            TextAnchor.MiddleLeft,
+            _originalPageRoot).text = "Properties";
+        _originalPropertiesWarning = CreateText(
+            "Original Properties Warning",
+            new Vector2(225f, -76f),
+            new Vector2(130f, 10f),
+            8,
+            TextAnchor.MiddleRight,
+            _originalPageRoot);
+        _originalPropertiesWarning.color = new Color(1f, 0.75f, 0.35f, 1f);
+        _originalPropertiesWarning.gameObject.SetActive(false);
+        _originalPropertiesField = CreatePropertiesInputField(
+            "Original Properties Field",
+            new Vector2(130f, -105f),
+            new Vector2(200f, 46f),
+            _originalPageRoot,
+            out RectTransform originalPropertiesViewport,
+            out RectTransform originalPropertiesContent,
+            OnOriginalPropertiesTextChanged);
+        _originalPropertiesScroll.Viewport = originalPropertiesViewport;
+        _originalPropertiesScroll.Content = originalPropertiesContent;
+        _originalPropertiesApplyButton = CreateButton(
+            "Apply Original Properties",
+            "Apply",
+            new Vector2(262f, -105f),
+            ApplyOriginalProperties,
+            _originalPageRoot);
+        _originalPropertiesApplyButton.GetComponent<RectTransform>().sizeDelta = new Vector2(54f, 40f);
+        _originalPropertiesApplyButton.interactable = false;
+        CreateText(
+            "Original Candidate Header",
+            new Vector2(-190f, 86f),
+            new Vector2(250f, 22f),
+            13,
+            TextAnchor.MiddleLeft,
+            _originalPageRoot).text = "Overlapping Original Objects — choose a row";
+        _originalCandidateRoot = CreateScrollView(
+            "Original Candidates",
+            _originalPageRoot,
+            new Vector2(-190f, -20f),
+            new Vector2(250f, 190f),
+            out _originalCandidateScroll);
+        _originalCandidateScroll.gameObject.SetActive(false);
+        CreateText(
+            "Original Operations Header",
+            new Vector2(165f, -135f),
+            new Vector2(250f, 12f),
+            10,
+            TextAnchor.MiddleLeft,
+            _originalPageRoot).text = "Imported / pending operations — select a row";
+        _originalOperationsRoot = CreateScrollView(
+            "Original Operations",
+            _originalPageRoot,
+            new Vector2(165f, -158f),
+            new Vector2(250f, 32f),
+            out _originalOperationsScroll);
+        SetScrollContentHeight(_originalOperationsRoot, _originalOperationsScroll, _originalOperationsScroll.viewport, 32f);
+        CreateButton(
+            "Original Import",
+            "Import",
+            new Vector2(-228f, -190f),
+            () => Main.EditorMode.TryBeginImportCurrentRoom(),
+            _originalPageRoot);
+        CreateButton(
+            "Original Export",
+            "Export",
+            new Vector2(-152f, -190f),
+            () => Main.EditorMode.ExportCurrentRoom(),
+            _originalPageRoot);
+        CreateButton(
+            "Original Undo",
+            "Undo",
+            new Vector2(-76f, -190f),
+            () => Main.EditorMode.TryUndo(),
+            _originalPageRoot);
+        CreateButton(
+            "Original Redo",
+            "Redo",
+            new Vector2(0f, -190f),
+            () => Main.EditorMode.TryRedo(),
+            _originalPageRoot);
+        CreateButton(
+            "Original Delete",
+            "Delete",
+            new Vector2(76f, -190f),
+            () => Main.EditorMode.TryDeleteSelectedOriginal(),
+            _originalPageRoot);
+        CreateButton(
+            "Original Reset",
+            "Reset",
+            new Vector2(152f, -190f),
+            () => Main.EditorMode.TryReset(),
+            _originalPageRoot);
+        CreateButton(
+            "Original Exit",
+            "Exit",
+            new Vector2(228f, -190f),
+            () => Main.EditorMode.ExitFromUi(),
+            _originalPageRoot);
+    }
+
+    private InputField[] CreateOriginalTransformFields(string group, float x)
+    {
+        InputField[] fields = new InputField[3];
+        string[] axes = ["X", "Y", "Z"];
+        for (int index = 0; index < fields.Length; index++)
+        {
+            InputField field = CreateInputField(
+                group + " " + axes[index],
+                new Vector2(x, 17f - (index * 24f)),
+                _originalPageRoot);
+            field.GetComponent<RectTransform>().sizeDelta = new Vector2(64f, 22f);
+            fields[index] = field;
+        }
+
+        return fields;
+    }
+
+    private Transform CreateScrollView(
+        string name,
+        Transform parent,
+        Vector2 position,
+        Vector2 size,
+        out ScrollRect scroll)
+    {
+        GameObject viewportObject = new(name + " Viewport")
+        {
+            layer = LayerMask.NameToLayer("UI")
+        };
+        viewportObject.transform.SetParent(parent, false);
+        RectTransform viewport = viewportObject.AddComponent<RectTransform>();
+        viewport.anchorMin = new Vector2(0.5f, 0.5f);
+        viewport.anchorMax = new Vector2(0.5f, 0.5f);
+        viewport.pivot = new Vector2(0.5f, 0.5f);
+        viewport.anchoredPosition = position;
+        viewport.sizeDelta = size;
+
+        Image background = viewportObject.AddComponent<Image>();
+        background.color = new Color(0f, 0f, 0f, 0.12f);
+        background.raycastTarget = true;
+        viewportObject.AddComponent<RectMask2D>();
+
+        scroll = viewportObject.AddComponent<ScrollRect>();
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 20f;
+        scroll.viewport = viewport;
+
+        GameObject contentObject = new(name + " Content")
+        {
+            layer = LayerMask.NameToLayer("UI")
+        };
+        contentObject.transform.SetParent(viewportObject.transform, false);
+        RectTransform content = contentObject.AddComponent<RectTransform>();
+        content.anchorMin = new Vector2(0.5f, 1f);
+        content.anchorMax = new Vector2(0.5f, 1f);
+        content.pivot = new Vector2(0.5f, 1f);
+        content.anchoredPosition = Vector2.zero;
+        content.sizeDelta = size;
+        scroll.content = content;
+        return content.transform;
+    }
+
+    private static void ConfigureTopAnchored(
+        RectTransform rect,
+        Vector2 position,
+        Vector2 size)
+    {
+        if (rect == null)
+            return;
+
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+    }
+
+    private static void SetScrollContentHeight(
+        Transform content,
+        ScrollRect scroll,
+        RectTransform viewport,
+        float height)
+    {
+        RectTransform contentRect = content as RectTransform;
+        if (contentRect == null)
+            return;
+
+        float viewportHeight = viewport == null ? height : viewport.rect.height;
+        contentRect.sizeDelta = new Vector2(contentRect.sizeDelta.x, Mathf.Max(height, viewportHeight));
+        if (scroll != null)
+            scroll.verticalNormalizedPosition = 1f;
+    }
+
+    private Transform CreatePageRoot(string name)
+    {
+        GameObject obj = new(name)
+        {
+            layer = LayerMask.NameToLayer("UI")
+        };
+        obj.transform.SetParent(transform, false);
+        RectTransform rect = obj.AddComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        return obj.transform;
+    }
+
     private void EnsureUiInput()
     {
         if (_canvas != null)
@@ -1168,7 +2022,7 @@ internal class EditorWidget : MonoBehaviour
         {
             layer = LayerMask.NameToLayer("UI")
         };
-        obj.transform.SetParent(parent ?? transform, false);
+        obj.transform.SetParent(parent ?? _defaultParent ?? transform, false);
         RectTransform rect = obj.AddComponent<RectTransform>();
         rect.anchorMin = new Vector2(0.5f, 0.5f);
         rect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -1221,7 +2075,7 @@ internal class EditorWidget : MonoBehaviour
         {
             layer = LayerMask.NameToLayer("UI")
         };
-        obj.transform.SetParent(parent ?? transform, false);
+        obj.transform.SetParent(parent ?? _defaultParent ?? transform, false);
         RectTransform rect = obj.AddComponent<RectTransform>();
         rect.anchorMin = new Vector2(0.5f, 0.5f);
         rect.anchorMax = new Vector2(0.5f, 0.5f);
@@ -1307,5 +2161,29 @@ internal class EditorWidget : MonoBehaviour
             : Core.Logic.IsPaused;
         Text label = freezeGameButtonObj.GetComponentInChildren<Text>();
         label?.text = paused ? "Resume" : "Freeze";
+    }
+
+    private sealed class PropertiesScrollViewState
+    {
+        internal RectTransform Viewport;
+        internal RectTransform Content;
+        internal readonly TextGenerator LayoutGenerator = new();
+        internal readonly TextGenerator PreferredWidthGenerator = new();
+        internal string SizedText;
+        internal float SizedFieldWidth = float.NaN;
+        internal float SizedFieldHeight = float.NaN;
+        internal float SizedPixelsPerUnit = float.NaN;
+        internal string GeneratorText;
+        internal float GeneratorPixelsPerUnit = float.NaN;
+        internal string FollowText;
+        internal int FollowCaret = -1;
+        internal float FollowViewportWidth = float.NaN;
+        internal float FollowContentWidth = float.NaN;
+
+        internal void Dispose()
+        {
+            ((IDisposable)LayoutGenerator).Dispose();
+            ((IDisposable)PreferredWidthGenerator).Dispose();
+        }
     }
 }

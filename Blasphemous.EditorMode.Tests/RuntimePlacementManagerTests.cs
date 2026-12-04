@@ -255,6 +255,40 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
+    public void Transform_failure_preserves_values_and_reports_unsupported_capability()
+    {
+        CreatorMetadata creator = new CreatorMetadata(
+            "limited",
+            "Limited",
+            "Test",
+            CreatorOrigin.Architect,
+            "scene",
+            "path",
+            TransformCapabilities.Position,
+            Array.Empty<CreatorPropertyDefinition>(),
+            hasLoader: true);
+        LevelEditSession session = CreateSession();
+        FakeFactory factory = new FakeFactory();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { creator }),
+            factory);
+        ApplyReport report = new ApplyReport();
+        PlacementRecord placement;
+        Assert.True(manager.TryPlace(creator.Type, PlacementTransform.Default, null, report, out placement));
+
+        Assert.False(manager.TryMove(
+            placement.Id,
+            new PlacementTransform(1f, 0f, 0f, 0f, 5f, 0f, 1f, 1f, 1f),
+            report));
+
+        Assert.True(session.TryGetPlacement(placement.Id, out placement));
+        Assert.Equal(PlacementTransform.Default, placement.Transform);
+        Assert.Equal(0, factory.Created[0].ApplyCount);
+        Assert.Contains(report.Entries, x => x.Code == "TRANSFORM_UNSUPPORTED");
+    }
+
+    [Fact]
     public void FailedSourceRetryPlacesAndExportsDistinctImportedAdditionId()
     {
         FrameworkObjectData preserved = new(
@@ -373,20 +407,14 @@ public sealed class RuntimePlacementManagerTests
         PlacementRecord placement;
         Assert.True(manager.TryPlace(creator.Type, PlacementTransform.Default, null, report, out placement));
 
-        Assert.True(manager.TrySetProperty(placement.Id, "count", "42", report));
-        Assert.False(manager.TrySetProperty(placement.Id, "count", "bad", report));
-        Assert.False(manager.TrySetProperty(placement.Id, "missing", "1", report));
         Assert.False(manager.TryMove(
             placement.Id,
             new PlacementTransform(1f, 0f, 0f, 0f, 5f, 0f, 1f, 1f, 1f),
             report));
 
         Assert.True(session.TryGetPlacement(placement.Id, out placement));
-        Assert.Contains("count=42", placement.Properties);
-        Assert.DoesNotContain("count=bad", placement.Properties);
-        Assert.Equal(1, factory.Created[0].ApplyCount);
-        Assert.Contains(report.Entries, x => x.Code == "PROPERTY_INVALID");
-        Assert.Contains(report.Entries, x => x.Code == "PROPERTY_UNSUPPORTED");
+        Assert.Equal(PlacementTransform.Default, placement.Transform);
+        Assert.Equal(0, factory.Created[0].ApplyCount);
         Assert.Contains(report.Entries, x => x.Code == "TRANSFORM_UNSUPPORTED");
     }
 
@@ -411,11 +439,11 @@ public sealed class RuntimePlacementManagerTests
         ApplyReport report = new ApplyReport();
         PlacementRecord placement;
         Assert.True(manager.TryPlace(creator.Type, PlacementTransform.Default, null, report, out placement));
-        Assert.True(manager.TrySetProperty(placement.Id, "count", "42", report));
+        Assert.True(manager.TryApplyProperties(placement.Id, "count=42", report), report.ToSummary("initial properties"));
 
         FakeHandle handle = factory.Created[0];
         handle.FailNextApplyAfterMutation = true;
-        Assert.False(manager.TrySetProperty(placement.Id, "count", "7", report));
+        Assert.False(manager.TryApplyProperties(placement.Id, "count=7", report));
         Assert.True(session.TryGetPlacement(placement.Id, out placement));
         Assert.Contains("count=42", placement.Properties);
         Assert.DoesNotContain("count=7", placement.Properties);

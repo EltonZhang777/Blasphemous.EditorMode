@@ -69,6 +69,18 @@ public sealed class EditorModeGuardTests
     }
 
     [Fact]
+    public void Entry_accepts_packaged_build_when_room_is_compatible()
+    {
+        TestState state = new TestState();
+        EditorModeGuard guard = CreateGuard(state);
+        string error;
+
+        Assert.True(guard.TryEnter(true, CreateSnapshot(), out error), error);
+        Assert.True(guard.IsActive);
+        Assert.Equal(1, state.Applies);
+    }
+
+    [Fact]
     public void ExitRestoresEveryCapturedField()
     {
         TestState state = new TestState { Current = CreateSnapshot(1.5f, true, true, false, true, false, false, true, false, true, false, false, 2) };

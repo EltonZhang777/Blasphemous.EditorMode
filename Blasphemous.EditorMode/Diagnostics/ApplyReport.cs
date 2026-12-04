@@ -115,6 +115,18 @@ internal sealed class ApplyReport
         }
     }
 
+    internal void MergeRetainedAdditionDiagnostics(IEnumerable<FrameworkDiagnostic> diagnostics)
+    {
+        foreach (FrameworkDiagnostic diagnostic in diagnostics ?? [])
+        {
+            string code = ClassifyFrameworkDiagnostic(diagnostic.Message);
+            if (diagnostic.Severity == FrameworkDiagnosticSeverity.Error)
+                Warning(code, diagnostic.Location, diagnostic.Message, skipped: true);
+            else
+                Info(code, diagnostic.Location, diagnostic.Message);
+        }
+    }
+
     internal void Merge(ApplyReport other)
     {
         if (other == null)
