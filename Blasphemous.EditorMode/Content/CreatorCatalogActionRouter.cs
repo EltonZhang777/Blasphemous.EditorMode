@@ -40,11 +40,21 @@ internal sealed class CreatorCatalogActionRouter
         get
         {
             return _preview == null
-                ? ResolveKey(LocalizationKeys.CatalogPreviewNone)
+                ? NoPreviewSentinel
                 : _preview.Metadata.DisplayName
                     + " " + ResolveKey(LocalizationKeys.CatalogPreviewSuffix);
         }
     }
+
+    /// <summary>
+    /// Domain sentinel for "no preview is shown", which the status surface maps to its own key.
+    /// </summary>
+    /// <remarks>
+    /// This is a sentinel, not prose: resolving it here would make the status composer compare
+    /// already-localized text against a fixed domain value and stop recognising it in every language
+    /// but English.
+    /// </remarks>
+    internal const string NoPreviewSentinel = "none";
 
     internal bool TrySelect(string type, out ApplyReport report)
     {

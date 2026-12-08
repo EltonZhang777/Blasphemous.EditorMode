@@ -331,12 +331,12 @@ internal class EditorWidget : MonoBehaviour
 
     private void LateUpdate()
     {
+        ApplyEditorTextAfterLanguageChange();
         if (_recoveryOnly)
         {
             return;
         }
 
-        ApplyEditorTextAfterLanguageChange();
         FollowPropertiesCaretHorizontally(_propertiesField, _propertiesScroll);
         FollowPropertiesCaretHorizontally(_originalPropertiesField, _originalPropertiesScroll);
     }
