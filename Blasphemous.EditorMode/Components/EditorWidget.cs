@@ -2,6 +2,7 @@ using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Editing;
 using Blasphemous.EditorMode.Framework;
+using Blasphemous.EditorMode.Localization;
 using Blasphemous.Framework.UI;
 using Blasphemous.ModdingAPI;
 using Framework.Managers;
@@ -83,6 +84,12 @@ internal class EditorWidget : MonoBehaviour
     private Text _catalogDetailsText;
     private Button _catalogPreviewButton;
     private Button _catalogPlaceButton;
+    private readonly EditorLabelRegistry _labels = new();
+    private readonly IEditorFontProvider _fontProvider = new EditorFontProvider();
+    private ITextLabelTarget _pageLabelTarget;
+    private ITextLabelTarget _recoveryMessageTarget;
+    private Font _appliedFont;
+    private string _appliedLanguageCode;
 
     private sealed class CatalogRowView
     {
@@ -113,12 +120,14 @@ internal class EditorWidget : MonoBehaviour
         _defaultParent = _additionsPageRoot;
         Button pageButton = CreateButton(
             "Page Toggle",
-            "Page: Additions",
+            string.Empty,
             new Vector2(0f, 190f),
             () => Main.EditorMode.TrySwitchPage(),
             transform);
         pageButton.GetComponent<RectTransform>().sizeDelta = new Vector2(150f, 26f);
         _pageButtonObject = pageButton.gameObject;
+        _pageLabelTarget = new UnityTextLabelTarget(pageButton.GetComponentInChildren<Text>());
+        _labels.Register(_pageLabelTarget, LocalizationKeys.UiPageAdditions);
 
         _statusText = CreateText(
             "Editor Status",
@@ -130,13 +139,14 @@ internal class EditorWidget : MonoBehaviour
 
         _recoveryRoot = CreatePageRoot("Recovery Report Page");
         _recoveryRoot.gameObject.SetActive(false);
-        CreateText(
+        Text recoveryHeader = CreateText(
             "Recovery Header",
             new Vector2(0f, 160f),
             new Vector2(560f, 34f),
             20,
             TextAnchor.MiddleLeft,
-            _recoveryRoot).text = "Room Import Recovery";
+            _recoveryRoot);
+        _labels.Register(new UnityTextLabelTarget(recoveryHeader), LocalizationKeys.ReportRecoveryTitle);
         _recoveryText = CreateText(
             "Recovery Message",
             new Vector2(0f, 25f),
@@ -145,6 +155,8 @@ internal class EditorWidget : MonoBehaviour
             TextAnchor.UpperLeft,
             _recoveryRoot);
         _recoveryText.verticalOverflow = VerticalWrapMode.Truncate;
+        _recoveryMessageTarget = new UnityTextLabelTarget(_recoveryText);
+        _labels.Register(_recoveryMessageTarget, LocalizationKeys.ReportRecoveryEmpty);
         CreateButton(
             "Recovery Close",
             "Close",
@@ -324,6 +336,7 @@ internal class EditorWidget : MonoBehaviour
             return;
         }
 
+        ApplyEditorTextAfterLanguageChange();
         FollowPropertiesCaretHorizontally(_propertiesField, _propertiesScroll);
         FollowPropertiesCaretHorizontally(_originalPropertiesField, _originalPropertiesScroll);
     }
@@ -618,6 +631,7 @@ internal class EditorWidget : MonoBehaviour
         _recoveryOnly = true;
         SetRecoveryMessage(summary, actionableMessage);
         SetRecoveryVisibility(true);
+        ApplyEditorText();
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
     }
@@ -651,6 +665,7 @@ internal class EditorWidget : MonoBehaviour
         if (_recoveryOnly)
         {
             RefreshRecoveryReport();
+            ApplyEditorText();
             return;
         }
 
@@ -662,6 +677,7 @@ internal class EditorWidget : MonoBehaviour
 
         EditorPage activePage = editor.ActivePage;
         RefreshPageVisibility(activePage);
+        ApplyEditorText();
         if (activePage == EditorPage.OriginalObjects)
         {
             RefreshOriginalPage(editor, preservePropertiesDraft);
@@ -755,9 +771,55 @@ internal class EditorWidget : MonoBehaviour
             message = summary + "\n\n" + actionableMessage;
         }
 
-        _recoveryText.text = string.IsNullOrEmpty(message)
-            ? "No recovery report is available."
-            : message;
+        if (string.IsNullOrEmpty(message))
+        {
+            _labels.Register(_recoveryMessageTarget, LocalizationKeys.ReportRecoveryEmpty);
+            return;
+        }
+
+        _labels.Unregister(_recoveryMessageTarget);
+        _recoveryText.text = message;
+    }
+
+    private void ApplyEditorText()
+    {
+        ApplyEditorFont();
+        _appliedLanguageCode = _fontProvider.CurrentLanguageCode;
+        IEditorLocalization localization = Main.EditorMode == null
+            ? null
+            : Main.EditorMode.Localization;
+        _labels.ResolveAll(localization);
+    }
+
+    private void ApplyEditorFont()
+    {
+        Font font = _fontProvider.ResolveCurrentFont();
+        if (font == null || ReferenceEquals(font, _appliedFont))
+            return;
+
+        _appliedFont = font;
+        Text[] texts = GetComponentsInChildren<Text>(true);
+        for (int index = 0; index < texts.Length; index++)
+        {
+            if (texts[index].font != font)
+                texts[index].font = font;
+        }
+
+        _propertiesScroll.InvalidateLayoutCache();
+        _originalPropertiesScroll.InvalidateLayoutCache();
+    }
+
+    private void ApplyEditorTextAfterLanguageChange()
+    {
+        if (string.Equals(
+            _fontProvider.CurrentLanguageCode,
+            _appliedLanguageCode,
+            StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        ApplyEditorText();
     }
 
     private void RefreshPageVisibility(EditorPage activePage)
@@ -769,9 +831,9 @@ internal class EditorWidget : MonoBehaviour
         if (_originalPageRoot != null)
             _originalPageRoot.gameObject.SetActive(showOriginal);
 
-        Text label = _pageButtonObject?.GetComponentInChildren<Text>();
-        if (label != null)
-            label.text = showOriginal ? "Page: Original" : "Page: Additions";
+        _labels.Register(
+            _pageLabelTarget,
+            showOriginal ? LocalizationKeys.UiPageOriginal : LocalizationKeys.UiPageAdditions);
     }
 
     private void SetRecoveryVisibility(bool showRecovery)
@@ -1458,7 +1520,7 @@ internal class EditorWidget : MonoBehaviour
         textRect.offsetMin = Vector2.zero;
         textRect.offsetMax = Vector2.zero;
         Text text = textObject.AddComponent<Text>();
-        text.font = UIModder.Fonts.Blasphemous ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.font = EditorTextFont();
         text.fontSize = 12;
         text.alignment = TextAnchor.UpperLeft;
         text.color = Color.black;
@@ -2030,7 +2092,7 @@ internal class EditorWidget : MonoBehaviour
         rect.anchoredPosition = position;
         rect.sizeDelta = size;
         Text text = obj.AddComponent<Text>();
-        text.font = UIModder.Fonts.Blasphemous ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.font = EditorTextFont();
         text.fontSize = fontSize;
         text.alignment = alignment;
         text.color = Color.white;
@@ -2096,7 +2158,7 @@ internal class EditorWidget : MonoBehaviour
         return button;
     }
 
-    private static Text CreateChildText(Transform parent, string contents)
+    private Text CreateChildText(Transform parent, string contents)
     {
         GameObject textObject = new("Label")
         {
@@ -2109,12 +2171,24 @@ internal class EditorWidget : MonoBehaviour
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
         Text text = textObject.AddComponent<Text>();
-        text.font = UIModder.Fonts.Blasphemous ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.font = EditorTextFont();
         text.fontSize = 13;
         text.alignment = TextAnchor.MiddleCenter;
         text.text = contents;
         text.raycastTarget = false;
         return text;
+    }
+
+    /// <summary>
+    /// The font a newly created text starts with: the font already selected for the current game
+    /// language, so text built after a font change never starts as a mismatch, or the pixel font
+    /// when nothing has been selected yet.
+    /// </summary>
+    private Font EditorTextFont()
+    {
+        return _appliedFont
+            ?? UIModder.Fonts.Blasphemous
+            ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
     }
 
     private void OnFreezeGameButtonClicked()
@@ -2179,6 +2253,25 @@ internal class EditorWidget : MonoBehaviour
         internal int FollowCaret = -1;
         internal float FollowViewportWidth = float.NaN;
         internal float FollowContentWidth = float.NaN;
+
+        /// <summary>
+        /// Drops every cached measurement. The caches are keyed by text and pixels-per-unit only,
+        /// so a font change leaves them looking valid while the measured widths and caret
+        /// positions belong to the previous font.
+        /// </summary>
+        internal void InvalidateLayoutCache()
+        {
+            SizedText = null;
+            SizedFieldWidth = float.NaN;
+            SizedFieldHeight = float.NaN;
+            SizedPixelsPerUnit = float.NaN;
+            GeneratorText = null;
+            GeneratorPixelsPerUnit = float.NaN;
+            FollowText = null;
+            FollowCaret = -1;
+            FollowViewportWidth = float.NaN;
+            FollowContentWidth = float.NaN;
+        }
 
         internal void Dispose()
         {
