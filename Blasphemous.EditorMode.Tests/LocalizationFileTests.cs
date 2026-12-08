@@ -275,6 +275,30 @@ public sealed class LocalizationFileTests
         Assert.DoesNotContain(document.Text(EnglishLanguage, LocalizationKeys.StatusDependencyBlocked), paragraph);
     }
 
+    [Fact]
+    public void TheCatalogDetailsBlockKeepsTheSamePlaceholderSequenceInEveryLanguage()
+    {
+        LocalizationDocument document = ParseShippedFile();
+
+        string[] english = PlaceholderSequence(
+            document.Text(EnglishLanguage, LocalizationKeys.CatalogDetails));
+        string[] chinese = PlaceholderSequence(
+            document.Text(ChineseLanguage, LocalizationKeys.CatalogDetails));
+
+        Assert.Equal(
+            new[] { "{0}", "{1}", "{2}", "{3}", "{4}", "{5}", "{6}", "{7}", "{8}", "{9}", "{10}" },
+            english);
+        Assert.Equal(english, chinese);
+    }
+
+    private static string[] PlaceholderSequence(string text)
+    {
+        return Regex.Matches(text ?? string.Empty, "\\{[0-9]+\\}")
+            .Cast<Match>()
+            .Select(match => match.Value)
+            .ToArray();
+    }
+
     private static LocalizationDocument ParseShippedFile()
     {
         string path = ShippedLocalizationPath();

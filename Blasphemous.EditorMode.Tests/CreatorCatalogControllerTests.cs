@@ -1,6 +1,8 @@
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Localization;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 
@@ -92,6 +94,7 @@ public sealed class CreatorCatalogControllerTests
     [Fact]
     public void Action_availability_uses_source_and_capability_state()
     {
+        RecordingEditorLocalization localization = new();
         CreatorCatalogController controller = new(
             RuntimeCreatorInventory.FromRegistryEntries(
                 new[]
@@ -99,26 +102,37 @@ public sealed class CreatorCatalogControllerTests
                     new RuntimeCreatorRegistryEntry("preview-only", true, false),
                     new RuntimeCreatorRegistryEntry("no-loader", false, true),
                     new RuntimeCreatorRegistryEntry("placeable", true, true)
-                }));
+                }),
+            localization: localization);
 
         CreatorCatalogSnapshot empty = controller.CreateSnapshot();
         Assert.False(empty.Preview.Available);
         Assert.False(empty.Place.Available);
-        Assert.Contains("Select a creator", empty.Preview.UnavailableReason);
+        Assert.Contains(
+            LocalizationKeys.CatalogReasonSelect,
+            localization.RequestedKeys);
 
         Assert.True(controller.TrySelect("preview-only"));
         CreatorCatalogSnapshot pending = controller.CreateSnapshot();
         Assert.False(pending.Preview.Available);
-        Assert.Contains("not been loaded", pending.Preview.UnavailableReason);
+        Assert.Contains(
+            LocalizationKeys.CatalogReasonNotLoaded,
+            localization.RequestedKeys);
 
         Assert.True(controller.TrySetSourceState(
             "preview-only",
             CreatorCatalogSourceState.Loading,
-            "Source is loading."));
+            CatalogReason.FromKey(LocalizationKeys.CatalogReasonLoading)));
         CreatorCatalogSnapshot loading = controller.CreateSnapshot();
         Assert.Equal(CreatorCatalogSourceState.Loading, loading.SelectedSourceState);
         Assert.False(loading.Preview.Available);
-        Assert.Contains("loading", loading.Preview.UnavailableReason.ToLowerInvariant());
+        Assert.Contains(
+            LocalizationKeys.CatalogReasonLoading,
+            localization.RequestedKeys);
+        Assert.DoesNotContain(
+            "Loading",
+            loading.Preview.UnavailableReason,
+            StringComparison.Ordinal);
 
         Assert.True(controller.TrySetSourceState(
             "preview-only",
@@ -127,7 +141,9 @@ public sealed class CreatorCatalogControllerTests
         CreatorCatalogSnapshot previewOnly = controller.CreateSnapshot();
         Assert.True(previewOnly.Preview.Available);
         Assert.False(previewOnly.Place.Available);
-        Assert.Contains("no modifier", previewOnly.Place.UnavailableReason);
+        Assert.Contains(
+            LocalizationKeys.CatalogReasonModifier,
+            localization.RequestedKeys);
 
         controller.SetPlacementReady(true);
         Assert.False(controller.PlaceAvailable);
@@ -137,10 +153,12 @@ public sealed class CreatorCatalogControllerTests
             "placeable",
             CreatorCatalogSourceState.Ready,
             null));
-        controller.SetPlacementReady(false, "Room Overlay is not ready.");
+        controller.SetPlacementReady(false, LocalizationKeys.CatalogPlacementOverlayNotReady);
         Assert.True(controller.PreviewAvailable);
         Assert.False(controller.PlaceAvailable);
-        Assert.Contains("Room Overlay", controller.PlaceUnavailableReason);
+        Assert.Contains(
+            LocalizationKeys.CatalogPlacementOverlayNotReady,
+            localization.RequestedKeys);
 
         controller.SetPlacementReady(true);
         Assert.True(controller.PlaceAvailable);
@@ -149,28 +167,36 @@ public sealed class CreatorCatalogControllerTests
         Assert.True(controller.TrySelect("no-loader"));
         Assert.False(controller.PreviewAvailable);
         Assert.False(controller.PlaceAvailable);
-        Assert.Contains("no loader", controller.PreviewUnavailableReason);
+        Assert.Contains(
+            LocalizationKeys.CatalogReasonLoader,
+            localization.RequestedKeys);
     }
 
     [Fact]
     public void Empty_and_unavailable_registries_have_distinct_states()
     {
+        RecordingEditorLocalization localization = new();
         CreatorCatalogController empty = new(
             RuntimeCreatorInventory.FromRegistryEntries(
-                Array.Empty<RuntimeCreatorRegistryEntry>()));
+                Array.Empty<RuntimeCreatorRegistryEntry>()),
+            localization: localization);
         CreatorCatalogSnapshot emptySnapshot = empty.CreateSnapshot();
         Assert.Equal(RuntimeCreatorInventoryState.Empty, emptySnapshot.RegistryState);
         Assert.Empty(emptySnapshot.Rows);
         Assert.Equal(0, emptySnapshot.PageCount);
-        Assert.Contains("No creators registered", emptySnapshot.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogRegistryEmpty, localization.RequestedKeys);
+        Assert.DoesNotContain("No creators registered", emptySnapshot.DetailsText);
 
         CreatorCatalogController unavailable = new(
             RuntimeCreatorInventoryReader.Read(
-                () => throw new InvalidOperationException("registry denied")));
+                () => throw new InvalidOperationException("registry denied")),
+            localization: localization);
         CreatorCatalogSnapshot unavailableSnapshot = unavailable.CreateSnapshot();
         Assert.Equal(RuntimeCreatorInventoryState.Unavailable, unavailableSnapshot.RegistryState);
         Assert.Empty(unavailableSnapshot.Rows);
-        Assert.Contains("Registry unavailable", unavailableSnapshot.DetailsText);
+        Assert.Contains(
+            LocalizationKeys.CatalogRegistryUnavailable,
+            localization.RequestedKeys);
         Assert.Contains("registry denied", unavailableSnapshot.DetailsText);
         Assert.NotEqual(emptySnapshot.DetailsText, unavailableSnapshot.DetailsText);
     }
@@ -178,25 +204,28 @@ public sealed class CreatorCatalogControllerTests
     [Fact]
     public void Empty_inventory_with_only_invalid_entries_keeps_diagnostics_visible()
     {
+        RecordingEditorLocalization localization = new();
         CreatorCatalogController controller = new(
             RuntimeCreatorInventory.FromRegistryEntries(
                 new[]
                 {
                     null,
                     new RuntimeCreatorRegistryEntry(" ", true, true)
-                }));
+                }),
+            localization: localization);
 
         CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
 
         Assert.Equal(RuntimeCreatorInventoryState.Empty, snapshot.RegistryState);
         Assert.Equal(2, snapshot.Diagnostics.Count);
-        Assert.Contains("No creators registered", snapshot.DetailsText);
-        Assert.Contains("Diagnostics: 2", snapshot.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogRegistryEmpty, localization.RequestedKeys);
+        Assert.Contains(LocalizationKeys.CatalogDiagnostics, localization.RequestedKeys);
     }
 
     [Fact]
     public void Diagnostics_and_creator_failures_remain_visible()
     {
+        RecordingEditorLocalization localization = new();
         CreatorCatalogController controller = new(
             RuntimeCreatorInventory.FromRegistryEntries(
                 new[]
@@ -204,16 +233,17 @@ public sealed class CreatorCatalogControllerTests
                     null,
                     new RuntimeCreatorRegistryEntry("", true, true),
                     new RuntimeCreatorRegistryEntry("valid", true, true)
-                }));
+                }),
+            localization: localization);
 
         CreatorCatalogSnapshot unselected = controller.CreateSnapshot();
         Assert.Equal(2, unselected.Diagnostics.Count);
-        Assert.Contains("Diagnostics: 2", unselected.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogDiagnostics, localization.RequestedKeys);
 
         Assert.True(controller.TrySelect("valid"));
         CreatorCatalogSnapshot selected = controller.CreateSnapshot();
-        Assert.Contains("Scene: Not declared | Path: Not declared", selected.DetailsText);
-        Assert.Contains("Diagnostics: 2", selected.DetailsText);
+        Assert.Contains("Not declared", selected.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogDetails, localization.RequestedKeys);
         Assert.True(controller.TrySetSourceState(
             "valid",
             CreatorCatalogSourceState.Failed,
@@ -221,7 +251,7 @@ public sealed class CreatorCatalogControllerTests
         CreatorCatalogSnapshot failed = controller.CreateSnapshot();
         Assert.Equal(CreatorCatalogSourceState.Failed, failed.SelectedSourceState);
         Assert.Contains("Scene unavailable", failed.DetailsText);
-        Assert.Contains("Diagnostics: 2", failed.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogDetailsRetry, localization.RequestedKeys);
         Assert.False(failed.Preview.Available);
         Assert.False(failed.Place.Available);
     }
@@ -314,7 +344,8 @@ public sealed class CreatorCatalogControllerTests
     [Fact]
     public void ReselectingAFailedCreatorRetriesButPagesAndRefreshesDoNot()
     {
-        CreatorCatalogController controller = CreateController(6);
+        RecordingEditorLocalization localization = new();
+        CreatorCatalogController controller = CreateController(6, localization);
 
         Assert.True(controller.TrySelect("creator-01"));
         Assert.True(controller.TryBeginNextSourceLoad(out string type, out int generation));
@@ -329,9 +360,8 @@ public sealed class CreatorCatalogControllerTests
         Assert.True(controller.PreviousPage());
         CreatorCatalogSnapshot failed = controller.CreateSnapshot();
         Assert.Contains("Scene source was unavailable", failed.DetailsText);
-        Assert.Contains("select again to retry", failed.DetailsText);
-        Assert.Contains("Category:", failed.DetailsText);
-        Assert.Contains("Source:", failed.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogDetailsRetry, localization.RequestedKeys);
+        Assert.Contains(LocalizationKeys.CatalogDetails, localization.RequestedKeys);
         Assert.False(controller.TryBeginNextSourceLoad(out _, out _));
 
         Assert.True(controller.TrySelect("creator-01"));
@@ -344,7 +374,8 @@ public sealed class CreatorCatalogControllerTests
     [Fact]
     public void Source_load_scheduling_failure_marks_creator_failed_and_reselect_retries()
     {
-        CreatorCatalogController controller = CreateController(2);
+        RecordingEditorLocalization localization = new();
+        CreatorCatalogController controller = CreateController(2, localization);
         const string reason = "Creator source load could not start: host unavailable.";
 
         Assert.True(controller.TrySelect("creator-01"));
@@ -354,7 +385,7 @@ public sealed class CreatorCatalogControllerTests
 
         CreatorCatalogSnapshot failed = controller.CreateSnapshot();
         Assert.Contains(reason, failed.DetailsText);
-        Assert.Contains("select again to retry", failed.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogDetailsRetry, localization.RequestedKeys);
         Assert.False(failed.Preview.Available);
         Assert.False(failed.Place.Available);
         Assert.False(controller.TryBeginNextSourceLoad(out _, out _));
@@ -530,18 +561,81 @@ public sealed class CreatorCatalogControllerTests
     [Fact]
     public void LoadingStateIsVisibleAndKeepsActionsDisabled()
     {
-        CreatorCatalogController controller = CreateController(2);
+        RecordingEditorLocalization localization = new();
+        CreatorCatalogController controller = CreateController(2, localization);
 
         Assert.True(controller.TrySelect("creator-00"));
         Assert.True(controller.TryBeginNextSourceLoad(out _, out _));
         CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
 
         Assert.Equal(CreatorCatalogSourceState.Loading, snapshot.SelectedSourceState);
-        Assert.Contains(snapshot.Rows, row => row.IsSelected && row.Status == "Loading");
-        Assert.Contains("Source is loading", snapshot.DetailsText);
+        Assert.Contains(
+            snapshot.Rows,
+            row => row.IsSelected && row.Status == localization.ResolvedText(LocalizationKeys.CatalogStatusLoading));
+        Assert.DoesNotContain(
+            snapshot.Rows,
+            row => row.IsSelected && row.Status == CreatorCatalogSourceState.Loading.ToString());
+        Assert.Contains(LocalizationKeys.CatalogReasonLoading, localization.RequestedKeys);
         Assert.False(snapshot.Preview.Available);
         Assert.False(snapshot.Place.Available);
-        Assert.Contains("loading", snapshot.Preview.UnavailableReason.ToLowerInvariant());
+        Assert.DoesNotContain(
+            "Loading",
+            snapshot.Preview.UnavailableReason,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Catalog_status_never_renders_an_enum_name()
+    {
+        RecordingEditorLocalization localization = new();
+        CreatorCatalogController controller = CreateController(5, localization);
+        CreatorCatalogSourceState[] states =
+            [.. Enum.GetValues(typeof(CreatorCatalogSourceState)).Cast<CreatorCatalogSourceState>()];
+        for (int index = 0; index < states.Length; index++)
+        {
+            Assert.True(controller.TrySetSourceState(
+                "creator-" + index.ToString("00"),
+                states[index],
+                null));
+        }
+
+        CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
+        foreach (CreatorCatalogSourceState state in Enum.GetValues(typeof(CreatorCatalogSourceState)))
+        {
+            CreatorCatalogRowSnapshot row = snapshot.Rows
+                .Single(candidate => candidate.SourceState == state);
+            Assert.NotEqual(state.ToString(), row.Status);
+            Assert.Equal(localization.ResolvedText(StatusKeyOf(state)), row.Status);
+        }
+
+        foreach (string statusKey in new[]
+        {
+            LocalizationKeys.CatalogStatusUnavailable,
+            LocalizationKeys.CatalogStatusNotRequested,
+            LocalizationKeys.CatalogStatusLoading,
+            LocalizationKeys.CatalogStatusReady,
+            LocalizationKeys.CatalogStatusFailed
+        })
+        {
+            Assert.Contains(statusKey, localization.RequestedKeys);
+        }
+    }
+
+    private static string StatusKeyOf(CreatorCatalogSourceState state)
+    {
+        switch (state)
+        {
+            case CreatorCatalogSourceState.Unavailable:
+                return LocalizationKeys.CatalogStatusUnavailable;
+            case CreatorCatalogSourceState.NotRequested:
+                return LocalizationKeys.CatalogStatusNotRequested;
+            case CreatorCatalogSourceState.Loading:
+                return LocalizationKeys.CatalogStatusLoading;
+            case CreatorCatalogSourceState.Ready:
+                return LocalizationKeys.CatalogStatusReady;
+            default:
+                return LocalizationKeys.CatalogStatusFailed;
+        }
     }
 
     [Fact]
@@ -746,7 +840,261 @@ public sealed class CreatorCatalogControllerTests
         Assert.Equal("creator-00", type);
     }
 
-    private static CreatorCatalogController CreateController(int count)
+    [Fact]
+    public void Every_availability_reason_and_the_details_block_come_from_keys()
+    {
+        RecordingEditorLocalization localization = new();
+        CreatorCatalogController controller = new(
+            RuntimeCreatorInventory.FromRegistryEntries(
+                new[]
+                {
+                    new RuntimeCreatorRegistryEntry("preview-only", true, false),
+                    new RuntimeCreatorRegistryEntry("placeable", true, true)
+                }),
+            localization: localization);
+
+        controller.CreateSnapshot();
+        Assert.Contains(LocalizationKeys.CatalogReasonSelect, localization.RequestedKeys);
+        Assert.Contains(LocalizationKeys.CatalogDetailsEmpty, localization.RequestedKeys);
+
+        Assert.True(controller.TrySelect("preview-only"));
+        controller.CreateSnapshot();
+        Assert.Contains(LocalizationKeys.CatalogReasonNotLoaded, localization.RequestedKeys);
+
+        Assert.True(controller.TrySetSourceState(
+            "preview-only",
+            CreatorCatalogSourceState.Ready,
+            null));
+        controller.CreateSnapshot();
+        Assert.Contains(LocalizationKeys.CatalogDetails, localization.RequestedKeys);
+        Assert.Contains(LocalizationKeys.CatalogActionAvailable, localization.RequestedKeys);
+        Assert.Contains(LocalizationKeys.CatalogReasonModifier, localization.RequestedKeys);
+        Assert.Contains(LocalizationKeys.CatalogActionDisabled, localization.RequestedKeys);
+    }
+
+    [Fact]
+    public void A_missing_localization_seam_still_produces_text_and_never_throws()
+    {
+        CreatorCatalogController controller = new(
+            RuntimeCreatorInventory.FromRegistryEntries(
+                new[] { new RuntimeCreatorRegistryEntry("creator", true, true) }));
+
+        CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
+
+        Assert.Contains(
+            EditorLocalizationFallback.MissingText,
+            snapshot.DetailsText);
+        Assert.Contains(
+            EditorLocalizationFallback.MissingText,
+            controller.PreviewUnavailableReason);
+        Assert.Contains(
+            EditorLocalizationFallback.MissingText,
+            snapshot.Rows.Single().Status);
+        Assert.False(snapshot.Preview.Available);
+        Assert.False(snapshot.Place.Available);
+    }
+
+    [Fact]
+    public void A_throwing_localization_seam_degrades_to_the_placeholder()
+    {
+        CreatorCatalogController controller = new(
+            RuntimeCreatorInventory.FromRegistryEntries(
+                new[] { new RuntimeCreatorRegistryEntry("creator", true, true) }),
+            localization: new ThrowingEditorLocalization());
+
+        CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
+
+        Assert.Contains(EditorLocalizationFallback.MissingText, snapshot.DetailsText);
+        Assert.False(snapshot.Preview.Available);
+        Assert.False(snapshot.Place.Available);
+    }
+
+    [Fact]
+    public void An_answer_that_repeats_the_key_is_never_drawn()
+    {
+        CreatorCatalogController controller = new(
+            RuntimeCreatorInventory.FromRegistryEntries(
+                new[] { new RuntimeCreatorRegistryEntry("creator", true, true) }),
+            localization: new EchoingEditorLocalization());
+
+        CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
+
+        Assert.DoesNotContain(LocalizationKeys.CatalogDetailsEmpty, snapshot.DetailsText);
+        Assert.Contains(EditorLocalizationFallback.MissingText, snapshot.DetailsText);
+    }
+
+    [Fact]
+    public void Creator_content_metadata_is_never_translated()
+    {
+        RecordingEditorLocalization localization = new();
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[] { new RuntimeCreatorRegistryEntry("bell-iron", true, false) });
+        CreatorMetadata metadata = inventory.Entries.Single();
+        CreatorCatalogController controller = new(inventory, localization: localization);
+        Assert.True(controller.TrySelect(metadata.Type));
+        Assert.True(controller.TrySetSourceState(
+            metadata.Type,
+            CreatorCatalogSourceState.Ready,
+            null));
+
+        CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
+
+        Assert.Contains(metadata.DisplayName, snapshot.DetailsText);
+        Assert.Contains(metadata.Type, snapshot.DetailsText);
+        Assert.Contains(metadata.Category, snapshot.DetailsText);
+        Assert.Contains(metadata.Source, snapshot.DetailsText);
+        Assert.Contains(metadata.SourceScene, snapshot.DetailsText);
+        Assert.Contains(metadata.SourcePath, snapshot.DetailsText);
+        Assert.Contains(metadata.TransformCapabilities.ToString(), snapshot.DetailsText);
+        Assert.Equal(metadata.DisplayName, snapshot.Rows.Single().Metadata.DisplayName);
+        foreach (string requestedKey in localization.RequestedKeys)
+        {
+            Assert.DoesNotContain(metadata.DisplayName, requestedKey);
+            Assert.DoesNotContain(metadata.Category, requestedKey);
+            Assert.DoesNotContain(metadata.SourceScene, requestedKey);
+            Assert.DoesNotContain(metadata.SourcePath, requestedKey);
+        }
+    }
+
+    [Fact]
+    public void A_data_reason_is_passed_through_untouched()
+    {
+        RecordingEditorLocalization localization = new();
+        CreatorCatalogController controller = new(
+            RuntimeCreatorInventory.FromRegistryEntries(
+                new[] { new RuntimeCreatorRegistryEntry("creator", true, true) }),
+            localization: localization);
+        const string frameworkMessage = "Framework diagnostic text stays as authored.";
+
+        Assert.True(controller.TrySelect("creator"));
+        Assert.True(controller.TrySetSourceState(
+            "creator",
+            CreatorCatalogSourceState.Failed,
+            frameworkMessage));
+
+        Assert.Equal(frameworkMessage, controller.GetSourceReason("creator"));
+        CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
+        Assert.Contains(frameworkMessage, snapshot.DetailsText);
+        Assert.DoesNotContain(frameworkMessage, localization.RequestedKeys);
+    }
+
+    [Fact]
+    public void A_keyed_placement_reason_resolves_when_the_panel_composes()
+    {
+        SwitchingEditorLocalization localization = new("first");
+        CreatorCatalogController controller = new(
+            RuntimeCreatorInventory.FromRegistryEntries(
+                new[] { new RuntimeCreatorRegistryEntry("creator", true, true) }),
+            localization: localization);
+        Assert.True(controller.TrySelect("creator"));
+        Assert.True(controller.TrySetSourceState(
+            "creator",
+            CreatorCatalogSourceState.Ready,
+            null));
+        controller.SetPlacementReady(false, LocalizationKeys.CatalogPlacementRoomUnloaded);
+
+        CreatorCatalogSnapshot first = controller.CreateSnapshot();
+        Assert.Contains(
+            "first:" + LocalizationKeys.CatalogPlacementRoomUnloaded,
+            first.Place.UnavailableReason);
+
+        localization.Answer = "second";
+
+        CreatorCatalogSnapshot second = controller.CreateSnapshot();
+        Assert.Contains(
+            "second:" + LocalizationKeys.CatalogPlacementRoomUnloaded,
+            second.Place.UnavailableReason);
+        Assert.Contains(
+            "second:" + LocalizationKeys.CatalogPlacementRoomUnloaded,
+            second.DetailsText);
+    }
+
+    [Fact]
+    public void Placement_ready_without_a_reason_uses_the_controller_key()
+    {
+        RecordingEditorLocalization localization = new();
+        CreatorCatalogController controller = new(
+            RuntimeCreatorInventory.FromRegistryEntries(
+                new[] { new RuntimeCreatorRegistryEntry("creator", true, true) }),
+            localization: localization);
+        Assert.True(controller.TrySelect("creator"));
+        Assert.True(controller.TrySetSourceState(
+            "creator",
+            CreatorCatalogSourceState.Ready,
+            null));
+        controller.SetPlacementReady(false);
+
+        Assert.False(controller.PlaceAvailable);
+        Assert.Contains(
+            LocalizationKeys.CatalogReasonPlacement,
+            localization.RequestedKeys);
+        Assert.Contains(
+            localization.ResolvedText(LocalizationKeys.CatalogReasonPlacement),
+            controller.PlaceUnavailableReason);
+    }
+
+    /// <summary>
+    /// Answers every key mechanically so an assertion can only prove that a key was used.
+    /// </summary>
+    /// <remarks>
+    /// The answer is the key in angle brackets followed by every placeholder the catalog composes,
+    /// so a formatted lookup shows the key and then exactly the data the controller supplied;
+    /// nothing here maps a key to fixed English. A test that wanted to pin prose would have to read
+    /// the shipped file, which the file tests do.
+    /// </remarks>
+    internal sealed class RecordingEditorLocalization : IEditorLocalization
+    {
+        private readonly List<string> _requestedKeys = new();
+
+        internal IReadOnlyList<string> RequestedKeys { get { return _requestedKeys; } }
+
+        /// <summary>The mechanical answer for one key, without recording a lookup.</summary>
+        internal string ResolvedText(string key)
+        {
+            return "<" + key + ">{0}{1}{2}{3}{4}{5}{6}{7}{8}{9}{10}";
+        }
+
+        public string Localize(string key)
+        {
+            _requestedKeys.Add(key);
+            return ResolvedText(key);
+        }
+    }
+
+    private sealed class SwitchingEditorLocalization : IEditorLocalization
+    {
+        internal SwitchingEditorLocalization(string answer)
+        {
+            Answer = answer;
+        }
+
+        internal string Answer { get; set; }
+
+        public string Localize(string key)
+        {
+            return Answer + ":" + key;
+        }
+    }
+
+    private sealed class ThrowingEditorLocalization : IEditorLocalization
+    {
+        public string Localize(string key)
+        {
+            throw new InvalidOperationException("the seam failed");
+        }
+    }
+
+    private sealed class EchoingEditorLocalization : IEditorLocalization
+    {
+        public string Localize(string key)
+        {
+            return key;
+        }
+    }
+
+    private static CreatorCatalogController CreateController(
+        int count,
+        IEditorLocalization localization = null)
     {
         RuntimeCreatorRegistryEntry[] entries = Enumerable.Range(0, count)
             .Select(index => new RuntimeCreatorRegistryEntry(
@@ -755,7 +1103,8 @@ public sealed class CreatorCatalogControllerTests
                 true))
             .ToArray();
         return new CreatorCatalogController(
-            RuntimeCreatorInventory.FromRegistryEntries(entries));
+            RuntimeCreatorInventory.FromRegistryEntries(entries),
+            localization: localization);
     }
 
     private static CreatorSourceProbeResult Probe(bool loaded)

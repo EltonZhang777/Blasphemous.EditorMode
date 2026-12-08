@@ -276,7 +276,8 @@ internal class EditorMode : BlasMod
         CreatorCatalog = new CreatorCatalogController(
             CreatorInventory,
             TryInspectRuntimeSource,
-            invalidatedLoadedSourceTypes);
+            invalidatedLoadedSourceTypes,
+            Localization);
         Catalog = ContentCatalog.FromInventory(
             CreatorInventory,
             sourcePreviewFactory: (metadata, source) => UnityPreviewFactory.Create(
@@ -289,7 +290,8 @@ internal class EditorMode : BlasMod
         _catalogActions = new CreatorCatalogActionRouter(
             CreatorCatalog,
             Catalog,
-            TryPlaceAtCursor);
+            TryPlaceAtCursor,
+            Localization);
         PublishCreatorInventoryDiagnostics(CreatorInventory);
         PublishCreatorSourceProbeFailures(CreatorCatalog);
         _runtimeFactory = new UnityRuntimePlacementFactory(
@@ -1237,7 +1239,7 @@ internal class EditorMode : BlasMod
         CreatorCatalog?.ResetSourceStates();
         CreatorCatalog?.SetPlacementReady(
             false,
-            "No editable Room Overlay is loaded.");
+            LocalizationKeys.CatalogPlacementRoomUnloaded);
         PublishCreatorSourceProbeFailures(CreatorCatalog);
         ModLog.Info("Room Overlay cleared: " + room.FrameworkLevelKey);
     }
@@ -1366,7 +1368,7 @@ internal class EditorMode : BlasMod
         {
             CreatorCatalog?.SetPlacementReady(
                 false,
-                "The editable Room Overlay is not ready.");
+                LocalizationKeys.CatalogPlacementOverlayNotReady);
             PublishReport("Room import", result.Report, false);
             ModLog.Warn("Room Overlay session was not created; see the Room import summary.");
             return false;
