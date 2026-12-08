@@ -90,6 +90,16 @@ _Avoid_: Editor, because the framework stores and applies level content while th
 A local JSON artifact representing authored level content in the format accepted by the Level Framework.
 _Avoid_: Original Save, because exporting a level must not rewrite player progression
 
+## Localization
+
+**Editor UI Text**:
+User-visible text authored by Editor Mode and rendered in its own widget. It follows the game's selected language and is the only text this mod localizes.
+_Avoid_: UI string, label
+
+**Framework Diagnostic Text**:
+Diagnostic text authored by the Level Framework and surfaced through an editor report. It is not editor-owned and remains in its original language.
+_Avoid_: Diagnostic message
+
 ## Content and distribution
 
 **Content Catalog**:
