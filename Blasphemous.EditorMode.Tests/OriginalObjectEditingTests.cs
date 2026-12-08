@@ -171,6 +171,52 @@ public sealed class OriginalObjectEditingTests
     }
 
     [Fact]
+    public void Original_object_history_exposes_the_recorded_step_and_moves_its_cursor()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            SelectOriginal(result, "decoration:DECORATION/HERO");
+            EditCommandHistory history = result.Pages.OriginalObjects.History;
+
+            ApplyReport applyReport = new();
+            Assert.True(
+                result.Pages.OriginalObjects.TryApplySelectedModification(
+                    new PlacementTransform(7f, 8f, 9f, 10f, 11f, 12f, 2f, 3f, 4f),
+                    applyReport),
+                applyReport.ToSummary("modify"));
+            Assert.Equal(1, history.StepCount);
+            Assert.Equal(1, history.CurrentIndex);
+            Assert.Equal(new[] { "Modify Original Object" }, history.StepNames);
+
+            ApplyReport undoReport = new();
+            Assert.True(result.Pages.OriginalObjects.TryUndo(undoReport), undoReport.ToSummary("undo"));
+            Assert.Equal(1, history.StepCount);
+            Assert.Equal(0, history.CurrentIndex);
+            Assert.Equal(1, history.RedoCount);
+
+            ApplyReport redoReport = new();
+            Assert.True(result.Pages.OriginalObjects.TryRedo(redoReport), redoReport.ToSummary("redo"));
+            Assert.Equal(1, history.CurrentIndex);
+            Assert.Equal(0, history.RedoCount);
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
     public void Teardown_restore_and_cancel_reject_a_replacement_that_appears_after_catalog_capture()
     {
         string directory = MakeDirectory();

@@ -1054,6 +1054,44 @@ public sealed class RuntimePlacementManagerTests
     }
 
     [Fact]
+    public void History_exposes_the_recorded_step_and_moves_its_cursor_with_undo_and_redo()
+    {
+        LevelEditSession session = CreateSession();
+        FakeFactory factory = new FakeFactory();
+        RuntimePlacementManager manager = new RuntimePlacementManager(
+            session,
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
+            factory);
+        ApplyReport report = new ApplyReport();
+        PlacementRecord placement;
+        Assert.True(
+            manager.TryPlace(
+                CreatorFixtures.BellIronType,
+                PlacementTransform.Default,
+                null,
+                report,
+                out placement),
+            report.ToSummary("place"));
+        EditCommandHistory history = manager.History;
+
+        Assert.Equal(1, history.StepCount);
+        Assert.Equal(1, history.CurrentIndex);
+        Assert.Equal(new[] { "place" }, history.StepNames);
+
+        ApplyReport undoReport = new ApplyReport();
+        Assert.True(manager.TryUndo(undoReport), undoReport.ToSummary("undo"));
+        Assert.Equal(1, history.StepCount);
+        Assert.Equal(0, history.CurrentIndex);
+        Assert.Equal(1, history.RedoCount);
+
+        ApplyReport redoReport = new ApplyReport();
+        Assert.True(manager.TryRedo(redoReport), redoReport.ToSummary("redo"));
+        Assert.Equal(1, history.StepCount);
+        Assert.Equal(1, history.CurrentIndex);
+        Assert.Equal(0, history.RedoCount);
+    }
+
+    [Fact]
     public void CopyPickAndPastePreserveDataButRemapTheId()
     {
         LevelEditSession session = CreateSession();
