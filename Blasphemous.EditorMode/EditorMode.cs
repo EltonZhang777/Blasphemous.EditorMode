@@ -545,6 +545,22 @@ internal class EditorMode : BlasMod
         return result;
     }
 
+    /// <summary>
+    /// Moves the active page's edit history cursor to <paramref name="index"/> as one reported
+    /// operation: the router creates exactly one <see cref="ApplyReport"/>, routes it through the
+    /// active page once, and publishes it once, so a long jump does not publish one report per
+    /// step. A failing step stops the jump at the last successful step, keeps the recorded steps,
+    /// and reports the failure; the state restored across the steps that ran is best effort
+    /// rather than atomic.
+    /// </summary>
+    internal bool TryJumpToEditStep(int index)
+    {
+        EditStepJumpRouter router = new(
+            () => Pages,
+            (operation, report) => PublishReport(operation, report));
+        return router.TryJumpTo(index);
+    }
+
     internal bool TryDeleteSelected()
     {
         if (!RequireAdditionsPage("Delete"))

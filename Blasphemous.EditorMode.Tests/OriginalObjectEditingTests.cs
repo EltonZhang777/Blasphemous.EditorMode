@@ -576,6 +576,157 @@ public sealed class OriginalObjectEditingTests
         }
     }
 
+    [Fact]
+    public void Original_object_jump_backwards_matches_repeated_undo()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector jumpedProjector = new();
+            RoomOverlayReconcileResult jumped = Reconcile(
+                path,
+                source,
+                jumpedProjector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            FakeOriginalObjectProjector undoneProjector = new();
+            RoomOverlayReconcileResult undone = Reconcile(
+                path,
+                source,
+                undoneProjector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            ApplyOriginalModification(jumped, "decoration:DECORATION/HERO", 10f);
+            ApplyOriginalModification(jumped, "decoration:DECORATION/HERO", 20f);
+            ApplyOriginalModification(undone, "decoration:DECORATION/HERO", 10f);
+            ApplyOriginalModification(undone, "decoration:DECORATION/HERO", 20f);
+
+            ApplyReport jumpReport = new();
+            Assert.True(
+                jumped.Pages.OriginalObjects.TryJumpTo(0, jumpReport),
+                jumpReport.ToSummary("jump original back"));
+            ApplyReport undoReport = new();
+            Assert.True(undone.Pages.OriginalObjects.TryUndo(undoReport), undoReport.ToSummary("undo"));
+            Assert.True(undone.Pages.OriginalObjects.TryUndo(undoReport), undoReport.ToSummary("undo twice"));
+
+            Assert.Equal(2, jumped.Pages.OriginalObjects.History.StepCount);
+            Assert.Equal(0, jumped.Pages.OriginalObjects.History.CurrentIndex);
+            Assert.Equal(
+                undone.Pages.OriginalObjects.History.CurrentIndex,
+                jumped.Pages.OriginalObjects.History.CurrentIndex);
+            Assert.Equal(
+                undone.Pages.OriginalObjects.History.StepNames,
+                jumped.Pages.OriginalObjects.History.StepNames);
+            Assert.Empty(jumped.Session.Modifications);
+            Assert.Equal(undone.Session.State, jumped.Session.State);
+            Assert.True(jumped.Pages.OriginalObjects.History.CanRedo);
+            Assert.Equal(
+                undone.Pages.OriginalObjects.SelectedTransform,
+                jumped.Pages.OriginalObjects.SelectedTransform);
+
+            ApplyReport jumpForward = new();
+            Assert.True(
+                jumped.Pages.OriginalObjects.TryJumpTo(2, jumpForward),
+                jumpForward.ToSummary("jump original forward"));
+            ApplyReport redoReport = new();
+            Assert.True(undone.Pages.OriginalObjects.TryRedo(redoReport), redoReport.ToSummary("redo"));
+            Assert.True(undone.Pages.OriginalObjects.TryRedo(redoReport), redoReport.ToSummary("redo twice"));
+
+            Assert.Equal(2, jumped.Pages.OriginalObjects.History.CurrentIndex);
+            Assert.Equal(0, jumped.Pages.OriginalObjects.History.RedoCount);
+            Assert.Equal(20f, Assert.Single(jumped.Session.Modifications).Position.X);
+            Assert.Equal(
+                Assert.Single(undone.Session.Modifications).Position.X,
+                Assert.Single(jumped.Session.Modifications).Position.X);
+            Assert.Equal(undone.Session.State, jumped.Session.State);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Original_object_jump_to_the_current_index_is_a_no_op()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            ApplyOriginalModification(result, "decoration:DECORATION/HERO", 10f);
+            EditCommandHistory history = result.Pages.OriginalObjects.History;
+
+            ApplyReport report = new();
+            Assert.True(result.Pages.OriginalObjects.TryJumpTo(1, report));
+
+            Assert.Empty(report.Entries);
+            Assert.Equal(1, history.StepCount);
+            Assert.Equal(1, history.CurrentIndex);
+            Assert.Single(projector.AppliedModifications);
+            Assert.Empty(projector.RestoredStates);
+            Assert.Equal(10f, Assert.Single(result.Session.Modifications).Position.X);
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Original_object_jump_that_fails_keeps_the_steps_and_stops_at_the_last_successful_one()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FakeOriginalObjectProjector projector = new();
+            RoomOverlayReconcileResult result = Reconcile(
+                path,
+                source,
+                projector,
+                Entry("original", "decoration", "DECORATION/HERO", true, 1f, 2f, 3f));
+            ApplyOriginalModification(result, "decoration:DECORATION/HERO", 10f);
+            ApplyOriginalModification(result, "decoration:DECORATION/HERO", 20f);
+            EditCommandHistory history = result.Pages.OriginalObjects.History;
+            string[] recordedNames = [.. history.StepNames];
+            projector.FailRestore = true;
+
+            ApplyReport report = new();
+            Assert.False(result.Pages.OriginalObjects.TryJumpTo(0, report));
+
+            Assert.True(report.HasErrors);
+            Assert.Contains(
+                report.Entries,
+                entry => entry.Code == ReportCodes.OriginalObjectLiveRestoreFailed);
+            Assert.Equal(2, history.StepCount);
+            Assert.Equal(recordedNames, [.. history.StepNames]);
+            Assert.Equal(1, history.CurrentIndex);
+            Assert.Equal(1, history.UndoCount);
+            Assert.Equal(1, history.RedoCount);
+            Assert.Equal(10f, Assert.Single(result.Session.Modifications).Position.X);
+            Assert.Equal(source, File.ReadAllText(path));
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
     private static void AssertRejectedUnlocatable(ApplyReport report)
     {
         Assert.Contains(
