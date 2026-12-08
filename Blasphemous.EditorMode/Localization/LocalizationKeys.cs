@@ -18,10 +18,24 @@ internal static class LocalizationKeys
     internal const string UiPageOriginal = "editor.ui.page.original";
     internal const string UiStatusHeader = "editor.ui.status.header";
 
-    // editor.status.* - labels of the status paragraph.
-    internal const string StatusRoom = "editor.status.room";
-    internal const string StatusSession = "editor.status.session";
-    internal const string StatusSelected = "editor.status.selected";
+    // editor.status.* - the status paragraph and the sentinels it draws.
+    internal const string StatusParagraph = "editor.status.paragraph";
+    internal const string StatusNone = "editor.status.none";
+    internal const string StatusLastNone = "editor.status.last.none";
+    internal const string StatusSessionStateClean = "editor.status.sessionstate.clean";
+    internal const string StatusSessionStatePartial = "editor.status.sessionstate.partial";
+    internal const string StatusSessionStateDirty = "editor.status.sessionstate.dirty";
+    internal const string StatusSessionStateFailed = "editor.status.sessionstate.failed";
+    internal const string StatusSessionStateNotReady = "editor.status.sessionstate.notready";
+    internal const string StatusPreviewNone = "editor.status.preview.none";
+    internal const string StatusClipboardEmpty = "editor.status.clipboard.empty";
+    internal const string StatusDependencyUnknown = "editor.status.dependency.unknown";
+    internal const string StatusDependencyCompatible = "editor.status.dependency.compatible";
+    internal const string StatusDependencyBlocked = "editor.status.dependency.blocked";
+    internal const string StatusLockedNone = "editor.status.locked.none";
+    internal const string StatusLockedYes = "editor.status.locked.yes";
+    internal const string StatusLockedNo = "editor.status.locked.no";
+    internal const string StatusMarkerMore = "editor.status.marker.more";
 
     // editor.report.* - the recovery report panel that shows apply diagnostics.
     internal const string ReportRecoveryTitle = "editor.report.recovery.title";

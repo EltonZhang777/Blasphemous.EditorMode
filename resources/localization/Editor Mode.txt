@@ -4,9 +4,23 @@ editor.ui.page.additions: Page: Additions
 editor.ui.page.original: Page: Original
 editor.ui.status.header: Editor Status
 
-editor.status.room: Room
-editor.status.session: Session
-editor.status.selected: Selected
+editor.status.paragraph: Room: {0}   Session: {1}\nSelected: {2}   Locked: {3}   Dependencies: {4}   Preview: {5}\nClipboard: {6}   Last: {7}
+editor.status.none: <none>
+editor.status.last.none: —
+editor.status.sessionstate.clean: Clean
+editor.status.sessionstate.partial: Partial
+editor.status.sessionstate.dirty: Dirty
+editor.status.sessionstate.failed: Failed
+editor.status.sessionstate.notready: not ready
+editor.status.preview.none: none
+editor.status.clipboard.empty: empty
+editor.status.dependency.unknown: unknown
+editor.status.dependency.compatible: compatible
+editor.status.dependency.blocked: blocked
+editor.status.locked.none: —
+editor.status.locked.yes: yes
+editor.status.locked.no: no
+editor.status.marker.more: +{0} more…
 
 editor.report.recovery.title: Room Import Recovery
 editor.report.recovery.empty: No recovery report is available.
@@ -21,9 +35,23 @@ editor.ui.page.additions: 页面：新增
 editor.ui.page.original: 页面：原始对象
 editor.ui.status.header: 编辑器状态
 
-editor.status.room: 房间
-editor.status.session: 会话
-editor.status.selected: 已选中
+editor.status.paragraph: 房间：{0}   会话：{1}\n已选中：{2}   锁定：{3}   依赖：{4}   预览：{5}\n剪贴板：{6}   最近：{7}
+editor.status.none: <无>
+editor.status.last.none: —
+editor.status.sessionstate.clean: 无改动
+editor.status.sessionstate.partial: 部分完成
+editor.status.sessionstate.dirty: 有改动
+editor.status.sessionstate.failed: 失败
+editor.status.sessionstate.notready: 未就绪
+editor.status.preview.none: 无
+editor.status.clipboard.empty: 空
+editor.status.dependency.unknown: 未知
+editor.status.dependency.compatible: 兼容
+editor.status.dependency.blocked: 已阻止
+editor.status.locked.none: —
+editor.status.locked.yes: 是
+editor.status.locked.no: 否
+editor.status.marker.more: 另有 {0} 项…
 
 editor.report.recovery.title: 房间导入恢复
 editor.report.recovery.empty: 暂无恢复报告。

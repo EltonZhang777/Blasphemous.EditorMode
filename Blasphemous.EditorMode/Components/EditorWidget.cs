@@ -696,11 +696,10 @@ internal class EditorWidget : MonoBehaviour
         }
 
         string room = editor.CurrentRoom == null
-            ? "<none>"
+            ? null
             : editor.CurrentRoom.FrameworkLevelKey + editor.CurrentRoom.TargetSceneSuffix;
-        string state = editor.Session == null ? "not-ready" : editor.Session.State.ToString();
         string selected = editor.PlacementManager == null || editor.PlacementManager.Selected == null
-            ? "<none>"
+            ? null
             : editor.PlacementManager.Selected.Id;
         PlacementRecord selectedPlacement = editor.PlacementManager?.Selected;
         string selectedPlacementId = selectedPlacement?.Id;
@@ -721,26 +720,26 @@ internal class EditorWidget : MonoBehaviour
             SetTransformFields(selectedPlacement);
         }
         SetPropertiesEditor(selectedPlacement, preservePropertiesDraft);
-        string dependency = Main.DependencyStatus == null
-            ? "unknown"
-            : Main.DependencyStatus.IsCompatible ? "compatible" : "blocked";
-        string locked = selectedPlacement == null
-            ? "—"
-            : selectedPlacement.IsLocked ? "yes" : "no";
         ApplyReportSurface reportSurface = editor.ReportSurface;
-        string statusPrefix = string.Format(
-            "Room: {0}   Session: {1}\nSelected: {2}   Locked: {3}   Dependencies: {4}   Preview: {5}\nClipboard: {6}   Last: ",
-            room,
-            state,
-            selected,
-            locked,
-            dependency,
-            editor.PreviewStatus,
-            editor.ClipboardStatus);
+        IEditorLocalization localization = editor.Localization;
+        StatusParagraphValues paragraphValues = new()
+        {
+            Room = room,
+            SessionState = editor.Session == null ? (LevelEditSessionState?)null : editor.Session.State,
+            SelectedPlacementId = selected,
+            IsLocked = selectedPlacement == null ? (bool?)null : selectedPlacement.IsLocked,
+            DependenciesCompatible = Main.DependencyStatus == null
+                ? (bool?)null
+                : Main.DependencyStatus.IsCompatible,
+            PreviewStatus = editor.PreviewStatus,
+            ClipboardStatus = editor.ClipboardStatus,
+            LastReportText = reportSurface == null ? null : reportSurface.UiText,
+        };
+        string paragraph = StatusParagraphComposer.Compose(localization, paragraphValues);
         _statusText.fontSize = StatusFontSize;
         string status = reportSurface == null || string.IsNullOrEmpty(reportSurface.UiText)
-            ? statusPrefix + "—"
-            : ComposeStatusText(reportSurface, statusPrefix);
+            ? paragraph
+            : ComposeStatusText(reportSurface, paragraph, localization);
         _statusText.text = status;
         RefreshCandidateList(editor);
     }
@@ -1131,9 +1130,11 @@ internal class EditorWidget : MonoBehaviour
         return signature.ToString();
     }
 
-    private string ComposeStatusText(ApplyReportSurface reportSurface, string prefix)
+    private string ComposeStatusText(
+        ApplyReportSurface reportSurface,
+        string statusText,
+        IEditorLocalization localization)
     {
-        string statusText = prefix + reportSurface.UiText;
         string baseText = reportSurface.HasActionableMessage
             ? statusText + "\n" + reportSurface.ActionableMessage
             : statusText;
@@ -1147,6 +1148,7 @@ internal class EditorWidget : MonoBehaviour
             statusText,
             reportSurface.ActionableMessage,
             reportSurface.LastReport,
+            localization,
             candidate => FitsStatusText(candidate, fontSize));
     }
 

@@ -1,4 +1,7 @@
+using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Editing;
 using Blasphemous.EditorMode.Localization;
+using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Xunit;
@@ -12,8 +15,37 @@ public sealed class LocalizationFileTests
 {
     private const string EnglishLanguage = "en";
     private const string ChineseLanguage = "zh";
+    private const string ParagraphKeyPrefix = "editor.status.paragraph:";
 
     private static readonly string[] Surfaces = { "ui", "status", "report", "history" };
+
+    /// <summary>
+    /// Sentinels whose value is a word, so Chinese must differ from English.
+    /// </summary>
+    /// <remarks>
+    /// The two dash sentinels are deliberately absent: a dash is drawn the same in both languages,
+    /// so a differing value there would be a translation defect rather than a translation.
+    /// </remarks>
+    private static readonly string[] TranslatedStatusKeys =
+    {
+        LocalizationKeys.StatusNone,
+        LocalizationKeys.StatusSessionStateClean,
+        LocalizationKeys.StatusSessionStatePartial,
+        LocalizationKeys.StatusSessionStateDirty,
+        LocalizationKeys.StatusSessionStateFailed,
+        LocalizationKeys.StatusSessionStateNotReady,
+        LocalizationKeys.StatusPreviewNone,
+        LocalizationKeys.StatusClipboardEmpty,
+        LocalizationKeys.StatusDependencyUnknown,
+        LocalizationKeys.StatusDependencyCompatible,
+        LocalizationKeys.StatusDependencyBlocked,
+        LocalizationKeys.StatusLockedYes,
+        LocalizationKeys.StatusLockedNo,
+    };
+
+    private static readonly Regex PlaceholderPattern = new Regex(
+        "\\{(\\d+)\\}",
+        RegexOptions.CultureInvariant);
 
     private static readonly Regex KeyPattern = new Regex(
         "^editor\\.(ui|status|report|history)\\.[a-z0-9]+(\\.[a-z0-9]+)*$",
@@ -150,6 +182,99 @@ public sealed class LocalizationFileTests
         }
     }
 
+    [Fact]
+    public void EveryLanguageSpellsTheStatusParagraphAsOneEntryWithEscapedNewlines()
+    {
+        string[] paragraphLines = File.ReadAllLines(ShippedLocalizationPath())
+            .Where(line => line.StartsWith(ParagraphKeyPrefix, StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(2, paragraphLines.Length);
+        foreach (string line in paragraphLines)
+        {
+            Assert.Equal(2, CountOccurrences(line, "\\n"));
+        }
+    }
+
+    [Fact]
+    public void EveryLanguageUsesTheSamePlaceholderNumberingInTheStatusParagraph()
+    {
+        LocalizationDocument document = ParseShippedFile();
+
+        int[] english = PlaceholderIndexes(
+            document.Text(EnglishLanguage, LocalizationKeys.StatusParagraph));
+        int[] chinese = PlaceholderIndexes(
+            document.Text(ChineseLanguage, LocalizationKeys.StatusParagraph));
+
+        Assert.Equal(Enumerable.Range(0, StatusParagraphComposer.TemplateArgumentCount), english);
+        Assert.Equal(english, chinese);
+    }
+
+    [Fact]
+    public void EveryLanguageDrawsTheStatusParagraphOnThreeLines()
+    {
+        LocalizationDocument document = ParseShippedFile();
+
+        foreach (string language in document.Languages)
+        {
+            string paragraph = document.Text(language, LocalizationKeys.StatusParagraph);
+            Assert.Equal(3, paragraph.Split('\n').Length);
+        }
+    }
+
+    [Fact]
+    public void EveryWordSentinelIsTranslatedRatherThanRepeatedInEnglish()
+    {
+        LocalizationDocument document = ParseShippedFile();
+
+        foreach (string key in TranslatedStatusKeys)
+        {
+            Assert.NotEqual(
+                document.Text(EnglishLanguage, key),
+                document.Text(ChineseLanguage, key));
+        }
+    }
+
+    [Fact]
+    public void AChineseGameLanguageDrawsTheStatusParagraphAndItsSentinelsInChinese()
+    {
+        LocalizationDocument document = ParseShippedFile();
+        StatusParagraphValues values = new StatusParagraphValues
+        {
+            Room = "D01Z02S01",
+            SessionState = LevelEditSessionState.Clean,
+            SelectedPlacementId = "placement-1",
+            IsLocked = true,
+            DependenciesCompatible = false,
+            PreviewStatus = "none",
+            ClipboardStatus = "empty",
+            LastReportText = null,
+        };
+
+        string paragraph = StatusParagraphComposer.Compose(
+            new DocumentLocalization(document, ChineseLanguage),
+            values);
+
+        string[] drawnSentinels =
+        {
+            LocalizationKeys.StatusSessionStateClean,
+            LocalizationKeys.StatusLockedYes,
+            LocalizationKeys.StatusDependencyBlocked,
+            LocalizationKeys.StatusPreviewNone,
+            LocalizationKeys.StatusClipboardEmpty,
+            LocalizationKeys.StatusLastNone,
+        };
+        foreach (string key in drawnSentinels)
+        {
+            Assert.Contains(document.Text(ChineseLanguage, key), paragraph);
+        }
+
+        Assert.Contains("D01Z02S01", paragraph);
+        Assert.Contains("placement-1", paragraph);
+        Assert.DoesNotContain(document.Text(EnglishLanguage, LocalizationKeys.StatusSessionStateClean), paragraph);
+        Assert.DoesNotContain(document.Text(EnglishLanguage, LocalizationKeys.StatusDependencyBlocked), paragraph);
+    }
+
     private static LocalizationDocument ParseShippedFile()
     {
         string path = ShippedLocalizationPath();
@@ -165,6 +290,47 @@ public sealed class LocalizationFileTests
         return string.Join(
             "\n",
             document.Keys(language).OrderBy(key => key, StringComparer.Ordinal));
+    }
+
+    private static int[] PlaceholderIndexes(string template)
+    {
+        return PlaceholderPattern.Matches(template)
+            .Cast<Match>()
+            .Select(match => int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture))
+            .ToArray();
+    }
+
+    private static int CountOccurrences(string text, string value)
+    {
+        int count = 0;
+        int index = text.IndexOf(value, StringComparison.Ordinal);
+        while (index >= 0)
+        {
+            count++;
+            index = text.IndexOf(value, index + value.Length, StringComparison.Ordinal);
+        }
+
+        return count;
+    }
+
+    /// <summary>Seam that answers from the parsed shipped file and nothing else.</summary>
+    private sealed class DocumentLocalization : IEditorLocalization
+    {
+        private readonly LocalizationDocument _document;
+        private readonly string _language;
+
+        internal DocumentLocalization(LocalizationDocument document, string language)
+        {
+            _document = document;
+            _language = language;
+        }
+
+        public string Localize(string key)
+        {
+            return _document.Keys(_language).Contains(key, StringComparer.Ordinal)
+                ? _document.Text(_language, key)
+                : EditorLocalizationFallback.MissingText;
+        }
     }
 
     private static string ShippedLocalizationPath()
