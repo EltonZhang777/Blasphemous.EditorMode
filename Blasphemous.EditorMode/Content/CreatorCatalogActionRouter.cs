@@ -1,4 +1,5 @@
 using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Localization;
 using System;
 
 namespace Blasphemous.EditorMode.Content;
@@ -9,27 +10,39 @@ internal sealed class CreatorCatalogActionRouter
     private readonly CreatorCatalogController _controller;
     private readonly ContentCatalog _catalog;
     private readonly Func<string, object, bool> _placeSelected;
+    private readonly IEditorLocalization _localization;
     private PreviewInstance _preview;
 
     internal CreatorCatalogActionRouter(
         CreatorCatalogController controller,
         ContentCatalog catalog,
-        Func<string, object, bool> placeSelected)
+        Func<string, object, bool> placeSelected,
+        IEditorLocalization localization = null)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
         _placeSelected = placeSelected ?? throw new ArgumentNullException(nameof(placeSelected));
+        _localization = localization;
     }
 
     internal PreviewInstance Preview { get { return _preview; } }
 
+    /// <summary>
+    /// Status sentence for the preview line: the creator's display name and an editor-authored suffix.
+    /// </summary>
+    /// <remarks>
+    /// The display name is creator content metadata, so it keeps the language the framework or the
+    /// supplying mod declared it in; the editor does not translate content it did not author. The
+    /// suffix is editor prose, so it comes from a key and is resolved on every read.
+    /// </remarks>
     internal string PreviewStatus
     {
         get
         {
             return _preview == null
-                ? "none"
-                : _preview.Metadata.DisplayName + " (follows cursor)";
+                ? ResolveKey(LocalizationKeys.CatalogPreviewNone)
+                : _preview.Metadata.DisplayName
+                    + " " + ResolveKey(LocalizationKeys.CatalogPreviewSuffix);
         }
     }
 
@@ -128,7 +141,7 @@ internal sealed class CreatorCatalogActionRouter
         source = null;
         failureReason = result.State == CreatorSourceProbeState.Failed
             ? result.FailureReason
-            : "Creator source is unavailable; select the creator to retry.";
+            : ResolveKey(LocalizationKeys.CatalogReasonSourceRetry);
         return false;
     }
 
@@ -182,15 +195,30 @@ internal sealed class CreatorCatalogActionRouter
         }
     }
 
-    private static ApplyReport Unavailable(string code, string location, string reason)
+    private ApplyReport Unavailable(string code, string location, string reason)
     {
         ApplyReport report = new();
         report.Warning(
             code,
             location,
             string.IsNullOrEmpty(reason)
-                ? "The selected creator is not available for this action."
+                ? ResolveKey(LocalizationKeys.CatalogActionUnavailable)
                 : reason);
         return report;
+    }
+
+    private string ResolveKey(string key)
+    {
+        if (_localization == null)
+            return EditorLocalizationFallback.MissingText;
+
+        try
+        {
+            return EditorLocalizationFallback.Sanitize(key, _localization.Localize(key));
+        }
+        catch (Exception)
+        {
+            return EditorLocalizationFallback.MissingText;
+        }
     }
 }

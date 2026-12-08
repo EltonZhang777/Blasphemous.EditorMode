@@ -4,12 +4,14 @@ using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Editing;
 using Blasphemous.EditorMode.Framework;
 using Blasphemous.EditorMode.Lifecycle;
+using Blasphemous.EditorMode.Localization;
 using Blasphemous.EditorMode.Runtime;
 using Blasphemous.Framework.Levels;
 using Blasphemous.Framework.Levels.Loaders;
 using Blasphemous.Framework.Levels.Modifiers;
 using Blasphemous.Framework.UI;
 using Blasphemous.ModdingAPI;
+using Blasphemous.ModdingAPI.Localization;
 using Framework.FrameworkCore;
 using Framework.Managers;
 using Gameplay.UI;
@@ -44,6 +46,7 @@ internal class EditorMode : BlasMod
         get { return Pages == null ? EditorPage.Additions : Pages.ActivePage; }
     }
     internal ApplyReportSurface ReportSurface { get { return _reportPublisher.Surface; } }
+    internal IEditorLocalization Localization { get; private set; }
     internal string PreviewStatus
     {
         get
@@ -75,6 +78,7 @@ internal class EditorMode : BlasMod
     }
 
     private bool _isStartingEditorWidget;
+    private bool _localizationRegistered;
     private bool _verboseDiagnostics;
     private BlasphemousLifecycleBridge _lifecycleBridge;
     private EditorModeGuard _editorGuard;
@@ -115,6 +119,8 @@ internal class EditorMode : BlasMod
 
     protected override void OnInitialize()
     {
+        InitializeLocalization();
+
         EditorModeConfig config;
         try
         {
@@ -188,6 +194,38 @@ internal class EditorMode : BlasMod
         }
     }
 
+    /// <summary>
+    /// Binds the localization seam and loads the mod's localization file exactly once.
+    /// </summary>
+    /// <remarks>
+    /// The handler only accepts one registration and warns on a second one, so the editor records
+    /// that it registered and never calls it again from this path. A missing handler means the mod
+    /// ran without ModdingAPI: the seam still exists and answers every key with the same
+    /// <c>LOC_ERROR</c> placeholder the handler itself draws for a missing key (ADR-0009), so the
+    /// widget never throws over absent localization.
+    /// </remarks>
+    private void InitializeLocalization()
+    {
+        LocalizationHandler handler = LocalizationHandler;
+        Localization = handler == null
+            ? new ModLocalization(null)
+            : new ModLocalization(handler.Localize);
+        if (handler == null || _localizationRegistered)
+            return;
+
+        _localizationRegistered = true;
+        try
+        {
+            handler.RegisterDefaultLanguage(ModLocalization.DefaultLanguage);
+        }
+        catch (System.Exception exception)
+        {
+            ModLog.Error(
+                "Editor Mode localization could not be registered: "
+                + exception.GetType().Name + ": " + exception.Message);
+        }
+    }
+
     private void LogRoomRuntimeContext(RoomRuntimeContextRecord record)
     {
         string line = record.ToLogLine();
@@ -238,7 +276,8 @@ internal class EditorMode : BlasMod
         CreatorCatalog = new CreatorCatalogController(
             CreatorInventory,
             TryInspectRuntimeSource,
-            invalidatedLoadedSourceTypes);
+            invalidatedLoadedSourceTypes,
+            Localization);
         Catalog = ContentCatalog.FromInventory(
             CreatorInventory,
             sourcePreviewFactory: (metadata, source) => UnityPreviewFactory.Create(
@@ -251,7 +290,8 @@ internal class EditorMode : BlasMod
         _catalogActions = new CreatorCatalogActionRouter(
             CreatorCatalog,
             Catalog,
-            TryPlaceAtCursor);
+            TryPlaceAtCursor,
+            Localization);
         PublishCreatorInventoryDiagnostics(CreatorInventory);
         PublishCreatorSourceProbeFailures(CreatorCatalog);
         _runtimeFactory = new UnityRuntimePlacementFactory(
@@ -1215,7 +1255,7 @@ internal class EditorMode : BlasMod
         CreatorCatalog?.ResetSourceStates();
         CreatorCatalog?.SetPlacementReady(
             false,
-            "No editable Room Overlay is loaded.");
+            LocalizationKeys.CatalogPlacementRoomUnloaded);
         PublishCreatorSourceProbeFailures(CreatorCatalog);
         ModLog.Info("Room Overlay cleared: " + room.FrameworkLevelKey);
     }
@@ -1344,7 +1384,7 @@ internal class EditorMode : BlasMod
         {
             CreatorCatalog?.SetPlacementReady(
                 false,
-                "The editable Room Overlay is not ready.");
+                LocalizationKeys.CatalogPlacementOverlayNotReady);
             PublishReport("Room import", result.Report, false);
             ModLog.Warn("Room Overlay session was not created; see the Room import summary.");
             return false;

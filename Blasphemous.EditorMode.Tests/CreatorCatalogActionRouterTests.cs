@@ -1,5 +1,6 @@
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -147,7 +148,9 @@ public sealed class CreatorCatalogActionRouterTests
         Assert.Contains(report.Entries, entry => entry.Code == ReportCodes.PlaceNotReady);
         Assert.Contains(
             report.Entries,
-            entry => entry.Message.IndexOf("no modifier", StringComparison.OrdinalIgnoreCase) >= 0);
+            entry => entry.Message.IndexOf(
+                LocalizationKeys.CatalogReasonModifier,
+                StringComparison.Ordinal) >= 0);
     }
 
     [Fact]
@@ -172,7 +175,8 @@ public sealed class CreatorCatalogActionRouterTests
                     ? CreatorSourceProbeResult.NotLoaded()
                     : CreatorSourceProbe.Inspect(
                         () => throw new InvalidOperationException("Creator source getter failed."));
-            });
+            },
+            localization: Localization);
         Assert.True(controller.TrySetSourceState(
             "broken",
             CreatorCatalogSourceState.Ready,
@@ -210,7 +214,7 @@ public sealed class CreatorCatalogActionRouterTests
             entry => entry.Code == ReportCodes.PreviewCreated);
         CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
         Assert.Contains("Creator source getter failed.", snapshot.DetailsText);
-        Assert.Contains("select again to retry", snapshot.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogDetailsRetry, snapshot.DetailsText);
         Assert.False(controller.PreviewAvailable);
         Assert.False(controller.PlaceAvailable);
 
@@ -243,7 +247,8 @@ public sealed class CreatorCatalogActionRouterTests
                     ? CreatorSourceProbeResult.NotLoaded()
                     : CreatorSourceProbe.Inspect(
                         () => throw new InvalidOperationException("Creator source object was destroyed."));
-            });
+            },
+            localization: Localization);
         Assert.True(controller.TrySetSourceState(
             "broken",
             CreatorCatalogSourceState.Ready,
@@ -277,7 +282,7 @@ public sealed class CreatorCatalogActionRouterTests
             entry => entry.Severity == ApplySeverity.Info);
         CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
         Assert.Contains("Creator source object was destroyed.", snapshot.DetailsText);
-        Assert.Contains("select again to retry", snapshot.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogDetailsRetry, snapshot.DetailsText);
         Assert.False(controller.PreviewAvailable);
         Assert.False(controller.PlaceAvailable);
     }
@@ -424,10 +429,61 @@ public sealed class CreatorCatalogActionRouterTests
         Assert.Equal(CreatorCatalogSourceState.Failed, controller.GetSourceState("creator"));
         Assert.Contains(
             report.Entries,
-            entry => entry.Message.IndexOf(
-                "Creator source is unavailable",
-                StringComparison.OrdinalIgnoreCase) >= 0);
+            entry => string.Equals(entry.Code, ReportCodes.PreviewFailed, StringComparison.Ordinal)
+                && entry.Severity == ApplySeverity.Error);
     }
+
+    [Fact]
+    public void Preview_status_suffix_comes_from_a_key_and_the_display_name_is_not_translated()
+    {
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[] { new RuntimeCreatorRegistryEntry("creator", true, true) });
+        object source = new();
+        CreatorCatalogController controller = new(
+            inventory,
+            _ => CreatorSourceProbe.Inspect(() => source),
+            localization: Localization);
+        ContentCatalog catalog = ContentCatalog.FromInventory(
+            inventory,
+            sourcePreviewFactory: (metadata, _) => new PreviewInstance(metadata, null));
+        CreatorCatalogActionRouter router = new(
+            controller,
+            catalog,
+            (_, _) => true,
+            Localization);
+
+        Assert.Equal(
+            Localization.Localize(LocalizationKeys.CatalogPreviewNone),
+            router.PreviewStatus);
+
+        Assert.True(router.TrySelect("creator", out _));
+        Assert.True(router.TryPreviewSelected(out ApplyReport report), report?.ToSummary("preview"));
+        CreatorMetadata metadata = inventory.Entries.Single();
+
+        string status = router.PreviewStatus;
+
+        Assert.Contains(Localization.Localize(LocalizationKeys.CatalogPreviewSuffix), status);
+        Assert.Contains(metadata.DisplayName, status);
+        Assert.DoesNotContain(LocalizationKeys.CatalogPreviewSuffix, metadata.DisplayName);
+        Assert.DoesNotContain("<", metadata.DisplayName);
+    }
+
+    /// <summary>
+    /// Mechanical localization for the router's own composed sentences.
+    /// </summary>
+    /// <remarks>
+    /// The answer is the key in angle brackets plus every placeholder the catalog composes, so an
+    /// assertion can prove which key was used and which data was passed without pinning prose.
+    /// </remarks>
+    private sealed class MechanicalEditorLocalization : IEditorLocalization
+    {
+        public string Localize(string key)
+        {
+            return "<" + key + ">{0}{1}{2}{3}{4}{5}{6}{7}{8}{9}{10}";
+        }
+    }
+
+    private static IEditorLocalization Localization { get; } = new MechanicalEditorLocalization();
 
     private static CreatorCatalogActionRouter CreateRouter(
         out CreatorCatalogController controller,
@@ -446,7 +502,8 @@ public sealed class CreatorCatalogActionRouterTests
         object source = new();
         controller = new CreatorCatalogController(
             inventory,
-            _ => CreatorSourceProbe.Inspect(() => source));
+            _ => CreatorSourceProbe.Inspect(() => source),
+            localization: Localization);
         catalog = ContentCatalog.FromInventory(
             inventory,
             sourcePreviewFactory: (metadata, _) => new PreviewInstance(metadata, onDispose));

@@ -1,0 +1,123 @@
+lang: en
+
+editor.ui.page.additions: Page: Additions
+editor.ui.page.original: Page: Original
+
+editor.ui.catalog.details: {0} [{1}] - {2} {3}\nCategory: {4} | Source: {5}\nScene: {6} | Path: {7}\nTransform: {8}\nPreview: {9}\nPlace: {10}
+editor.ui.catalog.details.retry: (select again to retry)
+editor.ui.catalog.details.empty: Select a creator from the list.
+editor.ui.catalog.registry.empty: No creators registered.
+editor.ui.catalog.registry.unavailable: Registry unavailable.
+editor.ui.catalog.diagnostics: Diagnostics: {0} | {1}
+editor.ui.catalog.status.unavailable: Unavailable
+editor.ui.catalog.status.notrequested: Not requested
+editor.ui.catalog.status.loading: Loading
+editor.ui.catalog.status.ready: Ready
+editor.ui.catalog.status.failed: Failed
+editor.ui.catalog.action.available: available
+editor.ui.catalog.action.disabled: disabled - {0}
+editor.ui.catalog.action.unavailable: Action is unavailable.
+editor.ui.catalog.reason.select: Select a creator from the catalog.
+editor.ui.catalog.reason.notloaded: Source has not been loaded yet.
+editor.ui.catalog.reason.loading: Source is loading.
+editor.ui.catalog.reason.cancelled: Source load was cancelled; select the creator to retry.
+editor.ui.catalog.reason.inventory: Creator is not available in the runtime inventory.
+editor.ui.catalog.reason.loader: Creator has no loader; Preview and Place are unavailable.
+editor.ui.catalog.reason.modifier: Creator has no modifier; Place is unavailable.
+editor.ui.catalog.reason.registry: Level Framework creator registry is unavailable.
+editor.ui.catalog.reason.source: Creator source is unavailable.
+editor.ui.catalog.reason.sourceretry: Creator source is unavailable; select the creator to retry.
+editor.ui.catalog.reason.loadfailure: Creator source failed to load.
+editor.ui.catalog.reason.readfailure: Creator source result could not be read: {0}
+editor.ui.catalog.reason.placement: Placement editing is not ready.
+editor.ui.catalog.placement.room: No editable Room Overlay is loaded.
+editor.ui.catalog.placement.overlay: The editable Room Overlay is not ready.
+editor.ui.catalog.preview.none: none
+editor.ui.catalog.preview.suffix: (follows the pointer)
+
+editor.status.paragraph: Room: {0}   Session: {1}\nSelected: {2}   Locked: {3}   Dependencies: {4}   Preview: {5}\nClipboard: {6}   Last: {7}
+editor.status.none: <none>
+editor.status.last.none: —
+editor.status.sessionstate.clean: Clean
+editor.status.sessionstate.partial: Partial
+editor.status.sessionstate.dirty: Dirty
+editor.status.sessionstate.failed: Failed
+editor.status.sessionstate.notready: not ready
+editor.status.preview.none: none
+editor.status.clipboard.empty: empty
+editor.status.dependency.unknown: unknown
+editor.status.dependency.compatible: compatible
+editor.status.dependency.blocked: blocked
+editor.status.locked.none: —
+editor.status.locked.yes: yes
+editor.status.locked.no: no
+editor.status.marker.more: +{0} more…
+
+editor.report.recovery.title: Room Import Recovery
+editor.report.recovery.empty: No recovery report is available.
+
+editor.history.title: Edit History
+editor.history.undo: Undo
+editor.history.redo: Redo
+
+lang: zh
+
+editor.ui.page.additions: 页面：新增
+editor.ui.page.original: 页面：原始对象
+
+editor.ui.catalog.details: {0} [{1}] - {2} {3}\n类别：{4} | 来源：{5}\n场景：{6} | 路径：{7}\n变换：{8}\n预览：{9}\n放置：{10}
+editor.ui.catalog.details.retry: （再次选择以重试）
+editor.ui.catalog.details.empty: 请从列表中选择一个创建器。
+editor.ui.catalog.registry.empty: 没有已注册的创建器。
+editor.ui.catalog.registry.unavailable: 注册表不可用。
+editor.ui.catalog.diagnostics: 诊断：{0} | {1}
+editor.ui.catalog.status.unavailable: 不可用
+editor.ui.catalog.status.notrequested: 未请求
+editor.ui.catalog.status.loading: 加载中
+editor.ui.catalog.status.ready: 就绪
+editor.ui.catalog.status.failed: 失败
+editor.ui.catalog.action.available: 可用
+editor.ui.catalog.action.disabled: 不可用 - {0}
+editor.ui.catalog.action.unavailable: 该操作不可用。
+editor.ui.catalog.reason.select: 请从创建器目录中选择一个创建器。
+editor.ui.catalog.reason.notloaded: 来源尚未加载。
+editor.ui.catalog.reason.loading: 正在加载来源。
+editor.ui.catalog.reason.cancelled: 来源加载已取消；请选择该创建器以重试。
+editor.ui.catalog.reason.inventory: 运行时清单中没有该创建器。
+editor.ui.catalog.reason.loader: 创建器没有加载器；预览与放置均不可用。
+editor.ui.catalog.reason.modifier: 创建器没有修饰器；放置不可用。
+editor.ui.catalog.reason.registry: 关卡框架创建器注册表不可用。
+editor.ui.catalog.reason.source: 创建器来源不可用。
+editor.ui.catalog.reason.sourceretry: 创建器来源不可用；请选择该创建器以重试。
+editor.ui.catalog.reason.loadfailure: 创建器来源加载失败。
+editor.ui.catalog.reason.readfailure: 无法读取创建器来源结果：{0}
+editor.ui.catalog.reason.placement: 放置编辑尚未就绪。
+editor.ui.catalog.placement.room: 未加载可编辑的房间覆盖层。
+editor.ui.catalog.placement.overlay: 可编辑的房间覆盖层尚未就绪。
+editor.ui.catalog.preview.none: 无
+editor.ui.catalog.preview.suffix: （跟随指针）
+
+editor.status.paragraph: 房间：{0}   会话：{1}\n已选中：{2}   锁定：{3}   依赖：{4}   预览：{5}\n剪贴板：{6}   最近：{7}
+editor.status.none: <无>
+editor.status.last.none: —
+editor.status.sessionstate.clean: 无改动
+editor.status.sessionstate.partial: 部分完成
+editor.status.sessionstate.dirty: 有改动
+editor.status.sessionstate.failed: 失败
+editor.status.sessionstate.notready: 未就绪
+editor.status.preview.none: 无
+editor.status.clipboard.empty: 空
+editor.status.dependency.unknown: 未知
+editor.status.dependency.compatible: 兼容
+editor.status.dependency.blocked: 已阻止
+editor.status.locked.none: —
+editor.status.locked.yes: 是
+editor.status.locked.no: 否
+editor.status.marker.more: 另有 {0} 项…
+
+editor.report.recovery.title: 房间导入恢复
+editor.report.recovery.empty: 暂无恢复报告。
+
+editor.history.title: 编辑历史
+editor.history.undo: 撤销
+editor.history.redo: 重做
