@@ -156,17 +156,23 @@ jobs:
           }
 
           $resourcesRoot = (Resolve-Path 'resources').Path
-          $dataRoot = Join-Path $resourcesRoot 'data'
-          if (-not (Test-Path -LiteralPath $dataRoot -PathType Container)) {
-            throw "Canonical data directory was not found at $dataRoot."
-          }
+          $dataEntries = @(
+            foreach ($resourceFolder in @('data', 'localization')) {
+              $folderRoot = Join-Path $resourcesRoot $resourceFolder
+              if (-not (Test-Path -LiteralPath $folderRoot -PathType Container)) {
+                throw "Canonical $resourceFolder directory was not found at $folderRoot."
+              }
 
-          $dataEntries = @(Get-ChildItem -LiteralPath $dataRoot -Recurse -File -ErrorAction Stop | ForEach-Object {
-            [System.IO.Path]::GetRelativePath($resourcesRoot, $_.FullName).Replace('\', '/')
-          })
-          if ($dataEntries.Count -eq 0) {
-            throw "Canonical data directory '$dataRoot' contains no files."
-          }
+              $folderEntries = @(Get-ChildItem -LiteralPath $folderRoot -Recurse -File -ErrorAction Stop)
+              if ($folderEntries.Count -eq 0) {
+                throw "Canonical $resourceFolder directory '$folderRoot' contains no files."
+              }
+
+              $folderEntries | ForEach-Object {
+                [System.IO.Path]::GetRelativePath($resourcesRoot, $_.FullName).Replace('\', '/')
+              }
+            }
+          )
 
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $archive = [System.IO.Compression.ZipFile]::OpenRead($zipPath)

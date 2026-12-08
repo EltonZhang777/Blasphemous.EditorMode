@@ -1,0 +1,33 @@
+lang: en
+
+editor.ui.page.additions: Page: Additions
+editor.ui.page.original: Page: Original
+editor.ui.status.header: Editor Status
+
+editor.status.room: Room
+editor.status.session: Session
+editor.status.selected: Selected
+
+editor.report.recovery.title: Room Import Recovery
+editor.report.recovery.empty: No recovery report is available.
+
+editor.history.title: Edit History
+editor.history.undo: Undo
+editor.history.redo: Redo
+
+lang: zh
+
+editor.ui.page.additions: 页面：新增
+editor.ui.page.original: 页面：原始对象
+editor.ui.status.header: 编辑器状态
+
+editor.status.room: 房间
+editor.status.session: 会话
+editor.status.selected: 已选中
+
+editor.report.recovery.title: 房间导入恢复
+editor.report.recovery.empty: 暂无恢复报告。
+
+editor.history.title: 编辑历史
+editor.history.undo: 撤销
+editor.history.redo: 重做
