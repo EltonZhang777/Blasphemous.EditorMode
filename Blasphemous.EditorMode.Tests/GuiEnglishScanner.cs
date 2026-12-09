@@ -53,6 +53,7 @@ internal static class GuiEnglishScanner
         "Blasphemous.EditorMode/Diagnostics/ApplyReportStatusText.cs",
         "Blasphemous.EditorMode/Diagnostics/ApplyReportSurface.cs",
         "Blasphemous.EditorMode/Diagnostics/StatusParagraphComposer.cs",
+        "Blasphemous.EditorMode/Diagnostics/OriginalObjectStatusComposer.cs",
         "Blasphemous.EditorMode/Diagnostics/EditorFlowRecovery.cs",
         "Blasphemous.EditorMode/Diagnostics/ApplyReport.cs",
     ];

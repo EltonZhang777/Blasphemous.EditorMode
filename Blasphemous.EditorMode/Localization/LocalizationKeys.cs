@@ -68,6 +68,10 @@ internal static class LocalizationKeys
     internal const string StatusLockedNo = "editor.status.locked.no";
     internal const string StatusMarkerMore = "editor.status.marker.more";
 
+    // editor.status.original.* - the Original Objects status paragraph and its report tail.
+    internal const string StatusOriginalParagraph = "editor.status.original.paragraph";
+    internal const string StatusOriginalLast = "editor.status.original.last";
+
     // editor.report.* - the recovery report panel that shows apply diagnostics.
     internal const string ReportRecoveryTitle = "editor.report.recovery.title";
     internal const string ReportRecoveryEmpty = "editor.report.recovery.empty";
