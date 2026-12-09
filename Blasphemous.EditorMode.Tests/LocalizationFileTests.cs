@@ -253,6 +253,27 @@ public sealed class LocalizationFileTests
     }
 
     [Fact]
+    public void EveryOperationDisplayNameIsTranslated()
+    {
+        LocalizationDocument document = ParseShippedFile();
+        string[] keys = typeof(LocalizationKeys)
+            .GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+            .Where(field => field.IsLiteral && field.FieldType == typeof(string))
+            .Where(field => field.Name.StartsWith("ReportOperation", StringComparison.Ordinal))
+            .Select(field => (string)field.GetRawConstantValue())
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(31, keys.Length);
+        foreach (string key in keys)
+        {
+            Assert.NotEqual(
+                document.Text(EnglishLanguage, key),
+                document.Text(ChineseLanguage, key));
+        }
+    }
+
+    [Fact]
     public void EveryLanguageDrawsTheStatusParagraphOnThreeLines()
     {
         LocalizationDocument document = ParseShippedFile();
