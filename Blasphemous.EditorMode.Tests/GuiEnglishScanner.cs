@@ -26,6 +26,13 @@ namespace Blasphemous.EditorMode.Tests;
 /// <c>$"Row {0} of {1}"</c> scans as <c>Row {0} of {1}</c>. Empty values are skipped.
 /// </para>
 /// <para>
+/// A second, structural pass covers every production source without an allow-list group. It
+/// inspects report authoring calls: a literal operation id must already have a display key, and a
+/// literal body passed to <c>ApplyReport.Error</c> or <c>ApplyReport.Warning</c> is a violation
+/// because that entry can become the actionable message the widget draws. <c>Info</c> bodies are
+/// excluded because no surface reads them; see <see cref="EvaluateReportAuthoring"/>.
+/// </para>
+/// <para>
 /// The allow-list lives at <see cref="AllowListRelativePath"/> and records its own expiry rule:
 /// every literal must be a registered key reference or an entry in its file's group, a stale
 /// entry is a failure, and a new scanned file with literals but no group is a failure. That rule
@@ -36,6 +43,50 @@ internal static class GuiEnglishScanner
 {
     /// <summary>Repository-relative path of the checked-in allow-list.</summary>
     internal const string AllowListRelativePath = "tools/localization/gui-english-allowlist.txt";
+
+    /// <summary>
+    /// Source that maps every stable operation id to the key its display name resolves through.
+    /// </summary>
+    /// <remarks>
+    /// The allow-list group for this file is the registry the operation rule checks against: the
+    /// switch labels are literals in a scanned source, so a new label must be added to the group,
+    /// and a removed label makes its group entry stale. That keeps the registry in step with the
+    /// mapping without a second hand-kept list.
+    /// </remarks>
+    internal const string OperationDisplayKeySource =
+        "Blasphemous.EditorMode/Diagnostics/ApplyReportUiTextComposer.cs";
+
+    /// <summary>
+    /// Source that defines an operation id carried by a constant rather than a publish literal.
+    /// </summary>
+    /// <remarks>
+    /// The edit-step router publishes <see cref="OperationConstantSource"/>'s operation constant,
+    /// and the composer maps that id through its default branch. Its allow-list group therefore
+    /// contributes to the operation registry as well.
+    /// </remarks>
+    internal const string OperationConstantSource =
+        "Blasphemous.EditorMode/Editing/EditStepJumpRouter.cs";
+
+    /// <summary>
+    /// Methods that accept a stable operation id and eventually publish it to the report surface,
+    /// with the zero-based position of that argument.
+    /// </summary>
+    /// <remarks>
+    /// A literal operation id is drawn by <c>ApplyReportUiTextComposer</c> when the id has no
+    /// display key, so each of these arguments is checked against the operation registry. Direct
+    /// <c>PublishReport</c> calls are the common case; the other entries are the local helpers that
+    /// forward an operation id into it.
+    /// </remarks>
+    private static readonly Dictionary<string, int> OperationSinkArguments =
+        new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            { "PublishReport", 0 },
+            { "Publish", 0 },
+            { "RunManagerCommand", 0 },
+            { "ReportPageCommandUnavailable", 0 },
+            { "PublishCatalogActionUnavailable", 0 },
+            { "TryPickPlacement", 1 },
+        };
 
     /// <summary>
     /// String-composition sources outside <c>Components/</c> that can put text on the interface.
@@ -92,11 +143,133 @@ internal static class GuiEnglishScanner
         return paths.ToList();
     }
 
+    /// <summary>
+    /// Every production source, as repository-relative forward-slash paths.
+    /// </summary>
+    /// <remarks>
+    /// The report-authoring rules inspect calls, not literals, so they can cover a whole source
+    /// tree without a per-file allow-list. Build output directories are skipped because their
+    /// generated files cannot author report text.
+    /// </remarks>
+    internal static IReadOnlyList<string> DiscoverProductionFiles(string repositoryRoot)
+    {
+        if (string.IsNullOrEmpty(repositoryRoot))
+        {
+            throw new ArgumentException("A repository root is required.", nameof(repositoryRoot));
+        }
+
+        string productionRoot = Path.Combine(repositoryRoot, "Blasphemous.EditorMode");
+        if (!Directory.Exists(productionRoot))
+        {
+            throw new DirectoryNotFoundException(
+                "The production source folder is missing at '" + productionRoot + "'.");
+        }
+
+        SortedSet<string> paths = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (string file in Directory.EnumerateFiles(
+            productionRoot,
+            "*.cs",
+            SearchOption.AllDirectories))
+        {
+            string relative = ToRepositoryRelativePath(repositoryRoot, file);
+            if (!IsBuildOutputPath(relative))
+            {
+                paths.Add(relative);
+            }
+        }
+
+        return paths.ToList();
+    }
+
     /// <summary>Reads one source file and returns its scanned literals.</summary>
     internal static IReadOnlyList<ScannedLiteral> ScanFile(string repositoryRoot, string relativePath)
     {
         string path = Path.Combine(repositoryRoot, relativePath.Replace('/', Path.DirectorySeparatorChar));
         return Scan(File.ReadAllText(path));
+    }
+
+    /// <summary>
+    /// Finds English that can be drawn from a report authoring call without a localization key.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Two rules apply to every production source. A literal passed as a stable operation id to a
+    /// publish sink must have a display key, because an unmapped id is drawn as its own text in
+    /// the last-report line. The message argument of a non-keyed <c>Error</c> or <c>Warning</c>
+    /// helper must not contain a string literal, because that entry can become the actionable
+    /// message the widget draws; framework diagnostics, dependency text, and pure-logic
+    /// <c>out string error</c> values arrive through variables and stay untranslated by contract.
+    /// </para>
+    /// <para>
+    /// <c>Info</c> bodies are deliberately outside the second rule. <c>ApplyReportSurface</c>
+    /// skips Info entries when it selects the actionable message and <c>ApplyReportStatusText</c>
+    /// skips them when it groups diagnostic codes, so an Info body only reaches the log.
+    /// </para>
+    /// <para>
+    /// Logger calls such as <c>ModLog.Error</c> are not report entries and are skipped by receiver
+    /// name.
+    /// </para>
+    /// </remarks>
+    internal static IReadOnlyList<GuiEnglishViolation> EvaluateReportAuthoring(
+        IEnumerable<KeyValuePair<string, string>> sources,
+        GuiEnglishAllowList allowList)
+    {
+        HashSet<string> operations = MappedOperationIds(allowList);
+        List<GuiEnglishViolation> violations = [];
+        foreach (KeyValuePair<string, string> source in sources)
+        {
+            foreach (SourceInvocation invocation in ScanInvocations(source.Value))
+            {
+                if (OperationSinkArguments.TryGetValue(
+                    invocation.MethodName,
+                    out int operationArgument)
+                    && invocation.Arguments.Count > operationArgument)
+                {
+                    foreach (ScannedLiteral literal in invocation.Arguments[operationArgument].Literals)
+                    {
+                        if (!operations.Contains(literal.Value))
+                        {
+                            violations.Add(GuiEnglishViolation.UnkeyedOperationLiteral(
+                                source.Key,
+                                literal.Line,
+                                literal.Value,
+                                invocation.MethodName));
+                        }
+                    }
+                }
+
+                if ((string.Equals(invocation.MethodName, "Error", StringComparison.Ordinal)
+                        || string.Equals(invocation.MethodName, "Warning", StringComparison.Ordinal))
+                    && !IsLoggerReceiver(invocation.Receiver))
+                {
+                    InvocationArgument message = FindMessageArgument(invocation);
+                    if (message == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (ScannedLiteral literal in message.Literals)
+                    {
+                        violations.Add(GuiEnglishViolation.UnkeyedReportMessage(
+                            source.Key,
+                            literal.Line,
+                            literal.Value,
+                            invocation.MethodName));
+                    }
+                }
+            }
+        }
+
+        return violations;
+    }
+
+    /// <summary>Collects the stable operation ids that have a display key.</summary>
+    internal static HashSet<string> MappedOperationIds(GuiEnglishAllowList allowList)
+    {
+        HashSet<string> operations = new HashSet<string>(StringComparer.Ordinal);
+        AddGroupValues(allowList, OperationDisplayKeySource, operations);
+        AddGroupValues(allowList, OperationConstantSource, operations);
+        return operations;
     }
 
     /// <summary>Collects the quoted literals of one C# source text in source order.</summary>
@@ -336,6 +509,336 @@ internal static class GuiEnglishScanner
     internal static bool MatchesKeyPattern(string value)
     {
         return KeyPattern.IsMatch(value);
+    }
+
+    /// <summary>Collects the invocations of one C# source text in source order.</summary>
+    /// <remarks>
+    /// An invocation is an identifier followed by a parenthesized argument list. Comments,
+    /// character literals, and string literals are skipped while looking for identifiers, so text
+    /// inside them cannot open or close a call. Each argument keeps its source text, the literals
+    /// found anywhere inside it, and the line of its first token.
+    /// </remarks>
+    internal static IReadOnlyList<SourceInvocation> ScanInvocations(string source)
+    {
+        List<SourceInvocation> invocations = [];
+        int[] lineStarts = BuildLineStarts(source);
+        int index = 0;
+        while (index < source.Length)
+        {
+            char current = source[index];
+            if (current == '/' && Peek(source, index + 1) == '/')
+            {
+                index = SkipLineComment(source, index);
+                continue;
+            }
+
+            if (current == '/' && Peek(source, index + 1) == '*')
+            {
+                int line = 0;
+                index = SkipBlockComment(source, index, ref line);
+                continue;
+            }
+
+            if (current == '\'')
+            {
+                int line = 0;
+                index = SkipCharacterLiteral(source, index, ref line);
+                continue;
+            }
+
+            if (TryReadStringStart(source, index, out int quoteIndex, out bool verbatim))
+            {
+                int line = 0;
+                _ = ReadStringLiteral(source, quoteIndex, verbatim, ref line, out int endIndex);
+                index = endIndex;
+                continue;
+            }
+
+            if (!IsIdentifierStart(current))
+            {
+                index++;
+                continue;
+            }
+
+            int identifierStart = index;
+            index++;
+            while (index < source.Length && IsIdentifierPart(source[index]))
+            {
+                index++;
+            }
+
+            string methodName = source.Substring(identifierStart, index - identifierStart);
+            int cursor = index;
+            while (cursor < source.Length && char.IsWhiteSpace(source[cursor]))
+            {
+                cursor++;
+            }
+
+            if (cursor >= source.Length || source[cursor] != '(')
+            {
+                continue;
+            }
+
+            IReadOnlyList<InvocationArgument> arguments = ReadArguments(
+                source,
+                cursor,
+                lineStarts,
+                out int closeIndex);
+            invocations.Add(new SourceInvocation(
+                methodName,
+                ReadReceiver(source, identifierStart),
+                LineAt(lineStarts, identifierStart),
+                arguments));
+            index = closeIndex + 1;
+        }
+
+        return invocations;
+    }
+
+    private static IReadOnlyList<InvocationArgument> ReadArguments(
+        string source,
+        int openParenIndex,
+        int[] lineStarts,
+        out int closeIndex)
+    {
+        List<InvocationArgument> arguments = [];
+        List<ScannedLiteral> literals = [];
+        int argumentStart = openParenIndex + 1;
+        int depth = 0;
+        int index = argumentStart;
+        while (index < source.Length)
+        {
+            char current = source[index];
+            if (current == '/' && Peek(source, index + 1) == '/')
+            {
+                index = SkipLineComment(source, index);
+                continue;
+            }
+
+            if (current == '/' && Peek(source, index + 1) == '*')
+            {
+                int commentLine = 0;
+                index = SkipBlockComment(source, index, ref commentLine);
+                continue;
+            }
+
+            if (current == '\'')
+            {
+                int characterLine = 0;
+                index = SkipCharacterLiteral(source, index, ref characterLine);
+                continue;
+            }
+
+            if (TryReadStringStart(source, index, out int quoteIndex, out bool verbatim))
+            {
+                int startLine = LineAt(lineStarts, index);
+                int stringLine = 0;
+                string value = ReadStringLiteral(
+                    source,
+                    quoteIndex,
+                    verbatim,
+                    ref stringLine,
+                    out int endIndex);
+                if (value.Length > 0)
+                {
+                    literals.Add(new ScannedLiteral(startLine, value, false));
+                }
+
+                index = endIndex;
+                continue;
+            }
+
+            if (current == '(' || current == '[' || current == '{')
+            {
+                depth++;
+                index++;
+                continue;
+            }
+
+            if (current == ')')
+            {
+                if (depth == 0)
+                {
+                    AddArgument(source, argumentStart, index, literals, lineStarts, arguments);
+                    closeIndex = index;
+                    return arguments;
+                }
+
+                depth--;
+                index++;
+                continue;
+            }
+
+            if (current == ']' || current == '}')
+            {
+                if (depth > 0)
+                {
+                    depth--;
+                }
+
+                index++;
+                continue;
+            }
+
+            if (current == ',' && depth == 0)
+            {
+                AddArgument(source, argumentStart, index, literals, lineStarts, arguments);
+                literals = [];
+                index++;
+                argumentStart = index;
+                continue;
+            }
+
+            index++;
+        }
+
+        closeIndex = source.Length;
+        return arguments;
+    }
+
+    private static void AddArgument(
+        string source,
+        int start,
+        int end,
+        List<ScannedLiteral> literals,
+        int[] lineStarts,
+        List<InvocationArgument> arguments)
+    {
+        int first = start;
+        while (first < end && char.IsWhiteSpace(source[first]))
+        {
+            first++;
+        }
+
+        int last = end;
+        while (last > first && char.IsWhiteSpace(source[last - 1]))
+        {
+            last--;
+        }
+
+        string text = first < last ? source.Substring(first, last - first) : string.Empty;
+        arguments.Add(new InvocationArgument(
+            text,
+            LineAt(lineStarts, first < end ? first : start),
+            literals.ToArray()));
+    }
+
+    private static InvocationArgument FindMessageArgument(SourceInvocation invocation)
+    {
+        foreach (InvocationArgument argument in invocation.Arguments)
+        {
+            if (argument.Text.StartsWith("message:", StringComparison.Ordinal))
+            {
+                return argument;
+            }
+        }
+
+        return invocation.Arguments.Count > 2 ? invocation.Arguments[2] : null;
+    }
+
+    private static bool IsLoggerReceiver(string receiver)
+    {
+        return string.Equals(receiver, "ModLog", StringComparison.Ordinal)
+            || string.Equals(receiver, "Debug", StringComparison.Ordinal)
+            || string.Equals(receiver, "Console", StringComparison.Ordinal)
+            || string.Equals(receiver, "Logger", StringComparison.Ordinal)
+            || string.Equals(receiver, "Log", StringComparison.Ordinal);
+    }
+
+    private static void AddGroupValues(
+        GuiEnglishAllowList allowList,
+        string path,
+        HashSet<string> values)
+    {
+        if (!allowList.EntriesByFile.TryGetValue(
+            path,
+            out IReadOnlyList<GuiEnglishAllowListEntry> entries))
+        {
+            return;
+        }
+
+        foreach (GuiEnglishAllowListEntry entry in entries)
+        {
+            values.Add(entry.Value);
+        }
+    }
+
+    private static bool IsBuildOutputPath(string path)
+    {
+        return path.IndexOf("/obj/", StringComparison.Ordinal) >= 0
+            || path.IndexOf("/bin/", StringComparison.Ordinal) >= 0;
+    }
+
+    private static int[] BuildLineStarts(string source)
+    {
+        List<int> starts = [0];
+        for (int index = 0; index < source.Length; index++)
+        {
+            if (source[index] == '\n')
+            {
+                starts.Add(index + 1);
+            }
+        }
+
+        return starts.ToArray();
+    }
+
+    private static int LineAt(int[] lineStarts, int index)
+    {
+        int low = 0;
+        int high = lineStarts.Length - 1;
+        while (low <= high)
+        {
+            int middle = low + ((high - low) / 2);
+            if (lineStarts[middle] <= index)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        return high + 1;
+    }
+
+    private static bool IsIdentifierStart(char value)
+    {
+        return char.IsLetter(value) || value == '_';
+    }
+
+    private static bool IsIdentifierPart(char value)
+    {
+        return char.IsLetterOrDigit(value) || value == '_';
+    }
+
+    private static string ReadReceiver(string source, int identifierStart)
+    {
+        int cursor = identifierStart - 1;
+        while (cursor >= 0 && char.IsWhiteSpace(source[cursor]))
+        {
+            cursor--;
+        }
+
+        if (cursor < 0 || source[cursor] != '.')
+        {
+            return null;
+        }
+
+        cursor--;
+        while (cursor >= 0 && char.IsWhiteSpace(source[cursor]))
+        {
+            cursor--;
+        }
+
+        int end = cursor + 1;
+        while (cursor >= 0 && IsIdentifierPart(source[cursor]))
+        {
+            cursor--;
+        }
+
+        return end > cursor + 1 ? source.Substring(cursor + 1, end - cursor - 1) : null;
     }
 
     private static string DecodeEntry(string line)
@@ -719,6 +1222,51 @@ internal sealed class ScannedSource
     internal IReadOnlyList<ScannedLiteral> Literals { get; }
 }
 
+/// <summary>One invocation found in a scanned source, with its receiver and arguments.</summary>
+internal sealed class SourceInvocation
+{
+    internal SourceInvocation(
+        string methodName,
+        string receiver,
+        int line,
+        IReadOnlyList<InvocationArgument> arguments)
+    {
+        MethodName = methodName;
+        Receiver = receiver;
+        Line = line;
+        Arguments = arguments;
+    }
+
+    internal string MethodName { get; }
+
+    /// <summary>Identifier before the dot, or null for an unqualified call.</summary>
+    internal string Receiver { get; }
+
+    /// <summary>One-based line of the method identifier.</summary>
+    internal int Line { get; }
+
+    internal IReadOnlyList<InvocationArgument> Arguments { get; }
+}
+
+/// <summary>One argument of an invocation, its text, and the literals found inside it.</summary>
+internal sealed class InvocationArgument
+{
+    internal InvocationArgument(string text, int line, IReadOnlyList<ScannedLiteral> literals)
+    {
+        Text = text;
+        Line = line;
+        Literals = literals;
+    }
+
+    /// <summary>Trimmed argument source text.</summary>
+    internal string Text { get; }
+
+    /// <summary>One-based line of the argument's first non-whitespace token.</summary>
+    internal int Line { get; }
+
+    internal IReadOnlyList<ScannedLiteral> Literals { get; }
+}
+
 /// <summary>One allow-listed literal value and the allow-list line that declares it.</summary>
 internal sealed class GuiEnglishAllowListEntry
 {
@@ -772,6 +1320,8 @@ internal enum GuiEnglishViolationKind
     DuplicateFileGroup,
     DuplicateEntry,
     MalformedAllowList,
+    UnkeyedOperationLiteral,
+    UnkeyedReportMessage,
 }
 
 /// <summary>One gate finding, with the file and line a CI log needs to name the fix.</summary>
@@ -886,6 +1436,40 @@ internal sealed class GuiEnglishViolation
             line,
             null,
             message + " (" + AllowListLabel + ":" + line + ")");
+    }
+
+    internal static GuiEnglishViolation UnkeyedOperationLiteral(
+        string file,
+        int line,
+        string literal,
+        string method)
+    {
+        return new GuiEnglishViolation(
+            GuiEnglishViolationKind.UnkeyedOperationLiteral,
+            file,
+            line,
+            literal,
+            "Operation literal '" + literal + "' at " + file + ":" + line
+            + " is passed to " + method + " without a display key. Register the id in "
+            + "ApplyReportUiTextComposer.OperationDisplayKey and its allow-list group so the "
+            + "last-report line draws a localized operation name.");
+    }
+
+    internal static GuiEnglishViolation UnkeyedReportMessage(
+        string file,
+        int line,
+        string literal,
+        string method)
+    {
+        return new GuiEnglishViolation(
+            GuiEnglishViolationKind.UnkeyedReportMessage,
+            file,
+            line,
+            literal,
+            "Report message literal '" + literal + "' at " + file + ":" + line
+            + " is passed to ApplyReport." + method + " without a key. Use the keyed "
+            + method + "Key helper with an editor.report.message.* key; a variable is accepted "
+            + "only for framework or pure-logic text that stays untranslated.");
     }
 
     private const string AllowListLabel = GuiEnglishScanner.AllowListRelativePath;

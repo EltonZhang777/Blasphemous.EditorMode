@@ -168,6 +168,7 @@ editor.report.message.originaloperationtargetunavailable: The Original Object op
 editor.report.message.pagecommandunavailable: The {0} command is unavailable on the {1} page.
 editor.report.message.picknoselection: Select or place an Editable Overlay Placement before clicking Pick.
 editor.report.message.pickpointerovereditor: Move the pointer over the room and outside editor controls before pressing P.
+editor.report.message.pickpointtoplacement: Point to an Editable Overlay Placement before pressing P.
 editor.report.message.placementnotready: Placement editing is not ready.
 editor.report.message.previewdiscardfailed: The isolated preview could not be discarded: {0}
 editor.report.message.previouspreviewnotdiscarded: The previous Preview could not be discarded: {0}
@@ -536,6 +537,7 @@ editor.report.message.originaloperationtargetunavailable: 原始对象操作目�
 editor.report.message.pagecommandunavailable: {0} 命令在 {1} 页面不可用。
 editor.report.message.picknoselection: 请先选择或放置一个可编辑覆盖层放置对象，再点击拾取。
 editor.report.message.pickpointerovereditor: 请先将指针移到房间内且避开编辑器控件，再按 P。
+editor.report.message.pickpointtoplacement: 按下 P 前请将指针移到可编辑覆盖层放置对象上。
 editor.report.message.placementnotready: 放置编辑尚未就绪。
 editor.report.message.previewdiscardfailed: 无法丢弃隔离预览：{0}
 editor.report.message.previouspreviewnotdiscarded: 无法丢弃上一个预览：{0}

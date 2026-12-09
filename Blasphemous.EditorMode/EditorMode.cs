@@ -723,7 +723,11 @@ internal class EditorMode : BlasMod
             ApplyReport failure = new();
             if (error == null)
             {
-                failure.Warning(ReportCodes.PickNoTarget, "cursor", "Point to an Editable Overlay Placement before pressing P.");
+                failure.WarningKey(
+                    ReportCodes.PickNoTarget,
+                    "cursor",
+                    "Point to an Editable Overlay Placement before pressing P.",
+                    LocalizationKeys.ReportMessagePickPointToPlacement);
             }
             else
             {
@@ -1167,7 +1171,11 @@ internal class EditorMode : BlasMod
         if (pages == null || room == null)
         {
             ApplyReport failure = new();
-            failure.Error(ReportCodes.RoomRequired, "Original Objects", "No editable Room Overlay is loaded.");
+            failure.ErrorKey(
+                ReportCodes.RoomRequired,
+                "Original Objects",
+                "No editable Room Overlay is loaded.",
+                LocalizationKeys.ReportMessageNoEditableOverlay);
             PublishReport("Select Original Object", failure);
             return false;
         }

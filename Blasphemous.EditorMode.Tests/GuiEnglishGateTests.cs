@@ -565,6 +565,217 @@ public sealed class GuiEnglishGateTests
         Assert.False(GuiEnglishScanner.MatchesKeyPattern("Content Catalog"));
     }
 
+    [Fact]
+    public void TheProductionSetIncludesEditorModeAndTheReportComposers()
+    {
+        IReadOnlyList<string> files = GuiEnglishScanner.DiscoverProductionFiles(RepositoryRoot());
+
+        Assert.Contains("Blasphemous.EditorMode/EditorMode.cs", files);
+        Assert.Contains("Blasphemous.EditorMode/Diagnostics/ApplyReportSurface.cs", files);
+        Assert.Contains("Blasphemous.EditorMode/Diagnostics/ApplyReportUiTextComposer.cs", files);
+        Assert.Contains("Blasphemous.EditorMode/Diagnostics/StatusParagraphComposer.cs", files);
+        Assert.DoesNotContain(
+            files,
+            file => file.IndexOf("/obj/", StringComparison.Ordinal) >= 0
+                || file.IndexOf("/bin/", StringComparison.Ordinal) >= 0);
+    }
+
+    [Fact]
+    public void AnOperationLiteralWithADisplayKeyIsAccepted()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        PublishReport(\"Place\", report);\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Place");
+
+        Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(Sources(
+            ("Blasphemous.EditorMode/EditorMode.cs", source)), allowList));
+    }
+
+    [Fact]
+    public void AnUnkeyedOperationLiteralIsAViolationNamingFileLineAndLiteral()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        PublishReport(\"Place Object\", report);\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Place");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            allowList);
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnkeyedOperationLiteral);
+        Assert.Equal("Blasphemous.EditorMode/EditorMode.cs", violation.File);
+        Assert.Equal(5, violation.Line);
+        Assert.Equal("Place Object", violation.Literal);
+        Assert.Contains("Place Object", violation.Message);
+        Assert.Contains(":5", violation.Message);
+    }
+
+    [Fact]
+    public void AReintroducedOperationDisplayNameFailsTheGate()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        PublishReport(\"Clear preview\", report);\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Clear preview");
+
+        Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            allowList));
+
+        string reintroduced = source.Replace(
+            "\"Clear preview\"",
+            "\"Clear the preview\"");
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", reintroduced)),
+            allowList);
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnkeyedOperationLiteral);
+        Assert.Equal("Clear the preview", violation.Literal);
+        Assert.Equal(5, violation.Line);
+    }
+
+    [Fact]
+    public void AnOperationLiteralInsideAConditionalIsChecked()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(bool pick, ApplyReport report)\n    {\n"
+            + "        PublishReport(pick ? \"Pick candidate\" : \"Select candidate\", report);\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Pick candidate");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            allowList);
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnkeyedOperationLiteral);
+        Assert.Equal("Select candidate", violation.Literal);
+    }
+
+    [Fact]
+    public void AnEnglishReportMessageBodyIsAViolationNamingFileLineAndLiteral()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.Error(ReportCodes.RoomRequired, \"cursor\", \"English body\");\n"
+            + "    }\n}\n";
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([]));
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnkeyedReportMessage);
+        Assert.Equal("Blasphemous.EditorMode/EditorMode.cs", violation.File);
+        Assert.Equal(5, violation.Line);
+        Assert.Equal("English body", violation.Literal);
+        Assert.Contains("Error", violation.Message);
+    }
+
+    [Fact]
+    public void AKeyedReportMessageBodyIsAccepted()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.ErrorKey(ReportCodes.RoomRequired, \"cursor\", \"English log text\", "
+            + "LocalizationKeys.ReportMessageNoEditableOverlay);\n"
+            + "    }\n}\n";
+
+        Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([])));
+    }
+
+    [Fact]
+    public void AVariableReportMessageBodyIsAccepted()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, string error)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", error);\n"
+            + "    }\n}\n";
+
+        Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([])));
+    }
+
+    [Fact]
+    public void ALoggerCallIsNotAReportEntry()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run()\n    {\n"
+            + "        ModLog.Error(\"English log text\");\n"
+            + "    }\n}\n";
+
+        Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([])));
+    }
+
+    [Fact]
+    public void AnInfoBodyLiteralIsAcceptedBecauseInfoIsNeverDrawn()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.Info(ReportCodes.PreviewDisposed, \"preview\", \"Log-only text\");\n"
+            + "    }\n}\n";
+
+        Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([])));
+    }
+
+    [Fact]
+    public void TheCurrentProductionTreeHasNoUnkeyedReportText()
+    {
+        string root = RepositoryRoot();
+        List<KeyValuePair<string, string>> sources = [];
+        foreach (string file in GuiEnglishScanner.DiscoverProductionFiles(root))
+        {
+            string path = Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar));
+            sources.Add(new KeyValuePair<string, string>(file, File.ReadAllText(path)));
+        }
+
+        IReadOnlyList<GuiEnglishViolation> violations =
+            GuiEnglishScanner.EvaluateReportAuthoring(sources, ReadAllowList());
+
+        Assert.True(violations.Count == 0, FormatViolations(violations));
+    }
+
+    private static IEnumerable<KeyValuePair<string, string>> Sources(
+        params (string Path, string Text)[] sources)
+    {
+        return sources.Select(source => new KeyValuePair<string, string>(source.Path, source.Text));
+    }
+
     private static GuiEnglishAllowList ReadAllowList()
     {
         return GuiEnglishScanner.ParseAllowList(File.ReadAllLines(AllowListPath()));
