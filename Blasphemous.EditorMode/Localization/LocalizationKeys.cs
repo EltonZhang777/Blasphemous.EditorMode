@@ -76,4 +76,29 @@ internal static class LocalizationKeys
     internal const string HistoryTitle = "editor.history.title";
     internal const string HistoryUndo = "editor.history.undo";
     internal const string HistoryRedo = "editor.history.redo";
+    internal const string HistoryOpen = "editor.history.open";
+    internal const string HistoryClose = "editor.history.close";
+
+    // editor.history.step.* - humanized labels for the stable step kinds, plus the row template.
+    internal const string HistoryStepRow = "editor.history.step.row";
+    internal const string HistoryStepPlace = "editor.history.step.place";
+    internal const string HistoryStepPaste = "editor.history.step.paste";
+    internal const string HistoryStepCopy = "editor.history.step.copy";
+    internal const string HistoryStepPick = "editor.history.step.pick";
+    internal const string HistoryStepLock = "editor.history.step.lock";
+    internal const string HistoryStepTransform = "editor.history.step.transform";
+    internal const string HistoryStepProperty = "editor.history.step.property";
+    internal const string HistoryStepProperties = "editor.history.step.properties";
+    internal const string HistoryStepDelete = "editor.history.step.delete";
+    internal const string HistoryStepModifyOriginal = "editor.history.step.modifyoriginal";
+    internal const string HistoryStepEditOriginalProperties = "editor.history.step.editoriginalproperties";
+    internal const string HistoryStepDeleteOriginal = "editor.history.step.deleteoriginal";
+    internal const string HistoryStepResolveConflict = "editor.history.step.resolveconflict";
+    internal const string HistoryStepRemoveOriginalEdit = "editor.history.step.removeoriginaledit";
+    internal const string HistoryStepOther = "editor.history.step.other";
+
+    // editor.history.marker.* - the stable cursor-position marker, independent of the rows.
+    internal const string HistoryMarkerEmpty = "editor.history.marker.empty";
+    internal const string HistoryMarkerBeforeFirst = "editor.history.marker.beforefirst";
+    internal const string HistoryMarkerCurrent = "editor.history.marker.current";
 }

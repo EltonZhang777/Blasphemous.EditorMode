@@ -76,6 +76,12 @@ internal class EditorWidget : MonoBehaviour
     private Transform _recoveryRoot;
     private Text _recoveryText;
     private bool _recoveryOnly;
+    private Transform _historyRoot;
+    private Transform _historyRowsRoot;
+    private ScrollRect _historyScroll;
+    private Text _historyMarkerText;
+    private bool _historyPanelOpen;
+    private EditorPage _historyPanelPage;
     private CreatorCatalogController _catalogController;
     private CatalogRowView[] _catalogRows;
     private Button _catalogPreviousButton;
@@ -164,6 +170,8 @@ internal class EditorWidget : MonoBehaviour
             () => Main.EditorMode.DismissRecoveryReport(),
             _recoveryRoot);
 
+        BuildHistoryPanel();
+
         CreateText(
             "Catalog Header",
             new Vector2(-195f, 108f),
@@ -201,6 +209,14 @@ internal class EditorWidget : MonoBehaviour
         CreateButton("Paste", "Paste Ctrl+V", new Vector2(165f, -192f), () => Main.EditorMode.TryPasteAtCursor());
         CreateButton("Delete", "Delete", new Vector2(245f, -192f), () => Main.EditorMode.TryDeleteSelected());
         CreateButton("Lock", "Lock", new Vector2(-155f, -160f), () => Main.EditorMode.TryToggleSelectedLock());
+        Button historyButton = CreateButton(
+            "History",
+            string.Empty,
+            new Vector2(-235f, -160f),
+            OpenHistoryPanel);
+        _labels.Register(
+            new UnityTextLabelTarget(historyButton.GetComponentInChildren<Text>()),
+            LocalizationKeys.HistoryOpen);
         CreateButton("Reset", "Reset", new Vector2(-75f, -160f), () => Main.EditorMode.TryReset());
         CreateButton("Exit", "Exit", new Vector2(5f, -160f), () => Main.EditorMode.ExitFromUi());
         freezeGameButtonObj = CreateButton(
@@ -639,6 +655,7 @@ internal class EditorWidget : MonoBehaviour
     internal void HideEditorSurface()
     {
         _recoveryOnly = false;
+        _historyPanelOpen = false;
         SetRecoveryVisibility(false);
 
         if (gameObject.activeSelf)
@@ -650,6 +667,12 @@ internal class EditorWidget : MonoBehaviour
     internal void ShowEditorSurface()
     {
         _recoveryOnly = false;
+        _historyPanelOpen = false;
+        if (_historyRoot != null)
+        {
+            _historyRoot.gameObject.SetActive(false);
+        }
+
         SetRecoveryVisibility(false);
         if (gameObject.activeSelf)
         {
@@ -676,8 +699,19 @@ internal class EditorWidget : MonoBehaviour
         }
 
         EditorPage activePage = editor.ActivePage;
+        if (_historyPanelOpen && activePage != _historyPanelPage)
+        {
+            // A page switch closes the panel. The panel is a full surface that hides the page
+            // toggle, so this is an unreachable invariant today; it is kept so a future page
+            // switch path cannot leave another page's history on screen.
+            _historyPanelOpen = false;
+        }
+
         RefreshPageVisibility(activePage);
         ApplyEditorText();
+        ApplyHistoryPanelVisibility();
+        if (_historyPanelOpen)
+            RefreshHistoryPanel();
         if (activePage == EditorPage.OriginalObjects)
         {
             RefreshOriginalPage(editor, preservePropertiesDraft);
@@ -819,6 +853,11 @@ internal class EditorWidget : MonoBehaviour
         }
 
         ApplyEditorText();
+        if (_historyPanelOpen)
+        {
+            ApplyHistoryPanelVisibility();
+            RefreshHistoryPanel();
+        }
     }
 
     private void RefreshPageVisibility(EditorPage activePage)
@@ -840,6 +879,11 @@ internal class EditorWidget : MonoBehaviour
         if (_recoveryRoot != null)
         {
             _recoveryRoot.gameObject.SetActive(showRecovery);
+        }
+
+        if (_historyRoot != null)
+        {
+            _historyRoot.gameObject.SetActive(!showRecovery && _historyPanelOpen);
         }
 
         if (_statusText != null)
@@ -866,6 +910,268 @@ internal class EditorWidget : MonoBehaviour
         {
             _originalPageRoot.gameObject.SetActive(false);
         }
+    }
+
+    private void BuildHistoryPanel()
+    {
+        _historyRoot = CreatePageRoot("History Page");
+        _historyRoot.gameObject.SetActive(false);
+
+        Text header = CreateText(
+            "History Header",
+            new Vector2(-180f, 170f),
+            new Vector2(240f, 34f),
+            20,
+            TextAnchor.MiddleLeft,
+            _historyRoot);
+        _labels.Register(new UnityTextLabelTarget(header), LocalizationKeys.HistoryTitle);
+
+        Button close = CreateButton(
+            "History Close",
+            string.Empty,
+            new Vector2(250f, 170f),
+            CloseHistoryPanel,
+            _historyRoot);
+        close.GetComponent<RectTransform>().sizeDelta = new Vector2(90f, 28f);
+        _labels.Register(
+            new UnityTextLabelTarget(close.GetComponentInChildren<Text>()),
+            LocalizationKeys.HistoryClose);
+
+        _historyMarkerText = CreateText(
+            "History Marker",
+            new Vector2(0f, 132f),
+            new Vector2(560f, 30f),
+            14,
+            TextAnchor.MiddleLeft,
+            _historyRoot);
+
+        _historyRowsRoot = CreateScrollView(
+            "History Steps",
+            _historyRoot,
+            new Vector2(0f, -40f),
+            new Vector2(560f, 300f),
+            out _historyScroll);
+    }
+
+    private void OpenHistoryPanel()
+    {
+        _historyPanelOpen = true;
+        _historyPanelPage = Main.EditorMode == null
+            ? EditorPage.Additions
+            : Main.EditorMode.ActivePage;
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem != null)
+        {
+            eventSystem.SetSelectedGameObject(null);
+        }
+
+        ApplyEditorText();
+        ApplyHistoryPanelVisibility();
+        RefreshHistoryPanel();
+    }
+
+    private void CloseHistoryPanel()
+    {
+        _historyPanelOpen = false;
+        EditorMode editor = Main.EditorMode;
+        if (editor != null)
+        {
+            RefreshPageVisibility(editor.ActivePage);
+        }
+
+        ApplyHistoryPanelVisibility();
+        ApplyEditorText();
+    }
+
+    /// <summary>
+    /// Re-asserts the panel and the page-root deactivation after every refresh pass.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="RefreshPageVisibility"/> always re-activates one page root and calls
+    /// <see cref="SetRecoveryVisibility"/> with false, so a one-time setup would be undone by the
+    /// next report. This runs after that call on every refresh to keep the full-surface panel
+    /// covering the paginated editing surface and its always-visible chrome.
+    /// </remarks>
+    private void ApplyHistoryPanelVisibility()
+    {
+        bool show = _historyPanelOpen && !_recoveryOnly;
+        if (_historyRoot != null)
+        {
+            _historyRoot.gameObject.SetActive(show);
+        }
+
+        if (!show)
+        {
+            return;
+        }
+
+        _historyRoot.SetAsLastSibling();
+
+        if (_additionsPageRoot != null)
+        {
+            _additionsPageRoot.gameObject.SetActive(false);
+        }
+
+        if (_originalPageRoot != null)
+        {
+            _originalPageRoot.gameObject.SetActive(false);
+        }
+
+        if (_statusText != null)
+        {
+            _statusText.gameObject.SetActive(false);
+        }
+
+        if (_pageButtonObject != null)
+        {
+            _pageButtonObject.gameObject.SetActive(false);
+        }
+    }
+
+    private void RefreshHistoryPanel()
+    {
+        if (!_historyPanelOpen || _historyRowsRoot == null || _historyMarkerText == null)
+        {
+            return;
+        }
+
+        EditorMode editor = Main.EditorMode;
+        if (editor == null)
+        {
+            return;
+        }
+
+        EditCommandHistory history = ActiveHistory(editor);
+        IEditorLocalization localization = editor.Localization;
+        int stepCount = history == null ? 0 : history.StepCount;
+        int currentIndex = history == null ? 0 : history.CurrentIndex;
+
+        _historyMarkerText.text = HistoryPanelPresenter.ComposeMarker(
+            localization,
+            stepCount,
+            currentIndex);
+
+        for (int index = _historyRowsRoot.childCount - 1; index >= 0; index--)
+        {
+            UnityEngine.Object.Destroy(_historyRowsRoot.GetChild(index).gameObject);
+        }
+
+        IList<HistoryPanelRow> rows = HistoryPanelPresenter.BuildRows(
+            history == null ? new string[0] : history.StepNames,
+            currentIndex);
+
+        const float rowHeight = 24f;
+        const float rowWidth = 544f;
+        for (int index = 0; index < rows.Count; index++)
+        {
+            HistoryPanelRow row = rows[index];
+            Button button = CreateButton(
+                "History Step " + row.Position,
+                string.Empty,
+                Vector2.zero,
+                null,
+                _historyRowsRoot);
+            ConfigureTopAnchored(
+                button.GetComponent<RectTransform>(),
+                new Vector2(0f, -4f - (index * rowHeight)),
+                new Vector2(rowWidth, 22f));
+
+            Text label = button.GetComponentInChildren<Text>();
+            if (label == null)
+            {
+                continue;
+            }
+
+            label.fontSize = 12;
+            label.alignment = TextAnchor.MiddleLeft;
+            label.color = row.IsCurrent ? new Color(1f, 0.86f, 0.35f) : Color.black;
+            string composed = HistoryPanelPresenter.ComposeRowLabel(localization, row);
+            label.text = HistoryPanelPresenter.Truncate(
+                composed,
+                candidate => FitsHistoryRowLabel(label, candidate, rowWidth - 16f));
+        }
+
+        SetScrollContentHeight(
+            _historyRowsRoot,
+            _historyScroll,
+            _historyScroll == null ? null : _historyScroll.viewport,
+            8f + (rows.Count * rowHeight));
+
+        if (currentIndex > 0)
+        {
+            ScrollHistoryRowIntoView(currentIndex - 1);
+        }
+    }
+
+    /// <summary>
+    /// Brings one row back into the viewport after a rebuild.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="SetScrollContentHeight"/> resets the shared scroll helper to the top, so every
+    /// rebuild would otherwise hide a current step below the first screen. The row is centered when
+    /// there is room to scroll and clamped at the ends, which keeps the marker and its row together.
+    /// </remarks>
+    private void ScrollHistoryRowIntoView(int rowIndex)
+    {
+        if (_historyScroll == null || _historyRowsRoot == null)
+        {
+            return;
+        }
+
+        RectTransform viewport = _historyScroll.viewport;
+        RectTransform content = _historyRowsRoot as RectTransform;
+        if (viewport == null || content == null)
+        {
+            return;
+        }
+
+        float viewportHeight = viewport.rect.height;
+        if (viewportHeight <= 0f)
+        {
+            return;
+        }
+
+        float maxScroll = content.sizeDelta.y - viewportHeight;
+        if (maxScroll <= 0f)
+        {
+            _historyScroll.verticalNormalizedPosition = 1f;
+            return;
+        }
+
+        const float rowHeight = 24f;
+        const float rowTopOffset = 4f;
+        const float rowVisibleHeight = 22f;
+        float rowTop = rowTopOffset + (rowIndex * rowHeight);
+        float centeredOffset = rowTop - ((viewportHeight - rowVisibleHeight) * 0.5f);
+        float offset = Mathf.Clamp(centeredOffset, 0f, maxScroll);
+        _historyScroll.verticalNormalizedPosition = 1f - (offset / maxScroll);
+    }
+
+    private static bool FitsHistoryRowLabel(Text text, string candidate, float width)
+    {
+        if (text == null || width <= 0f)
+        {
+            return true;
+        }
+
+        TextGenerationSettings settings = text.GetGenerationSettings(Vector2.zero);
+        float preferredWidth = text.cachedTextGeneratorForLayout.GetPreferredWidth(
+            candidate,
+            settings) / text.pixelsPerUnit;
+        return preferredWidth <= width;
+    }
+
+    private static EditCommandHistory ActiveHistory(EditorMode editor)
+    {
+        EditorPageController pages = editor.Pages;
+        if (pages == null)
+        {
+            return null;
+        }
+
+        return editor.ActivePage == EditorPage.OriginalObjects
+            ? pages.OriginalObjects.History
+            : pages.Additions.History;
     }
 
     private void RefreshOriginalPage(
@@ -1830,6 +2136,16 @@ internal class EditorWidget : MonoBehaviour
             new Vector2(250f, 32f),
             out _originalOperationsScroll);
         SetScrollContentHeight(_originalOperationsRoot, _originalOperationsScroll, _originalOperationsScroll.viewport, 32f);
+        Button originalHistoryButton = CreateButton(
+            "Original History",
+            string.Empty,
+            new Vector2(-190f, -145f),
+            OpenHistoryPanel,
+            _originalPageRoot);
+        originalHistoryButton.GetComponent<RectTransform>().sizeDelta = new Vector2(110f, 26f);
+        _labels.Register(
+            new UnityTextLabelTarget(originalHistoryButton.GetComponentInChildren<Text>()),
+            LocalizationKeys.HistoryOpen);
         CreateButton(
             "Original Import",
             "Import",
