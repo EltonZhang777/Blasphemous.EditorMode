@@ -291,6 +291,61 @@ public sealed class LocalizationFileTests
         Assert.Equal(english, chinese);
     }
 
+    [Fact]
+    public void EveryHistoryKeyIsPresentInEveryLanguage()
+    {
+        LocalizationDocument document = ParseShippedFile();
+        string[] keys = typeof(LocalizationKeys)
+            .GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+            .Where(field => field.IsLiteral && field.FieldType == typeof(string))
+            .Select(field => (string)field.GetRawConstantValue())
+            .Where(key => key.StartsWith("editor.history.", StringComparison.Ordinal))
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Contains(LocalizationKeys.HistoryTitle, keys);
+        Assert.Contains(LocalizationKeys.HistoryOpen, keys);
+        Assert.Contains(LocalizationKeys.HistoryClose, keys);
+        Assert.Contains(LocalizationKeys.HistoryMarkerEmpty, keys);
+        Assert.Contains(LocalizationKeys.HistoryMarkerBeforeFirst, keys);
+        Assert.Contains(LocalizationKeys.HistoryMarkerCurrent, keys);
+        Assert.Contains(LocalizationKeys.HistoryStepPlace, keys);
+        Assert.Contains(LocalizationKeys.HistoryStepOther, keys);
+
+        foreach (string language in document.Languages)
+        {
+            HashSet<string> present = new HashSet<string>(
+                document.Keys(language),
+                StringComparer.Ordinal);
+            foreach (string key in keys)
+            {
+                Assert.True(
+                    present.Contains(key),
+                    "The '" + language + "' section is missing the history key '" + key + "'.");
+            }
+        }
+    }
+
+    [Fact]
+    public void EveryHistoryTemplateKeepsTheSamePlaceholderNumberingInEveryLanguage()
+    {
+        LocalizationDocument document = ParseShippedFile();
+
+        string[] englishRow = PlaceholderSequence(
+            document.Text(EnglishLanguage, LocalizationKeys.HistoryStepRow));
+        string[] chineseRow = PlaceholderSequence(
+            document.Text(ChineseLanguage, LocalizationKeys.HistoryStepRow));
+        Assert.Equal(new[] { "{0}", "{1}" }, englishRow);
+        Assert.Equal(englishRow, chineseRow);
+
+        string[] englishMarker = PlaceholderSequence(
+            document.Text(EnglishLanguage, LocalizationKeys.HistoryMarkerCurrent));
+        string[] chineseMarker = PlaceholderSequence(
+            document.Text(ChineseLanguage, LocalizationKeys.HistoryMarkerCurrent));
+        Assert.Equal(new[] { "{0}" }, englishMarker);
+        Assert.Equal(englishMarker, chineseMarker);
+    }
+
     private static string[] PlaceholderSequence(string text)
     {
         return Regex.Matches(text ?? string.Empty, "\\{[0-9]+\\}")

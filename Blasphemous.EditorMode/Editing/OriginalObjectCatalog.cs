@@ -1637,6 +1637,19 @@ internal sealed class OriginalObjectPage
         return _history.Redo(report);
     }
 
+    /// <summary>
+    /// Moves the Original Objects history cursor to <paramref name="index"/> as one operation
+    /// that reports through one <paramref name="report"/>. A failing step stops the jump at the
+    /// last successful step, leaves the recorded steps intact, and reports the failure.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="index"/> is outside the recorded steps.
+    /// </exception>
+    internal bool TryJumpTo(int index, ApplyReport report)
+    {
+        return _history.TryJumpTo(index, report);
+    }
+
     internal bool TryReset(ApplyReport report)
     {
         if (!TryPrepareReset(report, out OriginalObjectResetPreparation preparation))

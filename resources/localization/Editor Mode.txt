@@ -58,6 +58,27 @@ editor.report.recovery.empty: No recovery report is available.
 editor.history.title: Edit History
 editor.history.undo: Undo
 editor.history.redo: Redo
+editor.history.open: History
+editor.history.close: Close
+editor.history.step.row: {0}. {1}
+editor.history.step.place: Placed object
+editor.history.step.paste: Pasted object
+editor.history.step.copy: Copied object
+editor.history.step.pick: Picked object
+editor.history.step.lock: Toggled lock
+editor.history.step.transform: Changed transform
+editor.history.step.property: Changed property
+editor.history.step.properties: Changed properties
+editor.history.step.delete: Deleted object
+editor.history.step.modifyoriginal: Modified original object
+editor.history.step.editoriginalproperties: Edited original properties
+editor.history.step.deleteoriginal: Deleted original object
+editor.history.step.resolveconflict: Resolved original conflict
+editor.history.step.removeoriginaledit: Removed original edit
+editor.history.step.other: Unknown edit
+editor.history.marker.empty: No edits yet.
+editor.history.marker.beforefirst: Before the first edit.
+editor.history.marker.current: Current step: {0}
 
 lang: zh
 
@@ -119,3 +140,24 @@ editor.report.recovery.empty: 暂无恢复报告。
 editor.history.title: 编辑历史
 editor.history.undo: 撤销
 editor.history.redo: 重做
+editor.history.open: 历史
+editor.history.close: 关闭
+editor.history.step.row: {0}. {1}
+editor.history.step.place: 放置对象
+editor.history.step.paste: 粘贴对象
+editor.history.step.copy: 复制对象
+editor.history.step.pick: 拾取对象
+editor.history.step.lock: 切换锁定
+editor.history.step.transform: 修改变换
+editor.history.step.property: 修改属性
+editor.history.step.properties: 修改多项属性
+editor.history.step.delete: 删除对象
+editor.history.step.modifyoriginal: 修改原始对象
+editor.history.step.editoriginalproperties: 编辑原始对象属性
+editor.history.step.deleteoriginal: 删除原始对象
+editor.history.step.resolveconflict: 解决原始对象冲突
+editor.history.step.removeoriginaledit: 移除原始对象编辑
+editor.history.step.other: 未知编辑
+editor.history.marker.empty: 尚无编辑。
+editor.history.marker.beforefirst: 位于第一个编辑之前。
+editor.history.marker.current: 当前步骤：{0}

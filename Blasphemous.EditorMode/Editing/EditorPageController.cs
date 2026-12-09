@@ -120,6 +120,17 @@ internal sealed class EditorPageController
             : _originalObjects.TryRedo(report);
     }
 
+    /// <summary>
+    /// Routes a jump to <paramref name="index"/> on the active page's history. The whole jump
+    /// reports through the one <paramref name="report"/> the caller provides.
+    /// </summary>
+    internal bool TryJumpTo(int index, ApplyReport report)
+    {
+        return ActivePage == EditorPage.Additions
+            ? _additions.TryJumpTo(index, report)
+            : _originalObjects.TryJumpTo(index, report);
+    }
+
     internal bool TryReset(ApplyReport report)
     {
         if (report == null)
