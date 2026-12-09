@@ -292,6 +292,17 @@ internal static class LocalizationKeys
     internal const string ReportMessageRuntimeRollbackThrew = "editor.report.message.runtimerollbackthrew";
     internal const string ReportMessageCommittedPropertyEmbeddedCrLfRaw = "editor.report.message.committedpropertyembeddedcrlfraw";
 
+    internal const string ReportMessageOriginalBaselineTargetRequired = "editor.report.message.originalbaselinetargetrequired";
+    internal const string ReportMessageOriginalModificationBaselineMismatch = "editor.report.message.originalmodificationbaselinemismatch";
+    internal const string ReportMessageOriginalStateCaptureAfterModificationFailed = "editor.report.message.originalstatecaptureaftermodificationfailed";
+    internal const string ReportMessageOriginalDeletionRecoverableStateRequired = "editor.report.message.originaldeletionrecoverablestaterequired";
+    internal const string ReportMessageOriginalDeletionStateOtherObject = "editor.report.message.originaldeletionstateotherobject";
+    internal const string ReportMessageOriginalDeletionPreviewFailed = "editor.report.message.originaldeletionpreviewfailed";
+    internal const string ReportMessageOriginalIdentityAndLiveStateRequired = "editor.report.message.originalidentityandlivestaterequired";
+    internal const string ReportMessageOriginalLiveStateOtherObject = "editor.report.message.originallivestateotherobject";
+    internal const string ReportMessageOriginalLiveStateRestoreFailedGeneric = "editor.report.message.originallivestaterestorefailedgeneric";
+    internal const string ReportMessageOriginalScenePathDifferentObject = "editor.report.message.originalscenepathdifferentobject";
+
     // editor.history.* - reserved for the history panel.
     internal const string HistoryTitle = "editor.history.title";
     internal const string HistoryUndo = "editor.history.undo";

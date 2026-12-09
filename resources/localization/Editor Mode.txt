@@ -290,6 +290,16 @@ editor.report.message.factoryinvalidprojection: Runtime factory returned an inva
 editor.report.message.previouslydestroyedprojectionunrestorable: Previously destroyed runtime projection could not be restored.
 editor.report.message.runtimerollbackthrew: Runtime rollback threw {0}: {1}
 editor.report.message.committedpropertyembeddedcrlfraw: Committed property contains an embedded CR or LF and cannot be replaced as raw text.
+editor.report.message.originalbaselinetargetrequired: Original Object baseline target is required.
+editor.report.message.originalmodificationbaselinemismatch: The Original Object modification does not match the baseline target.
+editor.report.message.originalstatecaptureaftermodificationfailed: Original Object state could not be captured after modification: {0}
+editor.report.message.originaldeletionrecoverablestaterequired: Original Object recoverable authored state is required for deletion.
+editor.report.message.originaldeletionstateotherobject: The recoverable deletion state belongs to a different Original Object.
+editor.report.message.originaldeletionpreviewfailed: Original Object deletion preview failed: {0}
+editor.report.message.originalidentityandlivestaterequired: Original Object identity and recoverable live state are required.
+editor.report.message.originallivestateotherobject: The recoverable live state belongs to a different Original Object.
+editor.report.message.originallivestaterestorefailedgeneric: Original Object live state could not be restored: {0}
+editor.report.message.originalscenepathdifferentobject: The scene/path resolves to a different object than the Original Object captured in the baseline.
 lang: zh
 
 editor.ui.page.additions: 页面：新增
@@ -581,3 +591,13 @@ editor.report.message.factoryinvalidprojection: 运行时工厂返回了无效�
 editor.report.message.previouslydestroyedprojectionunrestorable: 先前销毁的运行时投影无法恢复。
 editor.report.message.runtimerollbackthrew: 运行时回滚抛出 {0}：{1}
 editor.report.message.committedpropertyembeddedcrlfraw: 已提交的属性包含嵌入的 CR 或 LF，无法作为原始文本替换。
+editor.report.message.originalbaselinetargetrequired: 需要原始对象基线目标。
+editor.report.message.originalmodificationbaselinemismatch: 原始对象修改与基线目标不匹配。
+editor.report.message.originalstatecaptureaftermodificationfailed: 修改后无法捕获原始对象状态：{0}
+editor.report.message.originaldeletionrecoverablestaterequired: 删除原始对象需要可恢复的已创作状态。
+editor.report.message.originaldeletionstateotherobject: 可恢复的删除状态属于另一个原始对象。
+editor.report.message.originaldeletionpreviewfailed: 原始对象删除预览失败：{0}
+editor.report.message.originalidentityandlivestaterequired: 原始对象标识和可恢复的实时状态为必填项。
+editor.report.message.originallivestateotherobject: 可恢复的实时状态属于另一个原始对象。
+editor.report.message.originallivestaterestorefailedgeneric: 无法恢复原始对象实时状态：{0}
+editor.report.message.originalscenepathdifferentobject: 场景/路径解析到的对象与基线中捕获的原始对象不同。
