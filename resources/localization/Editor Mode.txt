@@ -268,6 +268,28 @@ editor.report.message.failedsessioncannotexport: A failed session cannot be expo
 editor.report.message.exportfailedpreviouskept: Export failed; the previous valid file remains available.
 editor.report.message.originalmodificationtypeandidrequired: Original Object modification type and id are required.
 editor.report.message.originaldeletionidentityrequired: Original Object deletion identity is required.
+editor.report.message.noadditionscandidatesatpointer: No overlapping Additions candidates were found at the pointer.
+editor.report.message.selectedadditionscandidategone: The selected Additions candidate is no longer available.
+editor.report.message.creatorunavailableunsupported: Creator is unavailable or unsupported.
+editor.report.message.runtimefactorysourceunsupported: Runtime factory does not support the loaded creator source.
+editor.report.message.runtimefactorynoeditableprojection: Runtime factory did not return an Editable Overlay Placement projection.
+editor.report.message.onlyliveprojectionsselectable: Only live Editable Overlay Placement projections are selectable.
+editor.report.message.originalviaoriginalpage: Original game objects are selected and edited through the Original Objects page.
+editor.report.message.onlycurrentsessionplacementsprojected: Only Editable Overlay Placements from the current session can be projected.
+editor.report.message.existingprojectionnotlive: Existing runtime projection is not live.
+editor.report.message.adopterinvalidreconciliation: Runtime adopter returned an invalid reconciliation projection.
+editor.report.message.factoryinvalidreconciliation: Runtime factory returned an invalid reconciliation projection.
+editor.report.message.lockedplacementcannotmove: Locked placement cannot be moved.
+editor.report.message.lockedplacementcannotedit: Locked placement cannot be edited.
+editor.report.message.propertykeyunsupported: Property key '{0}' is not supported.
+editor.report.message.onlyeditableplacementsremovable: Only Editable Overlay Placements can be removed.
+editor.report.message.lockedplacementcannotremove: Locked placement cannot be removed.
+editor.report.message.registryunavailablecannotremove: Placements cannot be removed while the Level Framework creator registry is unavailable; undo would require recreating the removed object.
+editor.report.message.projectionnosessionplacement: Projection has no session Placement.
+editor.report.message.factoryinvalidprojection: Runtime factory returned an invalid projection.
+editor.report.message.previouslydestroyedprojectionunrestorable: Previously destroyed runtime projection could not be restored.
+editor.report.message.runtimerollbackthrew: Runtime rollback threw {0}: {1}
+editor.report.message.committedpropertyembeddedcrlfraw: Committed property contains an embedded CR or LF and cannot be replaced as raw text.
 lang: zh
 
 editor.ui.page.additions: 页面：新增
@@ -537,3 +559,25 @@ editor.report.message.failedsessioncannotexport: 失败的会话无法导出。
 editor.report.message.exportfailedpreviouskept: 导出失败；先前的有效文件仍然可用。
 editor.report.message.originalmodificationtypeandidrequired: 原始对象修改的类型和标识为必填项。
 editor.report.message.originaldeletionidentityrequired: 原始对象删除标识为必填项。
+editor.report.message.noadditionscandidatesatpointer: 指针处没有重叠的新增候选。
+editor.report.message.selectedadditionscandidategone: 所选新增候选已不可用。
+editor.report.message.creatorunavailableunsupported: 创建器不可用或不受支持。
+editor.report.message.runtimefactorysourceunsupported: 运行时工厂不支持已加载的创建器来源。
+editor.report.message.runtimefactorynoeditableprojection: 运行时工厂未返回可编辑覆盖层放置投影。
+editor.report.message.onlyliveprojectionsselectable: 只有实时可编辑覆盖层放置投影才能选择。
+editor.report.message.originalviaoriginalpage: 原始游戏对象请通过原始对象页面选择和编辑。
+editor.report.message.onlycurrentsessionplacementsprojected: 只能投影当前会话中的可编辑覆盖层放置对象。
+editor.report.message.existingprojectionnotlive: 现有运行时投影不是实时的。
+editor.report.message.adopterinvalidreconciliation: 运行时采用器返回了无效的对账投影。
+editor.report.message.factoryinvalidreconciliation: 运行时工厂返回了无效的对账投影。
+editor.report.message.lockedplacementcannotmove: 锁定的放置对象无法移动。
+editor.report.message.lockedplacementcannotedit: 锁定的放置对象无法编辑。
+editor.report.message.propertykeyunsupported: 不支持属性键“{0}”。
+editor.report.message.onlyeditableplacementsremovable: 只有可编辑覆盖层放置对象才能移除。
+editor.report.message.lockedplacementcannotremove: 锁定的放置对象无法移除。
+editor.report.message.registryunavailablecannotremove: 关卡框架创建器注册表不可用时无法移除放置对象；撤销需要重新创建已移除的对象。
+editor.report.message.projectionnosessionplacement: 投影没有会话放置对象。
+editor.report.message.factoryinvalidprojection: 运行时工厂返回了无效的投影。
+editor.report.message.previouslydestroyedprojectionunrestorable: 先前销毁的运行时投影无法恢复。
+editor.report.message.runtimerollbackthrew: 运行时回滚抛出 {0}：{1}
+editor.report.message.committedpropertyembeddedcrlfraw: 已提交的属性包含嵌入的 CR 或 LF，无法作为原始文本替换。

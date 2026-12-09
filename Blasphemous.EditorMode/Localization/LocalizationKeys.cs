@@ -269,6 +269,29 @@ internal static class LocalizationKeys
     internal const string ReportMessageOriginalModificationTypeAndIdRequired = "editor.report.message.originalmodificationtypeandidrequired";
     internal const string ReportMessageOriginalDeletionIdentityRequired = "editor.report.message.originaldeletionidentityrequired";
 
+    internal const string ReportMessageNoAdditionsCandidatesAtPointer = "editor.report.message.noadditionscandidatesatpointer";
+    internal const string ReportMessageSelectedAdditionsCandidateGone = "editor.report.message.selectedadditionscandidategone";
+    internal const string ReportMessageCreatorUnavailableUnsupported = "editor.report.message.creatorunavailableunsupported";
+    internal const string ReportMessageRuntimeFactorySourceUnsupported = "editor.report.message.runtimefactorysourceunsupported";
+    internal const string ReportMessageRuntimeFactoryNoEditableProjection = "editor.report.message.runtimefactorynoeditableprojection";
+    internal const string ReportMessageOnlyLiveProjectionsSelectable = "editor.report.message.onlyliveprojectionsselectable";
+    internal const string ReportMessageOriginalViaOriginalPage = "editor.report.message.originalviaoriginalpage";
+    internal const string ReportMessageOnlyCurrentSessionPlacementsProjected = "editor.report.message.onlycurrentsessionplacementsprojected";
+    internal const string ReportMessageExistingProjectionNotLive = "editor.report.message.existingprojectionnotlive";
+    internal const string ReportMessageAdopterInvalidReconciliation = "editor.report.message.adopterinvalidreconciliation";
+    internal const string ReportMessageFactoryInvalidReconciliation = "editor.report.message.factoryinvalidreconciliation";
+    internal const string ReportMessageLockedPlacementCannotMove = "editor.report.message.lockedplacementcannotmove";
+    internal const string ReportMessageLockedPlacementCannotEdit = "editor.report.message.lockedplacementcannotedit";
+    internal const string ReportMessagePropertyKeyUnsupported = "editor.report.message.propertykeyunsupported";
+    internal const string ReportMessageOnlyEditablePlacementsRemovable = "editor.report.message.onlyeditableplacementsremovable";
+    internal const string ReportMessageLockedPlacementCannotRemove = "editor.report.message.lockedplacementcannotremove";
+    internal const string ReportMessageRegistryUnavailableCannotRemove = "editor.report.message.registryunavailablecannotremove";
+    internal const string ReportMessageProjectionNoSessionPlacement = "editor.report.message.projectionnosessionplacement";
+    internal const string ReportMessageFactoryInvalidProjection = "editor.report.message.factoryinvalidprojection";
+    internal const string ReportMessagePreviouslyDestroyedProjectionUnrestorable = "editor.report.message.previouslydestroyedprojectionunrestorable";
+    internal const string ReportMessageRuntimeRollbackThrew = "editor.report.message.runtimerollbackthrew";
+    internal const string ReportMessageCommittedPropertyEmbeddedCrLfRaw = "editor.report.message.committedpropertyembeddedcrlfraw";
+
     // editor.history.* - reserved for the history panel.
     internal const string HistoryTitle = "editor.history.title";
     internal const string HistoryUndo = "editor.history.undo";
