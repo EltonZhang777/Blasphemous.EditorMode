@@ -67,12 +67,10 @@ Recovery Report Page
 Recovery Header
 Recovery Message
 Recovery Close
-Close
 Catalog Header
 Catalog
 Overlap Candidates
 Inspector Header
-Inspector / Selection
 Position Label
 Position
 Rotation Label
@@ -86,20 +84,15 @@ Export
 Undo
 Redo
 Copy
-Copy Ctrl+C
 Paste
-Paste Ctrl+V
 Delete
 Lock
 History
 Reset
 Exit
 Freeze Game Button
-Freeze
 Pick
-Pick P
 Clear Preview
-Clear
 PickPlacement
 SelectPlacement
 PlacePreview
@@ -144,7 +137,6 @@ DELETE\u0020
 \u0020type=
 \u0020id=
 Overlap Candidates Header
-Overlapping Additions
 Candidate\u0020
 \n
 X
@@ -213,7 +205,6 @@ Arial.ttf
 Resuming game...
 Editor Mode is unavailable while resuming gameplay.
 Pausing game...
-Resume
 
 file: Blasphemous.EditorMode/Components/HistoryPanelPresenter.cs
 # Identity tokens: compared by HistoryPanelPresenter.Classify and never drawn.

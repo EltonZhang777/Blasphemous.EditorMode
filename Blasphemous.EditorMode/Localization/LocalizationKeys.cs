@@ -57,6 +57,34 @@ internal static class LocalizationKeys
     internal const string CatalogPreviewAction = "editor.ui.catalog.preview";
     internal const string CatalogPlaceAction = "editor.ui.catalog.place";
 
+    // editor.ui.action.* - captions of the buttons that command the editor.
+    internal const string ActionApply = "editor.ui.action.apply";
+    internal const string ActionImport = "editor.ui.action.import";
+    internal const string ActionExport = "editor.ui.action.export";
+    internal const string ActionUndo = "editor.ui.action.undo";
+    internal const string ActionRedo = "editor.ui.action.redo";
+    internal const string ActionCopy = "editor.ui.action.copy";
+    internal const string ActionPaste = "editor.ui.action.paste";
+    internal const string ActionDelete = "editor.ui.action.delete";
+    internal const string ActionLock = "editor.ui.action.lock";
+    internal const string ActionReset = "editor.ui.action.reset";
+    internal const string ActionExit = "editor.ui.action.exit";
+    internal const string ActionFreeze = "editor.ui.action.freeze";
+    internal const string ActionResume = "editor.ui.action.resume";
+    internal const string ActionPick = "editor.ui.action.pick";
+    internal const string ActionClear = "editor.ui.action.clear";
+    internal const string ActionClose = "editor.ui.action.close";
+
+    // editor.ui.inspector.* - headings and field captions shared by both editor pages.
+    internal const string InspectorSelection = "editor.ui.inspector.selection";
+    internal const string InspectorOriginal = "editor.ui.inspector.original";
+    internal const string InspectorPosition = "editor.ui.inspector.position";
+    internal const string InspectorRotation = "editor.ui.inspector.rotation";
+    internal const string InspectorScale = "editor.ui.inspector.scale";
+    internal const string InspectorProperties = "editor.ui.inspector.properties";
+    internal const string InspectorReadOnly = "editor.ui.inspector.readonly";
+    internal const string InspectorOverlapAdditions = "editor.ui.inspector.overlap.additions";
+
     // editor.status.* - the status paragraph and the sentinels it draws.
     internal const string StatusParagraph = "editor.status.paragraph";
     internal const string StatusNone = "editor.status.none";

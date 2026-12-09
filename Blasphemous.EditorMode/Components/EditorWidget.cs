@@ -93,6 +93,7 @@ internal class EditorWidget : MonoBehaviour
     private readonly EditorLabelRegistry _labels = new();
     private readonly IEditorFontProvider _fontProvider = new EditorFontProvider();
     private ITextLabelTarget _pageLabelTarget;
+    private ITextLabelTarget _freezeLabelTarget;
     private ITextLabelTarget _recoveryMessageTarget;
     private Font _appliedFont;
     private readonly EditorLanguageRefreshState _languageRefresh = new();
@@ -164,9 +165,9 @@ internal class EditorWidget : MonoBehaviour
         _recoveryText.verticalOverflow = VerticalWrapMode.Truncate;
         _recoveryMessageTarget = new UnityTextLabelTarget(_recoveryText);
         _labels.Register(_recoveryMessageTarget, LocalizationKeys.ReportRecoveryEmpty);
-        CreateButton(
+        CreateLabelButton(
             "Recovery Close",
-            "Close",
+            LocalizationKeys.ActionClose,
             new Vector2(0f, -170f),
             () => Main.EditorMode.DismissRecoveryReport(),
             _recoveryRoot);
@@ -187,30 +188,31 @@ internal class EditorWidget : MonoBehaviour
         _candidateRoot.SetParent(_additionsPageRoot, false);
         _candidateRoot.localScale = Vector3.one;
 
-        CreateText(
+        CreateLabelText(
             "Inspector Header",
             new Vector2(150f, 108f),
             new Vector2(250f, 28f),
             18,
-            TextAnchor.MiddleLeft).text = "Inspector / Selection";
+            TextAnchor.MiddleLeft,
+            LocalizationKeys.InspectorSelection);
 
-        CreateText("Position Label", new Vector2(100f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter).text = "Position";
-        CreateText("Rotation Label", new Vector2(190f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter).text = "Rotation";
-        CreateText("Scale Label", new Vector2(280f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter).text = "Scale";
+        CreateLabelText("Position Label", new Vector2(100f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter, LocalizationKeys.InspectorPosition);
+        CreateLabelText("Rotation Label", new Vector2(190f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter, LocalizationKeys.InspectorRotation);
+        CreateLabelText("Scale Label", new Vector2(280f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter, LocalizationKeys.InspectorScale);
         _positionFields = CreateTransformFields("Position", 100f);
         _rotationFields = CreateTransformFields("Rotation", 190f);
         _scaleFields = CreateTransformFields("Scale", 280f);
-        CreateButton("Apply Transform", "Apply", new Vector2(190f, -38f), ApplyTransform);
+        CreateLabelButton("Apply Transform", LocalizationKeys.ActionApply, new Vector2(190f, -38f), ApplyTransform);
         CreatePropertiesEditor();
 
-        CreateButton("Import", "Import", new Vector2(-235f, -192f), () => Main.EditorMode.TryBeginImportCurrentRoom());
-        CreateButton("Export", "Export", new Vector2(-155f, -192f), () => Main.EditorMode.ExportCurrentRoom());
-        CreateButton("Undo", "Undo", new Vector2(-75f, -192f), () => Main.EditorMode.TryUndo());
-        CreateButton("Redo", "Redo", new Vector2(5f, -192f), () => Main.EditorMode.TryRedo());
-        CreateButton("Copy", "Copy Ctrl+C", new Vector2(85f, -192f), () => Main.EditorMode.TryCopySelected());
-        CreateButton("Paste", "Paste Ctrl+V", new Vector2(165f, -192f), () => Main.EditorMode.TryPasteAtCursor());
-        CreateButton("Delete", "Delete", new Vector2(245f, -192f), () => Main.EditorMode.TryDeleteSelected());
-        CreateButton("Lock", "Lock", new Vector2(-155f, -160f), () => Main.EditorMode.TryToggleSelectedLock());
+        CreateLabelButton("Import", LocalizationKeys.ActionImport, new Vector2(-235f, -192f), () => Main.EditorMode.TryBeginImportCurrentRoom());
+        CreateLabelButton("Export", LocalizationKeys.ActionExport, new Vector2(-155f, -192f), () => Main.EditorMode.ExportCurrentRoom());
+        CreateLabelButton("Undo", LocalizationKeys.ActionUndo, new Vector2(-75f, -192f), () => Main.EditorMode.TryUndo());
+        CreateLabelButton("Redo", LocalizationKeys.ActionRedo, new Vector2(5f, -192f), () => Main.EditorMode.TryRedo());
+        CreateLabelButton("Copy", LocalizationKeys.ActionCopy, new Vector2(85f, -192f), () => Main.EditorMode.TryCopySelected());
+        CreateLabelButton("Paste", LocalizationKeys.ActionPaste, new Vector2(165f, -192f), () => Main.EditorMode.TryPasteAtCursor());
+        CreateLabelButton("Delete", LocalizationKeys.ActionDelete, new Vector2(245f, -192f), () => Main.EditorMode.TryDeleteSelected());
+        CreateLabelButton("Lock", LocalizationKeys.ActionLock, new Vector2(-155f, -160f), () => Main.EditorMode.TryToggleSelectedLock());
         Button historyButton = CreateButton(
             "History",
             string.Empty,
@@ -219,15 +221,18 @@ internal class EditorWidget : MonoBehaviour
         _labels.Register(
             new UnityTextLabelTarget(historyButton.GetComponentInChildren<Text>()),
             LocalizationKeys.HistoryOpen);
-        CreateButton("Reset", "Reset", new Vector2(-75f, -160f), () => Main.EditorMode.TryReset());
-        CreateButton("Exit", "Exit", new Vector2(5f, -160f), () => Main.EditorMode.ExitFromUi());
-        freezeGameButtonObj = CreateButton(
+        CreateLabelButton("Reset", LocalizationKeys.ActionReset, new Vector2(-75f, -160f), () => Main.EditorMode.TryReset());
+        CreateLabelButton("Exit", LocalizationKeys.ActionExit, new Vector2(5f, -160f), () => Main.EditorMode.ExitFromUi());
+        Button freezeGameButton = CreateButton(
             "Freeze Game Button",
-            "Freeze",
+            string.Empty,
             new Vector2(85f, -160f),
-            OnFreezeGameButtonClicked).gameObject;
-        CreateButton("Pick", "Pick P", new Vector2(165f, -160f), () => Main.EditorMode.TryPickSelected());
-        CreateButton("Clear Preview", "Clear", new Vector2(245f, -160f), () => Main.EditorMode.ClearPreview());
+            OnFreezeGameButtonClicked);
+        freezeGameButtonObj = freezeGameButton.gameObject;
+        _freezeLabelTarget = new UnityTextLabelTarget(freezeGameButton.GetComponentInChildren<Text>());
+        _labels.Register(_freezeLabelTarget, LocalizationKeys.ActionFreeze);
+        CreateLabelButton("Pick", LocalizationKeys.ActionPick, new Vector2(165f, -160f), () => Main.EditorMode.TryPickSelected());
+        CreateLabelButton("Clear Preview", LocalizationKeys.ActionClear, new Vector2(245f, -160f), () => Main.EditorMode.ClearPreview());
 
         BuildOriginalPageShell();
         _originalPageRoot.gameObject.SetActive(false);
@@ -858,6 +863,14 @@ internal class EditorWidget : MonoBehaviour
         _labels.ResolveAll(localization);
     }
 
+    private static string ResolveText(string key)
+    {
+        IEditorLocalization localization = Main.EditorMode == null
+            ? null
+            : Main.EditorMode.Localization;
+        return StatusParagraphComposer.Resolve(localization, key);
+    }
+
     private void ApplyEditorFont()
     {
         Font font = _fontProvider.ResolveCurrentFont();
@@ -1484,13 +1497,15 @@ internal class EditorWidget : MonoBehaviour
         if (!hasCandidates)
             return;
 
-        CreateText(
+        CreateLabelText(
             "Overlap Candidates Header",
             new Vector2(-195f, 98f),
             new Vector2(230f, 24f),
             14,
             TextAnchor.MiddleLeft,
-            _candidateRoot).text = "Overlapping Additions";
+            LocalizationKeys.InspectorOverlapAdditions,
+            _candidateRoot);
+        ResolveLabels();
         for (int index = 0; index < candidates.Count; index++)
         {
             PlacementCandidate candidate = candidates[index];
@@ -1666,13 +1681,14 @@ internal class EditorWidget : MonoBehaviour
         _propertyRoot.SetParent(_additionsPageRoot, false);
         _propertyRoot.localScale = Vector3.one;
 
-        CreateText(
+        CreateLabelText(
             "Properties Heading",
             new Vector2(66f, -62f),
             new Vector2(80f, 16f),
             13,
             TextAnchor.MiddleLeft,
-            _propertyRoot).text = "Properties";
+            LocalizationKeys.InspectorProperties,
+            _propertyRoot);
         _propertiesWarning = CreateText(
             "Properties Warning",
             new Vector2(190f, -62f),
@@ -1692,9 +1708,9 @@ internal class EditorWidget : MonoBehaviour
             OnPropertiesTextChanged);
         _propertiesScroll.Viewport = propertiesViewport;
         _propertiesScroll.Content = propertiesContent;
-        _propertiesApplyButton = CreateButton(
+        _propertiesApplyButton = CreateLabelButton(
             "Apply Properties",
-            "Apply",
+            LocalizationKeys.ActionApply,
             new Vector2(282f, -108f),
             ApplyProperties,
             _propertyRoot);
@@ -1716,7 +1732,9 @@ internal class EditorWidget : MonoBehaviour
             SetPropertiesFieldText(properties.Text);
             ResetPropertiesScrollView(_propertiesField, _propertiesScroll);
         }
-        _propertiesWarning.text = properties.ContainsLineBreak ? "Stored CR/LF: read-only" : string.Empty;
+        _propertiesWarning.text = properties.ContainsLineBreak
+            ? ResolveText(LocalizationKeys.InspectorReadOnly)
+            : string.Empty;
         _propertiesWarning.gameObject.SetActive(properties.ContainsLineBreak);
         _propertiesApplyButton.interactable = editable;
     }
@@ -2663,8 +2681,10 @@ internal class EditorWidget : MonoBehaviour
         bool paused = UIController.instance != null
             ? UIController.instance.Paused
             : Core.Logic.IsPaused;
-        Text label = freezeGameButtonObj.GetComponentInChildren<Text>();
-        label?.text = paused ? "Resume" : "Freeze";
+        _labels.Register(
+            _freezeLabelTarget,
+            paused ? LocalizationKeys.ActionResume : LocalizationKeys.ActionFreeze);
+        ResolveLabels();
     }
 
     private sealed class PropertiesScrollViewState
