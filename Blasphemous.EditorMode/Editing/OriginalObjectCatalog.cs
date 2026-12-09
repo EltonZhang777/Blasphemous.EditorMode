@@ -441,14 +441,29 @@ internal sealed class OriginalObjectCatalog
                     out OriginalObjectIdentity identity,
                     out identityError))
             {
-                report.Warning(
-                    ReportCodes.OriginalObjectUnaddressable,
-                    snapshot.Location,
-                    !string.IsNullOrEmpty(snapshot.AddressError)
-                        ? snapshot.AddressError
-                        : snapshot.IsAddressable
-                            ? identityError
-                            : "The object cannot be represented by a Framework scene/path.");
+                if (!string.IsNullOrEmpty(snapshot.AddressError))
+                {
+                    report.Warning(
+                        ReportCodes.OriginalObjectUnaddressable,
+                        snapshot.Location,
+                        snapshot.AddressError);
+                }
+                else if (snapshot.IsAddressable)
+                {
+                    report.Warning(
+                        ReportCodes.OriginalObjectUnaddressable,
+                        snapshot.Location,
+                        identityError);
+                }
+                else
+                {
+                    report.WarningKey(
+                        ReportCodes.OriginalObjectUnaddressable,
+                        snapshot.Location,
+                        "The object cannot be represented by a Framework scene/path.",
+                        LocalizationKeys.ReportMessageObjectNotRepresentableByScenePath);
+                }
+
                 continue;
             }
 
@@ -461,10 +476,12 @@ internal sealed class OriginalObjectCatalog
                     out OriginalObjectProjection projection,
                     out resolveError))
             {
-                report.Warning(
+                report.WarningFallbackKey(
                     ReportCodes.OriginalObjectUnaddressable,
                     snapshot.Location,
-                    resolveError ?? "No current object resolves from this scene/path.");
+                    "No current object resolves from this scene/path.",
+                    LocalizationKeys.ReportMessageNoCurrentObjectResolves,
+                    resolveError);
                 continue;
             }
             if (!string.Equals(projection.ObjectKey, snapshot.ObjectKey, StringComparison.Ordinal))
@@ -996,12 +1013,21 @@ internal sealed class OriginalObjectPage
             if (!_catalog.TryGetByIdentity(identity, out OriginalObjectCatalogEntry entry)
                 || !string.Equals(entry.ObjectKey, hit.ObjectKey, StringComparison.Ordinal))
             {
-                report.Warning(
-                    ReportCodes.OriginalObjectProvenanceRejected,
-                    DescribeHit(hit),
-                    !string.IsNullOrEmpty(hit.Diagnostic)
-                        ? hit.Diagnostic
-                        : "The pointer hit is not the same object captured in the pre-mod baseline.");
+                if (!string.IsNullOrEmpty(hit.Diagnostic))
+                {
+                    report.Warning(
+                        ReportCodes.OriginalObjectProvenanceRejected,
+                        DescribeHit(hit),
+                        hit.Diagnostic);
+                }
+                else
+                {
+                    report.WarningKey(
+                        ReportCodes.OriginalObjectProvenanceRejected,
+                        DescribeHit(hit),
+                        "The pointer hit is not the same object captured in the pre-mod baseline.",
+                        LocalizationKeys.ReportMessagePointerHitDiffersBaseline);
+                }
                 continue;
             }
             if (!_catalog.IsVisible(entry))
@@ -1609,14 +1635,23 @@ internal sealed class OriginalObjectPage
             out List<FrameworkObjectData> deletions);
         if (modifications.Count + deletions.Count != 1)
         {
-            report.Error(
-                modifications.Count + deletions.Count == 0
-                    ? ReportCodes.OriginalObjectEditNotFound
-                    : ReportCodes.OriginalObjectEditConflict,
-                _selected.DisplayText,
-                modifications.Count + deletions.Count == 0
-                    ? "No pending Original Object operation targets this identity."
-                    : "The identity has an unresolved conflict and cannot be removed as one operation.");
+            if (modifications.Count + deletions.Count == 0)
+            {
+                report.ErrorKey(
+                    ReportCodes.OriginalObjectEditNotFound,
+                    _selected.DisplayText,
+                    "No pending Original Object operation targets this identity.",
+                    LocalizationKeys.ReportMessageNoPendingOriginalOperation);
+            }
+            else
+            {
+                report.ErrorKey(
+                    ReportCodes.OriginalObjectEditConflict,
+                    _selected.DisplayText,
+                    "The identity has an unresolved conflict and cannot be removed as one operation.",
+                    LocalizationKeys.ReportMessageIdentityConflictCannotRemove);
+            }
+
             return false;
         }
         FrameworkObjectData currentModification =

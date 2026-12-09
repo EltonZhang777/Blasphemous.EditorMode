@@ -85,7 +85,12 @@ internal static class P0AcceptanceGate
         }
         else
         {
-            report.Error(codeAndIdentity.Key, codeAndIdentity.Value, description + " has no passing evidence.");
+            report.ErrorKey(
+                codeAndIdentity.Key,
+                codeAndIdentity.Value,
+                description + " has no passing evidence.",
+                LocalizationKeys.ReportMessageP0CheckNoPassingEvidence,
+                description);
         }
     }
 }

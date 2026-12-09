@@ -331,10 +331,12 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
                 out gameObject,
                 out error))
             {
-                report.Error(
+                report.ErrorFallbackKey(
                     ReportCodes.OriginalObjectApplyFailed,
                     target.DisplayText,
-                    error ?? "Original Object target could not be resolved.");
+                    "Original Object target could not be resolved.",
+                    LocalizationKeys.ReportMessageOriginalTargetNotResolved,
+                    error);
                 return false;
             }
 
@@ -357,10 +359,12 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
             error = "Framework scene/path resolution failed: " + exception.Message;
         }
 
-        report.Error(
+        report.ErrorFallbackKey(
             ReportCodes.OriginalObjectApplyFailed,
             target.DisplayText,
-            error ?? "Original Object target could not be resolved.");
+            "Original Object target could not be resolved.",
+            LocalizationKeys.ReportMessageOriginalTargetNotResolved,
+            error);
         return false;
     }
 }

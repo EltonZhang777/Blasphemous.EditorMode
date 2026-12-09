@@ -69,15 +69,28 @@ internal static class OriginalObjectModifierPipeline
         {
             if (!source.TryCreate(modification.Type, out modifier, out resolutionError))
             {
-                report.Error(
-                    ReportCodes.OriginalObjectModifierUnavailable,
-                    location,
-                    !string.IsNullOrEmpty(resolutionError)
-                        ? "Modifier '" + modification.Type + "' is unavailable: "
+                if (!string.IsNullOrEmpty(resolutionError))
+                {
+                    report.ErrorKey(
+                        ReportCodes.OriginalObjectModifierUnavailable,
+                        location,
+                        "Modifier '" + modification.Type + "' is unavailable: "
                             + resolutionError
-                            + "; the Original Object modification was not applied."
-                        : "Modifier '" + modification.Type
-                            + "' is unavailable; the Original Object modification was not applied.");
+                            + "; the Original Object modification was not applied.",
+                        LocalizationKeys.ReportMessageOriginalModifierUnavailableWithReason,
+                        modification.Type,
+                        resolutionError);
+                }
+                else
+                {
+                    report.ErrorKey(
+                        ReportCodes.OriginalObjectModifierUnavailable,
+                        location,
+                        "Modifier '" + modification.Type
+                            + "' is unavailable; the Original Object modification was not applied.",
+                        LocalizationKeys.ReportMessageOriginalModifierUnavailable,
+                        modification.Type);
+                }
                 return false;
             }
         }

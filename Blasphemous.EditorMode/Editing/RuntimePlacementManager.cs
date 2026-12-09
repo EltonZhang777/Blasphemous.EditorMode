@@ -356,11 +356,13 @@ internal sealed class RuntimePlacementManager
         if (_factory is IRuntimePlacementConditionFilter conditionFilter
             && !conditionFilter.ShouldProject(placement, out string conditionReason))
         {
-            report.Warning(
+            report.WarningFallbackKey(
                 ReportCodes.ConditionUnmet,
                 id,
-                conditionReason ?? "Placement condition is not active in the current runtime.",
-                true);
+                "Placement condition is not active in the current runtime.",
+                true,
+                LocalizationKeys.ReportMessageConditionNotActiveRuntime,
+                conditionReason);
             placement = null;
             return false;
         }
@@ -484,10 +486,12 @@ internal sealed class RuntimePlacementManager
             {
                 if (!inactiveHandle.TryDestroy(out string destroyError))
                 {
-                    report.Error(
+                    report.ErrorFallbackKey(
                         ReportCodes.RuntimeClearFailed,
                         placement.Id,
-                        destroyError ?? "Inactive projection rejected cleanup.");
+                        "Inactive projection rejected cleanup.",
+                        LocalizationKeys.ReportMessageInactiveProjectionCleanupRejected,
+                        destroyError);
                     return false;
                 }
             }
@@ -496,11 +500,13 @@ internal sealed class RuntimePlacementManager
             {
                 Selected = null;
             }
-            report.Warning(
+            report.WarningFallbackKey(
                 ReportCodes.ConditionUnmet,
                 placement.Id,
-                conditionReason ?? "Placement condition is not active in the current runtime.",
-                true);
+                "Placement condition is not active in the current runtime.",
+                true,
+                LocalizationKeys.ReportMessageConditionNotActiveRuntime,
+                conditionReason);
             return true;
         }
 
@@ -514,7 +520,12 @@ internal sealed class RuntimePlacementManager
 
             if (!existing.TryApply(sessionPlacement, out string existingError))
             {
-                report.Error(ReportCodes.RuntimeApplyFailed, placement.Id, existingError ?? "Projection rejected reconciliation.");
+                report.ErrorFallbackKey(
+                    ReportCodes.RuntimeApplyFailed,
+                    placement.Id,
+                    "Projection rejected reconciliation.",
+                    LocalizationKeys.ReportMessageProjectionRejectedReconciliation,
+                    existingError);
                 return false;
             }
 
@@ -690,7 +701,12 @@ internal sealed class RuntimePlacementManager
             {
                 if (!handle.TryDestroy(out string error))
                 {
-                    report.Error(ReportCodes.RuntimeClearFailed, id, error ?? "Runtime projection rejected cleanup.");
+                    report.ErrorFallbackKey(
+                        ReportCodes.RuntimeClearFailed,
+                        id,
+                        "Runtime projection rejected cleanup.",
+                        LocalizationKeys.ReportMessageProjectionRejectedCleanup,
+                        error);
                     success = false;
                     continue;
                 }
@@ -737,7 +753,9 @@ internal sealed class RuntimePlacementManager
             id,
             handle,
             "Runtime projection rejected the transform.",
+            LocalizationKeys.ReportMessageRuntimeProjectionRejectedTransform,
             "Runtime projection threw ",
+            LocalizationKeys.ReportMessageRuntimeProjectionThrew,
             report))
         {
             return false;
@@ -807,7 +825,9 @@ internal sealed class RuntimePlacementManager
             id,
             handle,
             "Runtime projection rejected the property.",
+            LocalizationKeys.ReportMessageRuntimeProjectionRejectedProperty,
             "Runtime projection threw ",
+            LocalizationKeys.ReportMessageRuntimeProjectionThrew,
             report))
         {
             return false;
@@ -855,7 +875,9 @@ internal sealed class RuntimePlacementManager
             id,
             handle,
             "Runtime projection rejected the properties.",
+            LocalizationKeys.ReportMessageRuntimeProjectionRejectedProperties,
             "Runtime modifier threw ",
+            LocalizationKeys.ReportMessageRuntimeModifierThrew,
             report))
         {
             return false;
@@ -895,7 +917,12 @@ internal sealed class RuntimePlacementManager
 
         if (!handle.TryDestroy(out string error))
         {
-            report.Error(ReportCodes.RuntimeRemoveFailed, id, error ?? "Runtime projection rejected removal.");
+            report.ErrorFallbackKey(
+                ReportCodes.RuntimeRemoveFailed,
+                id,
+                "Runtime projection rejected removal.",
+                LocalizationKeys.ReportMessageProjectionRejectedRemoval,
+                error);
             return false;
         }
 
@@ -992,11 +1019,13 @@ internal sealed class RuntimePlacementManager
             if (_factory is IRuntimePlacementConditionFilter conditionFilter
                 && !conditionFilter.ShouldProject(target.Value, out string conditionReason))
             {
-                report.Warning(
+                report.WarningFallbackKey(
                     ReportCodes.ConditionUnmet,
                     target.Key,
-                    conditionReason ?? "Placement condition is not active in the current runtime.",
-                    true);
+                    "Placement condition is not active in the current runtime.",
+                    true,
+                    LocalizationKeys.ReportMessageConditionNotActiveRuntime,
+                    conditionReason);
                 continue;
             }
 
@@ -1024,7 +1053,12 @@ internal sealed class RuntimePlacementManager
 
                 if (!handle.TryApply(target.Value, out string error))
                 {
-                    report.Error(ReportCodes.HistoryRestoreFailed, target.Key, error ?? "Runtime projection rejected history restore.");
+                    report.ErrorFallbackKey(
+                        ReportCodes.HistoryRestoreFailed,
+                        target.Key,
+                        "Runtime projection rejected history restore.",
+                        LocalizationKeys.ReportMessageProjectionRejectedHistoryRestore,
+                        error);
                     Rollback(applied, created, destroyed, report);
                     return false;
                 }
@@ -1053,10 +1087,12 @@ internal sealed class RuntimePlacementManager
                 {
                     if (!handle.TryDestroy(out string cleanupError))
                     {
-                        report.Error(
+                        report.ErrorFallbackKey(
                             ReportCodes.HistoryRollbackFailed,
                             target.Key,
-                            cleanupError ?? "Invalid runtime projection could not be removed.");
+                            "Invalid runtime projection could not be removed.",
+                            LocalizationKeys.ReportMessageInvalidProjectionNotRemoved,
+                            cleanupError);
                     }
                 }
 
@@ -1102,7 +1138,12 @@ internal sealed class RuntimePlacementManager
 
             if (!destroySucceeded)
             {
-                report.Error(ReportCodes.HistoryRestoreFailed, id, error ?? "Runtime projection rejected removal.");
+                report.ErrorFallbackKey(
+                    ReportCodes.HistoryRestoreFailed,
+                    id,
+                    "Runtime projection rejected removal.",
+                    LocalizationKeys.ReportMessageProjectionRejectedRemoval,
+                    error);
                 if (!handle.IsAlive)
                 {
                     destroyed.Add(new KeyValuePair<string, PlacementRecord>(id, previous));
@@ -1152,10 +1193,12 @@ internal sealed class RuntimePlacementManager
             {
                 if (!change.Key.TryApply(change.Value, out string error))
                 {
-                    report.Error(
+                    report.ErrorFallbackKey(
                         ReportCodes.HistoryRollbackFailed,
                         change.Value.Id,
-                        error ?? "Runtime projection could not be restored.");
+                        "Runtime projection could not be restored.",
+                        LocalizationKeys.ReportMessageProjectionNotRestored,
+                        error);
                 }
             }
             catch (Exception exception)
@@ -1170,10 +1213,12 @@ internal sealed class RuntimePlacementManager
             {
                 if (!projection.Value.TryDestroy(out string error))
                 {
-                    report.Error(
+                    report.ErrorFallbackKey(
                         ReportCodes.HistoryRollbackFailed,
                         projection.Key,
-                        error ?? "Created runtime projection could not be removed.");
+                        "Created runtime projection could not be removed.",
+                        LocalizationKeys.ReportMessageCreatedProjectionNotRemoved,
+                        error);
                 }
             }
             catch (Exception exception)
@@ -1207,10 +1252,12 @@ internal sealed class RuntimePlacementManager
                     {
                         if (!handle.TryDestroy(out string cleanupError))
                         {
-                            report.Error(
+                            report.ErrorFallbackKey(
                                 ReportCodes.HistoryRollbackFailed,
                                 projection.Key,
-                                cleanupError ?? "Invalid restored projection could not be removed.");
+                                "Invalid restored projection could not be removed.",
+                                LocalizationKeys.ReportMessageInvalidRestoredProjectionNotRemoved,
+                                cleanupError);
                         }
                     }
                     catch (Exception exception)
@@ -1239,7 +1286,9 @@ internal sealed class RuntimePlacementManager
         string location,
         IRuntimePlacementHandle handle,
         string rejectionMessage,
+        string rejectionMessageKey,
         string exceptionMessagePrefix,
+        string exceptionMessageKey,
         ApplyReport report)
     {
         if (!_session.TryReplacePlacement(changed, report))
@@ -1254,20 +1303,25 @@ internal sealed class RuntimePlacementManager
         catch (Exception exception)
         {
             RestoreFailedPlacementMutation(before, current, handle, report);
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.RuntimeApplyFailed,
                 location,
-                exceptionMessagePrefix + exception.GetType().Name + ": " + exception.Message);
+                exceptionMessagePrefix + exception.GetType().Name + ": " + exception.Message,
+                exceptionMessageKey,
+                exception.GetType().Name,
+                exception.Message);
             return false;
         }
 
         if (!applied)
         {
             RestoreFailedPlacementMutation(before, current, handle, report);
-            report.Error(
+            report.ErrorFallbackKey(
                 ReportCodes.RuntimeApplyFailed,
                 location,
-                error ?? rejectionMessage);
+                rejectionMessage,
+                rejectionMessageKey,
+                error);
             return false;
         }
 
@@ -1304,10 +1358,12 @@ internal sealed class RuntimePlacementManager
                 return;
             }
 
-            report.Error(
+            report.ErrorFallbackKey(
                 ReportCodes.RuntimeRollbackFailed,
                 placement.Id,
-                error ?? "Runtime projection could not be restored.");
+                "Runtime projection could not be restored.",
+                LocalizationKeys.ReportMessageProjectionNotRestored,
+                error);
         }
         catch (Exception exception)
         {

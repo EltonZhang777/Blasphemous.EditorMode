@@ -348,6 +348,30 @@ internal static class LocalizationKeys
 
     internal const string ReportMessageP0TargetGameEvidencePending = "editor.report.message.p0targetgameevidencepending";
 
+    internal const string ReportMessageNoCurrentObjectResolves = "editor.report.message.nocurrentobjectresolves";
+    internal const string ReportMessageObjectNotRepresentableByScenePath = "editor.report.message.objectnotrepresentablebyscenepath";
+    internal const string ReportMessagePointerHitDiffersBaseline = "editor.report.message.pointerhitdiffersbaseline";
+    internal const string ReportMessageNoPendingOriginalOperation = "editor.report.message.nopendingoriginaloperation";
+    internal const string ReportMessageIdentityConflictCannotRemove = "editor.report.message.identityconflictcannotremove";
+    internal const string ReportMessageOriginalModifierUnavailableWithReason = "editor.report.message.originalmodifierunavailablewithreason";
+    internal const string ReportMessageConditionNotActiveRuntime = "editor.report.message.conditionnotactiveruntime";
+    internal const string ReportMessageInactiveProjectionCleanupRejected = "editor.report.message.inactiveprojectioncleanuprejected";
+    internal const string ReportMessageProjectionRejectedReconciliation = "editor.report.message.projectionrejectedreconciliation";
+    internal const string ReportMessageProjectionRejectedCleanup = "editor.report.message.projectionrejectedcleanup";
+    internal const string ReportMessageProjectionRejectedRemoval = "editor.report.message.projectionrejectedremoval";
+    internal const string ReportMessageProjectionRejectedHistoryRestore = "editor.report.message.projectionrejectedhistoryrestore";
+    internal const string ReportMessageInvalidProjectionNotRemoved = "editor.report.message.invalidprojectionnotremoved";
+    internal const string ReportMessageProjectionNotRestored = "editor.report.message.projectionnotrestored";
+    internal const string ReportMessageCreatedProjectionNotRemoved = "editor.report.message.createdprojectionnotremoved";
+    internal const string ReportMessageInvalidRestoredProjectionNotRemoved = "editor.report.message.invalidrestoredprojectionnotremoved";
+    internal const string ReportMessageOriginalTargetNotResolved = "editor.report.message.originaltargetnotresolved";
+    internal const string ReportMessageP0CheckNoPassingEvidence = "editor.report.message.p0checknopassingevidence";
+    internal const string ReportMessageRuntimeProjectionRejectedTransform = "editor.report.message.runtimeprojectionrejectedtransform";
+    internal const string ReportMessageRuntimeProjectionRejectedProperty = "editor.report.message.runtimeprojectionrejectedproperty";
+    internal const string ReportMessageRuntimeProjectionRejectedProperties = "editor.report.message.runtimeprojectionrejectedproperties";
+    internal const string ReportMessageRuntimeProjectionThrew = "editor.report.message.runtimeprojectionthrew";
+    internal const string ReportMessageRuntimeModifierThrew = "editor.report.message.runtimemodifierthrew";
+
     // editor.history.* - reserved for the history panel.
     internal const string HistoryTitle = "editor.history.title";
     internal const string HistoryUndo = "editor.history.undo";

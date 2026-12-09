@@ -188,6 +188,88 @@ internal sealed class ApplyReport
         Add(ApplySeverity.Error, code, location, message, skipped, messageKey, messageArguments);
     }
 
+    /// <summary>
+    /// Adds a warning whose body is a keyed editor sentence only when the runtime supplied no
+    /// diagnostic of its own.
+    /// </summary>
+    /// <remarks>
+    /// A runtime diagnostic is data from another component, so it stays exactly as produced. The
+    /// editor-authored fallback is prose and resolves from <paramref name="messageKey"/> at render
+    /// time; the English <paramref name="message"/> remains the log text.
+    /// </remarks>
+    internal void WarningFallbackKey(
+        string code,
+        string location,
+        string message,
+        string messageKey,
+        string runtimeMessage)
+    {
+        if (string.IsNullOrEmpty(runtimeMessage))
+        {
+            WarningKey(code, location, message, messageKey);
+        }
+        else
+        {
+            Warning(code, location, runtimeMessage);
+        }
+    }
+
+    /// <summary>Adds an error whose body is a keyed editor sentence only when runtime text is absent.</summary>
+    internal void ErrorFallbackKey(
+        string code,
+        string location,
+        string message,
+        string messageKey,
+        string runtimeMessage)
+    {
+        if (string.IsNullOrEmpty(runtimeMessage))
+        {
+            ErrorKey(code, location, message, messageKey);
+        }
+        else
+        {
+            Error(code, location, runtimeMessage);
+        }
+    }
+
+    /// <summary>Adds a warning with an explicit skipped flag and a keyed editor fallback.</summary>
+    internal void WarningFallbackKey(
+        string code,
+        string location,
+        string message,
+        bool skipped,
+        string messageKey,
+        string runtimeMessage)
+    {
+        if (string.IsNullOrEmpty(runtimeMessage))
+        {
+            WarningKey(code, location, message, skipped, messageKey);
+        }
+        else
+        {
+            Warning(code, location, runtimeMessage, skipped);
+        }
+    }
+
+    /// <summary>Adds an error with an explicit skipped flag and a keyed editor fallback.</summary>
+    internal void ErrorFallbackKey(
+        string code,
+        string location,
+        string message,
+        bool skipped,
+        string messageKey,
+        string runtimeMessage)
+    {
+        if (string.IsNullOrEmpty(runtimeMessage))
+        {
+            ErrorKey(code, location, message, skipped, messageKey);
+        }
+        else
+        {
+            Error(code, location, runtimeMessage, skipped);
+        }
+    }
+
     internal void MergeFrameworkDiagnostics(IEnumerable<FrameworkDiagnostic> diagnostics)
     {
         foreach (FrameworkDiagnostic diagnostic in diagnostics ?? [])
