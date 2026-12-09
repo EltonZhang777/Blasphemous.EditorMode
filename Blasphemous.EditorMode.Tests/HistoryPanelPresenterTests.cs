@@ -147,6 +147,22 @@ public sealed class HistoryPanelPresenterTests
     }
 
     [Fact]
+    public void Unknown_command_name_draws_the_generic_label_rather_than_echoing_it()
+    {
+        string[] commandNames = [null, string.Empty, "an-unknown-recorded-name"];
+        DictionaryLocalization localization = new(EnglishText);
+
+        foreach (string commandName in commandNames)
+        {
+            HistoryPanelRow row = new(1, commandName, HistoryPanelPresenter.Classify(commandName), false);
+            string label = HistoryPanelPresenter.ComposeRowLabel(localization, row);
+
+            Assert.Equal("1. Unknown edit", label);
+            Assert.NotEqual("1. " + (commandName ?? string.Empty), label);
+        }
+    }
+
+    [Fact]
     public void Row_label_draws_the_resolved_step_text_behind_the_positional_number()
     {
         HistoryPanelRow row = new(3, "place", HistoryStepKind.Place, isCurrent: false);
@@ -176,6 +192,9 @@ public sealed class HistoryPanelPresenterTests
         Assert.True(result.Length <= 14, result);
         Assert.True(result.EndsWith("…", StringComparison.Ordinal), result);
         Assert.True(result.StartsWith("12.", StringComparison.Ordinal), result);
+        Assert.True(
+            label.StartsWith(result.Substring(0, result.Length - 1), StringComparison.Ordinal),
+            result);
     }
 
     [Fact]
@@ -243,6 +262,8 @@ public sealed class HistoryPanelPresenterTests
             2);
 
         Assert.Equal(new[] { 1, 2, 3 }, rows.Select(row => row.Position));
+        Assert.Equal(1, rows[0].Position);
+        Assert.NotEqual(rows[0].Position, rows[1].Position);
         Assert.All(rows, row => Assert.Equal(HistoryStepKind.Place, row.Kind));
         Assert.Equal(new[] { false, true, false }, rows.Select(row => row.IsCurrent));
     }
