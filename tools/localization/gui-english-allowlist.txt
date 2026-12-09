@@ -21,6 +21,7 @@
 #     that is only whitespace or contains a control character stays on one line.
 
 file: Blasphemous.EditorMode/Components/EditorFontProvider.cs
+# Font family, resource, language, and diagnostic log names; never a rendered caption.
 Blasphemous
 Arial
 Microsoft YaHei
@@ -48,6 +49,7 @@ game's own font.
 The game's own Chinese font could not be resolved:\u0020
 
 file: Blasphemous.EditorMode/Components/EditorFontSelectionPolicy.cs
+# Diagnostic text and the Chinese coverage sample; never a rendered caption.
 撤销检查诊断详情重叠兼容剪贴板鼠标筛选注册
 zh
 No font candidate covers the Chinese editor sample; falling back to the game's own font '
@@ -201,18 +203,22 @@ Remove Original Object Edit
 …
 
 file: Blasphemous.EditorMode/Components/RawPropertiesText.cs
+# Line-break separators, not prose.
 \r\n
 \n
 \r
 
 file: Blasphemous.EditorMode/Components/SpriteStorage.cs
+# Cursor sprite resource name.
 cursor.png
 
 file: Blasphemous.EditorMode/Components/TransformInspectorValues.cs
+# Axis token and a validation message, never a caption.
 R
 Transform values must be finite numbers.
 
 file: Blasphemous.EditorMode/Content/CreatorCatalogActionRouter.cs
+# Sentinels, report locations, and report diagnostic text, not widget captions.
 \u0020
 none
 $
@@ -223,12 +229,14 @@ Preview follows the pointer through the level view; Clear removes it. It is not 
 place
 
 file: Blasphemous.EditorMode/Content/CreatorCatalogController.cs
+# Composition separators, not prose.
 \n
 {
 }
 \u0020|\u0020
 
 file: Blasphemous.EditorMode/Diagnostics/ApplyReport.cs
+# Report codes, status tokens, and framework/diagnostic composition, not captions.
 failed
 partial
 passed
@@ -250,6 +258,7 @@ Duplicate object id
 Unknown
 
 file: Blasphemous.EditorMode/Diagnostics/ApplyReportStatusText.cs
+# Report formatting separators, not prose.
 \n
 \n…
 \u0020…
@@ -258,18 +267,22 @@ file: Blasphemous.EditorMode/Diagnostics/ApplyReportStatusText.cs
 \u0020x
 
 file: Blasphemous.EditorMode/Diagnostics/ApplyReportSurface.cs
+# Report surface formatting, not prose.
 [
 ]\u0020
 [{0}] {1} {2}: {3}
 
 file: Blasphemous.EditorMode/Diagnostics/EditorFlowRecovery.cs
+# Recovery diagnostic text, not a caption.
 Operation failed; attempting safe state recovery.
 Operation failed; safe editor state was restored.
 Recovery failed; editor state was reduced to RoomLoaded.
 
 file: Blasphemous.EditorMode/Diagnostics/StatusParagraphComposer.cs
+# Domain sentinels compared, never drawn.
 none
 empty
 
 file: Blasphemous.EditorMode/Editing/EditStepJumpRouter.cs
+# Report step name carried by diagnostics, not a widget caption.
 Jump to edit step
