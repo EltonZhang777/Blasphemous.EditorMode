@@ -74,6 +74,8 @@ internal static class LocalizationKeys
     internal const string ActionPick = "editor.ui.action.pick";
     internal const string ActionClear = "editor.ui.action.clear";
     internal const string ActionClose = "editor.ui.action.close";
+    internal const string ActionSelect = "editor.ui.action.select";
+    internal const string ActionKeep = "editor.ui.action.keep";
 
     // editor.ui.inspector.* - headings and field captions shared by both editor pages.
     internal const string InspectorSelection = "editor.ui.inspector.selection";
@@ -84,6 +86,33 @@ internal static class LocalizationKeys
     internal const string InspectorProperties = "editor.ui.inspector.properties";
     internal const string InspectorReadOnly = "editor.ui.inspector.readonly";
     internal const string InspectorOverlapAdditions = "editor.ui.inspector.overlap.additions";
+
+    // editor.ui.original.* - the Original Objects page chrome, inspector, and operation rows.
+    internal const string OriginalTitle = "editor.ui.original.title";
+    internal const string OriginalCandidatesHeader = "editor.ui.original.candidates.header";
+    internal const string OriginalOperationsHeader = "editor.ui.original.operations.header";
+    internal const string OriginalOperationsEmpty = "editor.ui.original.operations.empty";
+    internal const string OriginalInspectorEmpty = "editor.ui.original.inspector.empty";
+    internal const string OriginalInspectorSummary = "editor.ui.original.inspector.summary";
+    internal const string OriginalActiveYes = "editor.ui.original.active.yes";
+    internal const string OriginalActiveNo = "editor.ui.original.active.no";
+    internal const string OriginalActiveTargeted = "editor.ui.original.active.targeted";
+    internal const string OriginalEditConflict = "editor.ui.original.edit.conflict";
+    internal const string OriginalEditDeletion = "editor.ui.original.edit.deletion";
+    internal const string OriginalEditBaseline = "editor.ui.original.edit.baseline";
+    internal const string OriginalEditModification = "editor.ui.original.edit.modification";
+    internal const string OriginalApplyModify = "editor.ui.original.apply";
+    internal const string OriginalRemoveEdit = "editor.ui.original.remove";
+    internal const string OriginalOperationModify = "editor.ui.original.operation.modify";
+    internal const string OriginalOperationDelete = "editor.ui.original.operation.delete";
+    internal const string OriginalOperationImported = "editor.ui.original.operation.imported";
+    internal const string OriginalOperationPending = "editor.ui.original.operation.pending";
+    internal const string OriginalOperationUnknown = "editor.ui.original.operation.unknown";
+    internal const string OriginalOperationLocatable = "editor.ui.original.operation.locatable";
+    internal const string OriginalOperationUnlocatable = "editor.ui.original.operation.unlocatable";
+    internal const string OriginalOperationConflict = "editor.ui.original.operation.conflict";
+    internal const string OriginalOperationType = "editor.ui.original.operation.type";
+    internal const string OriginalOperationId = "editor.ui.original.operation.id";
 
     // editor.status.* - the status paragraph and the sentinels it draws.
     internal const string StatusParagraph = "editor.status.paragraph";

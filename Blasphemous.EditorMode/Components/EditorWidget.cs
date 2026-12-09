@@ -754,7 +754,10 @@ internal class EditorWidget : MonoBehaviour
 
         if (editor.CreatorCatalog != null
             && (!_catalogBuilt || !ReferenceEquals(_catalogController, editor.CreatorCatalog)))
+        {
             BuildCatalog(editor.CreatorCatalog);
+            ResolveLabels();
+        }
         if (_catalogBuilt)
             RefreshCatalog();
 
@@ -1300,15 +1303,20 @@ internal class EditorWidget : MonoBehaviour
 
         if (_originalInspectorText != null)
         {
+            IEditorLocalization localization = editor.Localization;
             _originalInspectorText.text = page?.Selected == null
-                ? "No Original Object selected.\nUse P or click an object in the room.\nMultiple overlaps require a row click."
-                : string.Format(
-                    "Identity: {0}\nActive at baseline: {1}   Active now: {2}\nRuntime key: {3}\nEdit: {4}",
+                ? StatusParagraphComposer.Resolve(
+                    localization,
+                    LocalizationKeys.OriginalInspectorEmpty)
+                : StatusParagraphComposer.Format(
+                    StatusParagraphComposer.Resolve(
+                        localization,
+                        LocalizationKeys.OriginalInspectorSummary),
                     page.Selected.DisplayText,
-                    page.Selected.IsActive ? "yes" : "no (targeted)",
-                    page.SelectedIsRuntimeActive ? "yes" : "no",
+                    ActiveStateText(localization, page.Selected.IsActive, true),
+                    ActiveStateText(localization, page.SelectedIsRuntimeActive, false),
                     page.Selected.ObjectKey,
-                    FormatOriginalEditState(page));
+                    FormatOriginalEditState(localization, page));
         }
 
         SetOriginalTransformFields(page);
@@ -1317,17 +1325,48 @@ internal class EditorWidget : MonoBehaviour
         BuildOriginalCandidates(page);
     }
 
-    private static string FormatOriginalEditState(OriginalObjectPage page)
+    private static string ActiveStateText(
+        IEditorLocalization localization,
+        bool active,
+        bool targetedWhenInactive)
+    {
+        if (active)
+            return StatusParagraphComposer.Resolve(localization, LocalizationKeys.OriginalActiveYes);
+
+        return StatusParagraphComposer.Resolve(
+            localization,
+            targetedWhenInactive
+                ? LocalizationKeys.OriginalActiveTargeted
+                : LocalizationKeys.OriginalActiveNo);
+    }
+
+    private static string FormatOriginalEditState(
+        IEditorLocalization localization,
+        OriginalObjectPage page)
     {
         if (page.SelectedHasConflict)
-            return "conflict; resolve duplicate imported operations";
+        {
+            return StatusParagraphComposer.Resolve(
+                localization,
+                LocalizationKeys.OriginalEditConflict);
+        }
+
         if (page.SelectedHasDeletion)
-            return "deletion preview";
+        {
+            return StatusParagraphComposer.Resolve(
+                localization,
+                LocalizationKeys.OriginalEditDeletion);
+        }
 
         FrameworkObjectData modification = page.SelectedModification;
         return modification == null
-            ? "baseline; Apply Modify creates a pending transform edit"
-            : "modification " + modification.Type + " / " + modification.Id;
+            ? StatusParagraphComposer.Resolve(localization, LocalizationKeys.OriginalEditBaseline)
+            : StatusParagraphComposer.Format(
+                StatusParagraphComposer.Resolve(
+                    localization,
+                    LocalizationKeys.OriginalEditModification),
+                modification.Type,
+                modification.Id);
     }
 
     private void BuildOriginalCandidates(OriginalObjectPage page)
@@ -1381,14 +1420,14 @@ internal class EditorWidget : MonoBehaviour
 
         if (page == null || page.Operations.Count == 0)
         {
-            Text empty = CreateText(
+            Text empty = CreateLabelText(
                 "Original Operations Empty",
                 Vector2.zero,
                 new Vector2(240f, 44f),
                 10,
                 TextAnchor.UpperLeft,
+                LocalizationKeys.OriginalOperationsEmpty,
                 _originalOperationsRoot);
-            empty.text = "No imported or pending modifications/deletions.";
             ConfigureTopAnchored(
                 empty.rectTransform,
                 new Vector2(0f, -4f),
@@ -1398,9 +1437,13 @@ internal class EditorWidget : MonoBehaviour
                 _originalOperationsScroll,
                 _originalOperationsScroll?.viewport,
                 132f);
+            ResolveLabels();
             return;
         }
 
+        IEditorLocalization localization = Main.EditorMode == null
+            ? null
+            : Main.EditorMode.Localization;
         const float rowHeight = 56f;
         for (int index = 0; index < page.Operations.Count; index++)
         {
@@ -1416,7 +1459,7 @@ internal class EditorWidget : MonoBehaviour
                 9,
                 TextAnchor.UpperLeft,
                 _originalOperationsRoot);
-            rowText.text = FormatOriginalOperation(operation);
+            rowText.text = FormatOriginalOperation(localization, operation);
             ConfigureTopAnchored(
                 rowText.rectTransform,
                 new Vector2(textX, y),
@@ -1425,9 +1468,9 @@ internal class EditorWidget : MonoBehaviour
             if (!operation.IsLocatable)
                 continue;
 
-            Button select = CreateButton(
+            Button select = CreateLabelButton(
                 "Select Original Operation " + index,
-                "Select",
+                LocalizationKeys.ActionSelect,
                 Vector2.zero,
                 () => Main.EditorMode.TrySelectOriginal(operation.DisplayIdentity),
                 _originalOperationsRoot);
@@ -1438,9 +1481,9 @@ internal class EditorWidget : MonoBehaviour
             if (!showKeep)
                 continue;
 
-            Button keep = CreateButton(
+            Button keep = CreateLabelButton(
                 "Resolve Original Conflict " + index,
-                "Keep",
+                LocalizationKeys.ActionKeep,
                 Vector2.zero,
                 () => Main.EditorMode.TryResolveOriginalConflict(operation),
                 _originalOperationsRoot);
@@ -1450,6 +1493,7 @@ internal class EditorWidget : MonoBehaviour
                 new Vector2(50f, 22f));
         }
 
+        ResolveLabels();
         SetScrollContentHeight(
             _originalOperationsRoot,
             _originalOperationsScroll,
@@ -1457,20 +1501,56 @@ internal class EditorWidget : MonoBehaviour
             8f + (page.Operations.Count * rowHeight));
     }
 
-    private static string FormatOriginalOperation(OriginalObjectOperation operation)
+    private static string FormatOriginalOperation(
+        IEditorLocalization localization,
+        OriginalObjectOperation operation)
     {
+        string kind = StatusParagraphComposer.Resolve(
+            localization,
+            operation.Kind == OriginalObjectOperationKind.Modification
+                ? LocalizationKeys.OriginalOperationModify
+                : LocalizationKeys.OriginalOperationDelete);
+        string state = StatusParagraphComposer.Resolve(
+            localization,
+            operation.IsImported
+                ? LocalizationKeys.OriginalOperationImported
+                : operation.IsPending
+                    ? LocalizationKeys.OriginalOperationPending
+                    : LocalizationKeys.OriginalOperationUnknown);
+        string locatable = StatusParagraphComposer.Resolve(
+            localization,
+            operation.IsLocatable
+                ? LocalizationKeys.OriginalOperationLocatable
+                : LocalizationKeys.OriginalOperationUnlocatable);
+        string conflict = operation.HasConflict
+            ? " " + StatusParagraphComposer.Resolve(
+                localization,
+                LocalizationKeys.OriginalOperationConflict)
+            : string.Empty;
+
         StringBuilder text = new();
-        text.Append(operation.Kind == OriginalObjectOperationKind.Modification ? "MODIFY " : "DELETE ")
+        text.Append(kind)
+            .Append(' ')
             .Append(operation.Source)
-            .Append(operation.IsImported ? " [imported]" : operation.IsPending ? " [pending]" : " [unknown status]")
-            .Append(operation.IsLocatable ? " [LOCATABLE]" : " [UNLOCATABLE]")
-            .Append(operation.HasConflict ? " [CONFLICT]" : string.Empty)
+            .Append(' ')
+            .Append(state)
+            .Append(' ')
+            .Append(locatable)
+            .Append(conflict)
             .Append('\n')
             .Append(operation.DisplayIdentity);
         if (!string.IsNullOrEmpty(operation.Type))
-            text.Append(" type=").Append(operation.Type);
+        {
+            text.Append(' ').Append(StatusParagraphComposer.Format(
+                StatusParagraphComposer.Resolve(localization, LocalizationKeys.OriginalOperationType),
+                operation.Type));
+        }
         if (!string.IsNullOrEmpty(operation.Id))
-            text.Append(" id=").Append(operation.Id);
+        {
+            text.Append(' ').Append(StatusParagraphComposer.Format(
+                StatusParagraphComposer.Resolve(localization, LocalizationKeys.OriginalOperationId),
+                operation.Id));
+        }
         return text.ToString();
     }
 
@@ -1760,7 +1840,7 @@ internal class EditorWidget : MonoBehaviour
             ResetPropertiesScrollView(_originalPropertiesField, _originalPropertiesScroll);
         }
         _originalPropertiesWarning.text = properties.ContainsLineBreak
-            ? "Stored CR/LF: read-only"
+            ? ResolveText(LocalizationKeys.InspectorReadOnly)
             : string.Empty;
         _originalPropertiesWarning.gameObject.SetActive(properties.ContainsLineBreak);
         _originalPropertiesApplyButton.interactable = editable;
@@ -2111,20 +2191,22 @@ internal class EditorWidget : MonoBehaviour
 
     private void BuildOriginalPageShell()
     {
-        CreateText(
+        CreateLabelText(
             "Original Objects Header",
             new Vector2(-195f, 108f),
             new Vector2(230f, 28f),
             18,
             TextAnchor.MiddleLeft,
-            _originalPageRoot).text = "Original Objects";
-        CreateText(
+            LocalizationKeys.OriginalTitle,
+            _originalPageRoot);
+        CreateLabelText(
             "Original Inspector Header",
             new Vector2(150f, 108f),
             new Vector2(250f, 28f),
             18,
             TextAnchor.MiddleLeft,
-            _originalPageRoot).text = "Inspector / Original Object";
+            LocalizationKeys.InspectorOriginal,
+            _originalPageRoot);
         _originalStatusText = CreateText(
             "Original Objects Status",
             new Vector2(0f, 148f),
@@ -2140,51 +2222,55 @@ internal class EditorWidget : MonoBehaviour
             10,
             TextAnchor.UpperLeft,
             _originalPageRoot);
-        CreateText(
+        CreateLabelText(
             "Original Position Label",
             new Vector2(90f, 37f),
             new Vector2(64f, 18f),
             10,
             TextAnchor.MiddleCenter,
-            _originalPageRoot).text = "Position";
-        CreateText(
+            LocalizationKeys.InspectorPosition,
+            _originalPageRoot);
+        CreateLabelText(
             "Original Rotation Label",
             new Vector2(165f, 37f),
             new Vector2(64f, 18f),
             10,
             TextAnchor.MiddleCenter,
-            _originalPageRoot).text = "Rotation";
-        CreateText(
+            LocalizationKeys.InspectorRotation,
+            _originalPageRoot);
+        CreateLabelText(
             "Original Scale Label",
             new Vector2(240f, 37f),
             new Vector2(64f, 18f),
             10,
             TextAnchor.MiddleCenter,
-            _originalPageRoot).text = "Scale";
+            LocalizationKeys.InspectorScale,
+            _originalPageRoot);
         _originalPositionFields = CreateOriginalTransformFields("Original Position", 90f);
         _originalRotationFields = CreateOriginalTransformFields("Original Rotation", 165f);
         _originalScaleFields = CreateOriginalTransformFields("Original Scale", 240f);
-        Button apply = CreateButton(
+        Button apply = CreateLabelButton(
             "Apply Original Modification",
-            "Apply Modify",
+            LocalizationKeys.OriginalApplyModify,
             new Vector2(112f, -56f),
             ApplyTransform,
             _originalPageRoot);
         apply.GetComponent<RectTransform>().sizeDelta = new Vector2(110f, 26f);
-        Button remove = CreateButton(
+        Button remove = CreateLabelButton(
             "Remove Original Edit",
-            "Remove Edit",
+            LocalizationKeys.OriginalRemoveEdit,
             new Vector2(238f, -56f),
             () => Main.EditorMode.TryRemoveSelectedOriginalEdit(),
             _originalPageRoot);
         remove.GetComponent<RectTransform>().sizeDelta = new Vector2(86f, 26f);
-        CreateText(
+        CreateLabelText(
             "Original Properties Heading",
             new Vector2(95f, -76f),
             new Vector2(90f, 10f),
             11,
             TextAnchor.MiddleLeft,
-            _originalPageRoot).text = "Properties";
+            LocalizationKeys.InspectorProperties,
+            _originalPageRoot);
         _originalPropertiesWarning = CreateText(
             "Original Properties Warning",
             new Vector2(225f, -76f),
@@ -2204,21 +2290,22 @@ internal class EditorWidget : MonoBehaviour
             OnOriginalPropertiesTextChanged);
         _originalPropertiesScroll.Viewport = originalPropertiesViewport;
         _originalPropertiesScroll.Content = originalPropertiesContent;
-        _originalPropertiesApplyButton = CreateButton(
+        _originalPropertiesApplyButton = CreateLabelButton(
             "Apply Original Properties",
-            "Apply",
+            LocalizationKeys.ActionApply,
             new Vector2(262f, -105f),
             ApplyOriginalProperties,
             _originalPageRoot);
         _originalPropertiesApplyButton.GetComponent<RectTransform>().sizeDelta = new Vector2(54f, 40f);
         _originalPropertiesApplyButton.interactable = false;
-        CreateText(
+        CreateLabelText(
             "Original Candidate Header",
             new Vector2(-190f, 86f),
             new Vector2(250f, 22f),
             13,
             TextAnchor.MiddleLeft,
-            _originalPageRoot).text = "Overlapping Original Objects — choose a row";
+            LocalizationKeys.OriginalCandidatesHeader,
+            _originalPageRoot);
         _originalCandidateRoot = CreateScrollView(
             "Original Candidates",
             _originalPageRoot,
@@ -2226,13 +2313,14 @@ internal class EditorWidget : MonoBehaviour
             new Vector2(250f, 190f),
             out _originalCandidateScroll);
         _originalCandidateScroll.gameObject.SetActive(false);
-        CreateText(
+        CreateLabelText(
             "Original Operations Header",
             new Vector2(165f, -135f),
             new Vector2(250f, 12f),
             10,
             TextAnchor.MiddleLeft,
-            _originalPageRoot).text = "Imported / pending operations — select a row";
+            LocalizationKeys.OriginalOperationsHeader,
+            _originalPageRoot);
         _originalOperationsRoot = CreateScrollView(
             "Original Operations",
             _originalPageRoot,
@@ -2250,45 +2338,45 @@ internal class EditorWidget : MonoBehaviour
         _labels.Register(
             new UnityTextLabelTarget(originalHistoryButton.GetComponentInChildren<Text>()),
             LocalizationKeys.HistoryOpen);
-        CreateButton(
+        CreateLabelButton(
             "Original Import",
-            "Import",
+            LocalizationKeys.ActionImport,
             new Vector2(-228f, -190f),
             () => Main.EditorMode.TryBeginImportCurrentRoom(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Export",
-            "Export",
+            LocalizationKeys.ActionExport,
             new Vector2(-152f, -190f),
             () => Main.EditorMode.ExportCurrentRoom(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Undo",
-            "Undo",
+            LocalizationKeys.ActionUndo,
             new Vector2(-76f, -190f),
             () => Main.EditorMode.TryUndo(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Redo",
-            "Redo",
+            LocalizationKeys.ActionRedo,
             new Vector2(0f, -190f),
             () => Main.EditorMode.TryRedo(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Delete",
-            "Delete",
+            LocalizationKeys.ActionDelete,
             new Vector2(76f, -190f),
             () => Main.EditorMode.TryDeleteSelectedOriginal(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Reset",
-            "Reset",
+            LocalizationKeys.ActionReset,
             new Vector2(152f, -190f),
             () => Main.EditorMode.TryReset(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Exit",
-            "Exit",
+            LocalizationKeys.ActionExit,
             new Vector2(228f, -190f),
             () => Main.EditorMode.ExitFromUi(),
             _originalPageRoot);

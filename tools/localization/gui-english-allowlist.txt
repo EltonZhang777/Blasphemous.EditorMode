@@ -59,6 +59,7 @@ Font '
 :\u0020
 
 file: Blasphemous.EditorMode/Components/EditorWidget.cs
+# GameObject/debug object names: these label hierarchy objects, never rendered text.
 Additions Page
 Original Objects Page
 Page Toggle
@@ -72,13 +73,9 @@ Catalog
 Overlap Candidates
 Inspector Header
 Position Label
-Position
 Rotation Label
-Rotation
 Scale Label
-Scale
 Apply Transform
-Apply
 Import
 Export
 Undo
@@ -93,62 +90,24 @@ Exit
 Freeze Game Button
 Pick
 Clear Preview
-PickPlacement
-SelectPlacement
-PlacePreview
-LeftControl
-RightControl
-CopyPlacement
-PastePlacement
-\n\n
 History Page
 History Header
 History Close
 History Marker
 History Steps
 History Step\u0020
-\u0020
-No Original Object selected.\nUse P or click an object in the room.\nMultiple overlaps require a row click.
-Identity: {0}\nActive at baseline: {1}   Active now: {2}\nRuntime key: {3}\nEdit: {4}
-yes
-no (targeted)
-no
-conflict; resolve duplicate imported operations
-deletion preview
-baseline; Apply Modify creates a pending transform edit
-modification\u0020
-\u0020/\u0020
 Original Candidate\u0020
 Original Operations Empty
-No imported or pending modifications/deletions.
 Original Operation\u0020
 Select Original Operation\u0020
-Select
 Resolve Original Conflict\u0020
-Keep
-MODIFY\u0020
-DELETE\u0020
-\u0020[imported]
-\u0020[pending]
-\u0020[unknown status]
-\u0020[LOCATABLE]
-\u0020[UNLOCATABLE]
-\u0020[CONFLICT]
-\u0020type=
-\u0020id=
 Overlap Candidates Header
 Candidate\u0020
-\n
-X
-Y
-Z
 Properties Section
 Properties Heading
-Properties
 Properties Warning
 Properties Field
 Apply Properties
-Stored CR/LF: read-only
 UI
 Viewport
 Content
@@ -162,9 +121,7 @@ Catalog Details
 Catalog Preview
 Catalog Place
 Original Objects Header
-Original Objects
 Original Inspector Header
-Inspector / Original Object
 Original Objects Status
 Original Inspector
 Original Position Label
@@ -174,18 +131,14 @@ Original Position
 Original Rotation
 Original Scale
 Apply Original Modification
-Apply Modify
 Remove Original Edit
-Remove Edit
 Original Properties Heading
 Original Properties Warning
 Original Properties Field
 Apply Original Properties
 Original Candidate Header
-Overlapping Original Objects — choose a row
 Original Candidates
 Original Operations Header
-Imported / pending operations — select a row
 Original Operations
 Original History
 Original Import
@@ -198,13 +151,35 @@ Original Exit
 \u0020Viewport
 \u0020Content
 Editor Mode Event System
-Editor Mode is using the Unity StandaloneInputModule for pointer input (previous module: {0}).
-none
 Label
-Arial.ttf
-Resuming game...
+# Transform field group names, reused as GameObject name fragments rather than as text.
+Position
+Rotation
+Scale
+# Unity input axis and pointer-control names, never visible text.
+PickPlacement
+SelectPlacement
+PlacePreview
+LeftControl
+RightControl
+CopyPlacement
+PastePlacement
+# Composition separators and single-character layout values, not prose.
+\n\n
+\u0020
+\n
+X
+Y
+Z
+# The previous input module name is logged as data; it is never a caption.
+none
+# Diagnostic log and out-parameter error text, never a rendered caption.
+Editor Mode is using the Unity StandaloneInputModule for pointer input (previous module: {0}).
 Editor Mode is unavailable while resuming gameplay.
+Resuming game...
 Pausing game...
+# Runtime font resource name.
+Arial.ttf
 
 file: Blasphemous.EditorMode/Components/HistoryPanelPresenter.cs
 # Identity tokens: compared by HistoryPanelPresenter.Classify and never drawn.

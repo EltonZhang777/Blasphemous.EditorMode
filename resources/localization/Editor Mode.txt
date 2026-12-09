@@ -58,6 +58,8 @@ editor.ui.action.resume: Resume
 editor.ui.action.pick: Pick P
 editor.ui.action.clear: Clear
 editor.ui.action.close: Close
+editor.ui.action.select: Select
+editor.ui.action.keep: Keep
 
 editor.ui.inspector.selection: Inspector / Selection
 editor.ui.inspector.original: Inspector / Original Object
@@ -67,6 +69,32 @@ editor.ui.inspector.scale: Scale
 editor.ui.inspector.properties: Properties
 editor.ui.inspector.readonly: Stored CR/LF: read-only
 editor.ui.inspector.overlap.additions: Overlapping Additions
+
+editor.ui.original.title: Original Objects
+editor.ui.original.candidates.header: Overlapping Original Objects — choose a row
+editor.ui.original.operations.header: Imported / pending operations — select a row
+editor.ui.original.operations.empty: No imported or pending modifications/deletions.
+editor.ui.original.inspector.empty: No Original Object selected.\nUse P or click an object in the room.\nMultiple overlaps require a row click.
+editor.ui.original.inspector.summary: Identity: {0}\nActive at baseline: {1}   Active now: {2}\nRuntime key: {3}\nEdit: {4}
+editor.ui.original.active.yes: yes
+editor.ui.original.active.no: no
+editor.ui.original.active.targeted: no (targeted)
+editor.ui.original.edit.conflict: conflict; resolve duplicate imported operations
+editor.ui.original.edit.deletion: deletion preview
+editor.ui.original.edit.baseline: baseline; Apply Modify creates a pending transform edit
+editor.ui.original.edit.modification: modification {0} / {1}
+editor.ui.original.apply: Apply Modify
+editor.ui.original.remove: Remove Edit
+editor.ui.original.operation.modify: MODIFY
+editor.ui.original.operation.delete: DELETE
+editor.ui.original.operation.imported: [imported]
+editor.ui.original.operation.pending: [pending]
+editor.ui.original.operation.unknown: [unknown status]
+editor.ui.original.operation.locatable: [LOCATABLE]
+editor.ui.original.operation.unlocatable: [UNLOCATABLE]
+editor.ui.original.operation.conflict: [CONFLICT]
+editor.ui.original.operation.type: type={0}
+editor.ui.original.operation.id: id={0}
 
 editor.status.paragraph: Room: {0}   Session: {1}\nSelected: {2}   Locked: {3}   Dependencies: {4}   Preview: {5}\nClipboard: {6}   Last: {7}
 editor.status.none: <none>
@@ -181,6 +209,8 @@ editor.ui.action.resume: 恢复
 editor.ui.action.pick: 拾取 P
 editor.ui.action.clear: 清除
 editor.ui.action.close: 关闭
+editor.ui.action.select: 选择
+editor.ui.action.keep: 保留
 
 editor.ui.inspector.selection: 检查器 / 选择
 editor.ui.inspector.original: 检查器 / 原始对象
@@ -190,6 +220,32 @@ editor.ui.inspector.scale: 缩放
 editor.ui.inspector.properties: 属性
 editor.ui.inspector.readonly: 存储的 CR/LF：只读
 editor.ui.inspector.overlap.additions: 重叠的新增对象
+
+editor.ui.original.title: 原始对象
+editor.ui.original.candidates.header: 重叠的原始对象 — 请选择一行
+editor.ui.original.operations.header: 导入 / 待定操作 — 请选择一行
+editor.ui.original.operations.empty: 没有已导入或待定的修改/删除。
+editor.ui.original.inspector.empty: 未选择原始对象。\n使用 P 或点击房间中的对象。\n存在多个重叠时请点击一行。
+editor.ui.original.inspector.summary: 标识：{0}\n基线时激活：{1}   当前激活：{2}\n运行时键：{3}\n编辑：{4}
+editor.ui.original.active.yes: 是
+editor.ui.original.active.no: 否
+editor.ui.original.active.targeted: 否（定向）
+editor.ui.original.edit.conflict: 冲突；请解决重复的导入操作
+editor.ui.original.edit.deletion: 删除预览
+editor.ui.original.edit.baseline: 基线；应用修改将创建待定的变换编辑
+editor.ui.original.edit.modification: 修改 {0} / {1}
+editor.ui.original.apply: 应用修改
+editor.ui.original.remove: 移除编辑
+editor.ui.original.operation.modify: 修改
+editor.ui.original.operation.delete: 删除
+editor.ui.original.operation.imported: [已导入]
+editor.ui.original.operation.pending: [待定]
+editor.ui.original.operation.unknown: [未知状态]
+editor.ui.original.operation.locatable: [可定位]
+editor.ui.original.operation.unlocatable: [不可定位]
+editor.ui.original.operation.conflict: [冲突]
+editor.ui.original.operation.type: 类型={0}
+editor.ui.original.operation.id: 标识={0}
 
 editor.status.paragraph: 房间：{0}   会话：{1}\n已选中：{2}   锁定：{3}   依赖：{4}   预览：{5}\n剪贴板：{6}   最近：{7}
 editor.status.none: <无>
