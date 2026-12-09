@@ -71,6 +71,11 @@ internal static class LocalizationKeys
     // editor.report.* - the recovery report panel that shows apply diagnostics.
     internal const string ReportRecoveryTitle = "editor.report.recovery.title";
     internal const string ReportRecoveryEmpty = "editor.report.recovery.empty";
+    internal const string ReportSummary = "editor.report.summary";
+    internal const string ReportStatusPassed = "editor.report.status.passed";
+    internal const string ReportStatusPartial = "editor.report.status.partial";
+    internal const string ReportStatusFailed = "editor.report.status.failed";
+    internal const string ReportOperationJumpToEditStep = "editor.report.operation.jumptoeditstep";
 
     // editor.history.* - reserved for the history panel.
     internal const string HistoryTitle = "editor.history.title";

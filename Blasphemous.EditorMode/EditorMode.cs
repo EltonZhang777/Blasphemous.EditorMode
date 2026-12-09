@@ -136,7 +136,7 @@ internal class EditorMode : BlasMod
 
         _verboseDiagnostics = config.VerboseDiagnostics;
         _reportPublisher = new ApplyReportPublisher(
-            new ApplyReportSurface(),
+            new ApplyReportSurface(Localization),
             (severity, message) =>
             {
                 if (severity == ApplySeverity.Error)

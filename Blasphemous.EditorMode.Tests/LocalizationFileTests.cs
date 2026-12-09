@@ -41,6 +41,9 @@ public sealed class LocalizationFileTests
         LocalizationKeys.StatusDependencyBlocked,
         LocalizationKeys.StatusLockedYes,
         LocalizationKeys.StatusLockedNo,
+        LocalizationKeys.ReportStatusPassed,
+        LocalizationKeys.ReportStatusPartial,
+        LocalizationKeys.ReportStatusFailed,
     };
 
     private static readonly Regex PlaceholderPattern = new Regex(
@@ -207,6 +210,22 @@ public sealed class LocalizationFileTests
             document.Text(ChineseLanguage, LocalizationKeys.StatusParagraph));
 
         Assert.Equal(Enumerable.Range(0, StatusParagraphComposer.TemplateArgumentCount), english);
+        Assert.Equal(english, chinese);
+    }
+
+    [Fact]
+    public void EveryLanguageUsesTheSamePlaceholderNumberingInTheReportSummary()
+    {
+        LocalizationDocument document = ParseShippedFile();
+
+        int[] english = PlaceholderIndexes(
+            document.Text(EnglishLanguage, LocalizationKeys.ReportSummary));
+        int[] chinese = PlaceholderIndexes(
+            document.Text(ChineseLanguage, LocalizationKeys.ReportSummary));
+
+        Assert.Equal(
+            Enumerable.Range(0, ApplyReportUiTextComposer.TemplateArgumentCount),
+            english);
         Assert.Equal(english, chinese);
     }
 

@@ -82,7 +82,7 @@ public sealed class ApplyReportTests
         ApplyReport report = new ApplyReport();
         report.Warning("HIDDEN_WARNING", "item[1]", "warning entry");
         report.Error("HIDDEN_ERROR", "item[2]", "error entry");
-        ApplyReportSurface surface = new ApplyReportSurface();
+        ApplyReportSurface surface = NewSurface();
         List<(ApplySeverity Severity, string Message)> logs = new List<(ApplySeverity Severity, string Message)>();
         ApplyReportPublisher publisher = new ApplyReportPublisher(
             surface,
@@ -108,7 +108,7 @@ public sealed class ApplyReportTests
         report.Warning("VERBOSE_WARNING", "item[1]", "warning entry");
         report.Info("VERBOSE_INFO", "item[2]", "info entry");
         report.Error("VERBOSE_ERROR", "item[3]", "error entry", false);
-        ApplyReportSurface surface = new ApplyReportSurface();
+        ApplyReportSurface surface = NewSurface();
         List<(ApplySeverity Severity, string Message)> logs = new List<(ApplySeverity Severity, string Message)>();
         ApplyReportPublisher publisher = new ApplyReportPublisher(
             surface,
@@ -144,7 +144,7 @@ public sealed class ApplyReportTests
         ApplyReport report = new ApplyReport();
         report.Applied();
         report.Warning("TEST_WARNING", "item[1]", "visible warning");
-        ApplyReportSurface surface = new ApplyReportSurface();
+        ApplyReportSurface surface = NewSurface();
         List<(ApplySeverity Severity, string Message)> logs = new List<(ApplySeverity Severity, string Message)>();
         ApplyReportPublisher publisher = new ApplyReportPublisher(
             surface,
@@ -162,7 +162,7 @@ public sealed class ApplyReportTests
     [Fact]
     public void AFailedRoomImportExposesAnActionableRecoveryReport()
     {
-        ApplyReportSurface surface = new ApplyReportSurface();
+        ApplyReportSurface surface = NewSurface();
         Assert.False(surface.HasActionableMessage);
 
         ApplyReport report = new ApplyReport();
@@ -180,7 +180,7 @@ public sealed class ApplyReportTests
         report.Warning("FIRST_WARNING", "$", "first warning");
         report.Error("FIRST_ERROR", "$", "first error");
         report.Error("SECOND_ERROR", "$", "second error");
-        ApplyReportSurface surface = new ApplyReportSurface();
+        ApplyReportSurface surface = NewSurface();
 
         surface.Publish("apply", report);
 
@@ -194,7 +194,7 @@ public sealed class ApplyReportTests
         report.Info("IGNORED_INFO", "$", "info");
         report.Warning("FIRST_WARNING", "$", "first warning");
         report.Warning("SECOND_WARNING", "$", "second warning");
-        ApplyReportSurface surface = new ApplyReportSurface();
+        ApplyReportSurface surface = NewSurface();
 
         surface.Publish("apply", report);
 
@@ -206,7 +206,7 @@ public sealed class ApplyReportTests
     {
         ApplyReport report = new ApplyReport();
         report.Info("ONLY_INFO", "$", "informational");
-        ApplyReportSurface surface = new ApplyReportSurface();
+        ApplyReportSurface surface = NewSurface();
 
         surface.Publish("apply", report);
 
@@ -219,7 +219,7 @@ public sealed class ApplyReportTests
     {
         ApplyReport report = new ApplyReport();
         report.Error("JSON_SYNTAX", "D03Z01S02.json", "Malformed JSON.");
-        ApplyReportSurface surface = new ApplyReportSurface();
+        ApplyReportSurface surface = NewSurface();
         surface.Publish("Room import", report);
 
         surface.Clear();
@@ -233,7 +233,7 @@ public sealed class ApplyReportTests
     [Fact]
     public void ClearingPropertyDiagnosticsDoesNotRemoveAnUnrelatedReport()
     {
-        ApplyReportSurface surface = new ApplyReportSurface();
+        ApplyReportSurface surface = NewSurface();
         ApplyReport properties = new ApplyReport();
         properties.Error("PROPERTY_INVALID", "properties[1]", "bad property");
         surface.Publish("Properties", properties);
@@ -274,12 +274,17 @@ public sealed class ApplyReportTests
         Assert.Contains(report.Entries, x => x.Code == "FLOW_RECOVERY_FAILED");
     }
 
+    private static ApplyReportSurface NewSurface()
+    {
+        return new ApplyReportSurface(LocalizationFileFixture.Seam(LocalizationFileFixture.EnglishLanguage));
+    }
+
     private static void AssertSummarySeverity(
         ApplyReport report,
         string status,
         ApplySeverity expectedSeverity)
     {
-        ApplyReportSurface surface = new ApplyReportSurface();
+        ApplyReportSurface surface = NewSurface();
         List<(ApplySeverity Severity, string Message)> logs = new List<(ApplySeverity Severity, string Message)>();
         ApplyReportPublisher publisher = new ApplyReportPublisher(
             surface,

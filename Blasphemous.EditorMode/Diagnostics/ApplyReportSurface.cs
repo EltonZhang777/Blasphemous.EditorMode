@@ -1,3 +1,4 @@
+using Blasphemous.EditorMode.Localization;
 using System;
 
 namespace Blasphemous.EditorMode.Diagnostics;
@@ -5,9 +6,37 @@ namespace Blasphemous.EditorMode.Diagnostics;
 /// <summary>Last report exposed to the editor UI without changing the domain result.</summary>
 internal sealed class ApplyReportSurface
 {
+    private readonly IEditorLocalization _localization;
+
+    /// <summary>Creates a surface without a localization seam; the UI text degrades to the placeholder.</summary>
+    internal ApplyReportSurface()
+        : this(null)
+    {
+    }
+
+    /// <summary>Creates a surface whose UI text resolves through <paramref name="localization"/>.</summary>
+    internal ApplyReportSurface(IEditorLocalization localization)
+    {
+        _localization = localization;
+    }
+
     internal ApplyReport LastReport { get; private set; }
     internal string LastOperation { get; private set; }
-    internal string UiText { get; private set; }
+
+    /// <summary>
+    /// Localized last-report line, composed on every read so a language change redraws the same
+    /// report instead of leaving text captured when it was published.
+    /// </summary>
+    internal string UiText
+    {
+        get
+        {
+            return LastReport == null
+                ? string.Empty
+                : ApplyReportUiTextComposer.Compose(_localization, LastOperation, LastReport);
+        }
+    }
+
     internal string ActionableMessage { get; private set; }
     internal bool HasActionableMessage { get { return !string.IsNullOrEmpty(ActionableMessage); } }
 
@@ -15,7 +44,6 @@ internal sealed class ApplyReportSurface
     {
         LastReport = null;
         LastOperation = null;
-        UiText = string.Empty;
         ActionableMessage = null;
     }
 
@@ -34,7 +62,6 @@ internal sealed class ApplyReportSurface
     {
         LastReport = report ?? throw new ArgumentNullException(nameof(report));
         LastOperation = operation;
-        UiText = report.ToSummary(operation);
         ActionableMessage = null;
         string warningMessage = null;
         foreach (ApplyReportEntry entry in report.Entries)
@@ -84,7 +111,7 @@ internal sealed class ApplyReportPublisher
 
         _log(
             report.HasErrors ? ApplySeverity.Error : report.IsPartial ? ApplySeverity.Warning : ApplySeverity.Info,
-            _surface.UiText);
+            report.ToSummary(operation));
 
         foreach (ApplyReportEntry entry in report.Entries)
         {

@@ -54,6 +54,11 @@ editor.status.marker.more: +{0} more…
 
 editor.report.recovery.title: Room Import Recovery
 editor.report.recovery.empty: No recovery report is available.
+editor.report.summary: {0} {1}: Applied={2} successful items/operations; Skipped={3} entries; Failed={4} entries; Diagnostic={5} entries.
+editor.report.status.passed: passed
+editor.report.status.partial: partial
+editor.report.status.failed: failed
+editor.report.operation.jumptoeditstep: Jump to edit step
 
 editor.history.title: Edit History
 editor.history.undo: Undo
@@ -136,6 +141,11 @@ editor.status.marker.more: 另有 {0} 项…
 
 editor.report.recovery.title: 房间导入恢复
 editor.report.recovery.empty: 暂无恢复报告。
+editor.report.summary: {0} {1}：已应用 {2} 个成功项/操作；已跳过 {3} 项；失败 {4} 项；诊断 {5} 项。
+editor.report.status.passed: 已通过
+editor.report.status.partial: 部分完成
+editor.report.status.failed: 失败
+editor.report.operation.jumptoeditstep: 跳转到编辑步骤
 
 editor.history.title: 编辑历史
 editor.history.undo: 撤销
