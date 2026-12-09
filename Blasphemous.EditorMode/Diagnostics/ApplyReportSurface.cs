@@ -37,14 +37,35 @@ internal sealed class ApplyReportSurface
         }
     }
 
-    internal string ActionableMessage { get; private set; }
+    /// <summary>
+    /// Localized body of the first actionable entry, composed on every read so a language change
+    /// redraws the same entry instead of leaving the text captured when it was published.
+    /// </summary>
+    /// <remarks>
+    /// The code prefix stays the raw report code because codes are identity tokens, not prose. A
+    /// keyed editor-authored body resolves through the seam; framework, dependency, and
+    /// pure-logic bodies keep their original text. A missing seam, a missing key, a throwing
+    /// lookup, and a malformed template all draw <see cref="EditorLocalizationFallback.MissingText"/>
+    /// instead of a raw key or an exception.
+    /// </remarks>
+    internal string ActionableMessage
+    {
+        get
+        {
+            ApplyReportEntry entry = FirstActionableEntry(LastReport);
+            return entry == null
+                ? null
+                : "[" + entry.Code + "] "
+                    + ApplyReportUiTextComposer.MessageBody(_localization, entry);
+        }
+    }
+
     internal bool HasActionableMessage { get { return !string.IsNullOrEmpty(ActionableMessage); } }
 
     internal void Clear()
     {
         LastReport = null;
         LastOperation = null;
-        ActionableMessage = null;
     }
 
     internal bool ClearOperation(string operation)
@@ -62,8 +83,16 @@ internal sealed class ApplyReportSurface
     {
         LastReport = report ?? throw new ArgumentNullException(nameof(report));
         LastOperation = operation;
-        ActionableMessage = null;
-        string warningMessage = null;
+    }
+
+    private static ApplyReportEntry FirstActionableEntry(ApplyReport report)
+    {
+        if (report == null)
+        {
+            return null;
+        }
+
+        ApplyReportEntry warningEntry = null;
         foreach (ApplyReportEntry entry in report.Entries)
         {
             if (entry.Severity == ApplySeverity.Info)
@@ -71,17 +100,15 @@ internal sealed class ApplyReportSurface
                 continue;
             }
 
-            string message = "[" + entry.Code + "] " + entry.Message;
             if (entry.Severity == ApplySeverity.Error)
             {
-                ActionableMessage = message;
-                break;
+                return entry;
             }
 
-            warningMessage ??= message;
+            warningEntry ??= entry;
         }
 
-        ActionableMessage ??= warningMessage;
+        return warningEntry;
     }
 }
 

@@ -218,7 +218,9 @@ R
 Transform values must be finite numbers.
 
 file: Blasphemous.EditorMode/Content/CreatorCatalogActionRouter.cs
-# Sentinels, report locations, and report diagnostic text, not widget captions.
+# Sentinels, report locations, and report text. The two Preview sentences are keyed for the drawn
+# actionable message; these English fragments remain only because ApplyReportEntry.Message keeps
+# the log and domain summary in English.
 \u0020
 none
 $
@@ -273,7 +275,8 @@ file: Blasphemous.EditorMode/Diagnostics/ApplyReportSurface.cs
 [{0}] {1} {2}: {3}
 
 file: Blasphemous.EditorMode/Diagnostics/EditorFlowRecovery.cs
-# Recovery diagnostic text, not a caption.
+# Recovery sentences are keyed for the drawn actionable message; these English copies remain only
+# because ApplyReportEntry.Message keeps the log and domain summary in English.
 Operation failed; attempting safe state recovery.
 Operation failed; safe editor state was restored.
 Recovery failed; editor state was reduced to RoomLoaded.
@@ -282,6 +285,40 @@ file: Blasphemous.EditorMode/Diagnostics/StatusParagraphComposer.cs
 # Domain sentinels compared, never drawn.
 none
 empty
+
+file: Blasphemous.EditorMode/Diagnostics/ApplyReportUiTextComposer.cs
+# Stable operation ids used only for identity comparison; every displayed name resolves through
+# an editor.report.operation.* key.
+Clear preview
+Copy
+Creator inventory
+Creator source
+Delete
+Delete Original Object
+Framework reload
+Level export
+Level import
+Lock
+Page
+Paste
+Pick
+Pick at cursor
+Pick candidate
+Place
+Preview
+Properties
+Redo
+Remove Original Object edit
+Reset
+Resolve Original Object conflict
+Room cleanup
+Room context refresh
+Room import
+Select
+Select candidate
+Select Original Object
+Transform
+Undo
 
 file: Blasphemous.EditorMode/Editing/EditStepJumpRouter.cs
 # Report step name carried by diagnostics, not a widget caption.

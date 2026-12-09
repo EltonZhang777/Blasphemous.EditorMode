@@ -22,18 +22,42 @@ internal sealed class ApplyReportEntry
         string location,
         string message,
         bool skipped)
+        : this(severity, code, location, message, skipped, null, null)
+    {
+    }
+
+    internal ApplyReportEntry(
+        ApplySeverity severity,
+        string code,
+        string location,
+        string message,
+        bool skipped,
+        string messageKey,
+        object[] messageArguments)
     {
         Severity = severity;
         Code = code;
         Location = location;
         Message = message;
         Skipped = skipped;
+        MessageKey = messageKey;
+        MessageArguments = messageArguments ?? [];
     }
 
     internal ApplySeverity Severity { get; }
     internal string Code { get; }
     internal string Location { get; }
     internal string Message { get; }
+
+    /// <summary>
+    /// Localization key of the editor-authored message body, or null when <see cref="Message"/> is
+    /// framework, dependency, or pure-logic text that stays untranslated.
+    /// </summary>
+    internal string MessageKey { get; }
+
+    /// <summary>Positional arguments the message template supplies, in placeholder order.</summary>
+    internal object[] MessageArguments { get; }
+
     internal bool Skipped { get; }
 }
 
@@ -99,6 +123,71 @@ internal sealed class ApplyReport
         Add(ApplySeverity.Error, code, location, message, skipped);
     }
 
+    /// <summary>
+    /// Adds an informational entry whose drawn body resolves from a key at render time.
+    /// </summary>
+    /// <remarks>
+    /// The English <paramref name="message"/> is retained for logs and for
+    /// <see cref="ToSummary"/>, so a keyed entry does not change the domain result. Framework
+    /// diagnostics, dependency text, and pure-logic <c>out string error</c> results keep using the
+    /// string helpers above and stay untranslated by contract.
+    /// </remarks>
+    internal void InfoKey(
+        string code,
+        string location,
+        string message,
+        string messageKey,
+        params object[] messageArguments)
+    {
+        Add(ApplySeverity.Info, code, location, message, false, messageKey, messageArguments);
+    }
+
+    /// <summary>Adds a warning entry whose drawn body resolves from a key at render time.</summary>
+    internal void WarningKey(
+        string code,
+        string location,
+        string message,
+        string messageKey,
+        params object[] messageArguments)
+    {
+        Add(ApplySeverity.Warning, code, location, message, false, messageKey, messageArguments);
+    }
+
+    /// <summary>Adds a warning entry with an explicit skipped flag and a keyed drawn body.</summary>
+    internal void WarningKey(
+        string code,
+        string location,
+        string message,
+        bool skipped,
+        string messageKey,
+        params object[] messageArguments)
+    {
+        Add(ApplySeverity.Warning, code, location, message, skipped, messageKey, messageArguments);
+    }
+
+    /// <summary>Adds an error entry whose drawn body resolves from a key at render time.</summary>
+    internal void ErrorKey(
+        string code,
+        string location,
+        string message,
+        string messageKey,
+        params object[] messageArguments)
+    {
+        Add(ApplySeverity.Error, code, location, message, true, messageKey, messageArguments);
+    }
+
+    /// <summary>Adds an error entry with an explicit skipped flag and a keyed drawn body.</summary>
+    internal void ErrorKey(
+        string code,
+        string location,
+        string message,
+        bool skipped,
+        string messageKey,
+        params object[] messageArguments)
+    {
+        Add(ApplySeverity.Error, code, location, message, skipped, messageKey, messageArguments);
+    }
+
     internal void MergeFrameworkDiagnostics(IEnumerable<FrameworkDiagnostic> diagnostics)
     {
         foreach (FrameworkDiagnostic diagnostic in diagnostics ?? [])
@@ -135,7 +224,14 @@ internal sealed class ApplyReport
         }
 
         foreach (ApplyReportEntry entry in other.Entries)
-            Add(entry.Severity, entry.Code, entry.Location, entry.Message, entry.Skipped);
+            Add(
+                entry.Severity,
+                entry.Code,
+                entry.Location,
+                entry.Message,
+                entry.Skipped,
+                entry.MessageKey,
+                entry.MessageArguments);
         AppliedCount += other.AppliedCount;
     }
 
@@ -170,14 +266,18 @@ internal sealed class ApplyReport
         string code,
         string location,
         string message,
-        bool skipped)
+        bool skipped,
+        string messageKey = null,
+        object[] messageArguments = null)
     {
         _entries.Add(new ApplyReportEntry(
             severity,
             code ?? ReportCodes.Unknown,
             location ?? "$",
             message ?? string.Empty,
-            skipped));
+            skipped,
+            messageKey,
+            messageArguments));
         if (skipped)
         {
             SkippedCount++;

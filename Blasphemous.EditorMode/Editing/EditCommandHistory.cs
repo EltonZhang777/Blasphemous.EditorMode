@@ -1,4 +1,5 @@
 using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -66,7 +67,12 @@ internal sealed class EditCommandHistory
     {
         if (_currentIndex == 0)
         {
-            report.Error(ReportCodes.UndoEmpty, "$", "There is no edit command to undo.", false);
+            report.ErrorKey(
+                ReportCodes.UndoEmpty,
+                "$",
+                "There is no edit command to undo.",
+                false,
+                LocalizationKeys.ReportMessageUndoEmpty);
             return false;
         }
 
@@ -83,7 +89,12 @@ internal sealed class EditCommandHistory
     {
         if (_currentIndex == _steps.Count)
         {
-            report.Error(ReportCodes.RedoEmpty, "$", "There is no edit command to redo.", false);
+            report.ErrorKey(
+                ReportCodes.RedoEmpty,
+                "$",
+                "There is no edit command to redo.",
+                false,
+                LocalizationKeys.ReportMessageRedoEmpty);
             return false;
         }
 

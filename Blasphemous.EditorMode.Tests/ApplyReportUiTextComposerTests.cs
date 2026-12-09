@@ -46,6 +46,57 @@ public sealed class ApplyReportUiTextComposerTests
     }
 
     [Fact]
+    public void EveryOperationPublishedByTheEditorResolvesToItsOwnDisplayKey()
+    {
+        (string Id, string Key)[] operations =
+        {
+            ("Clear preview", LocalizationKeys.ReportOperationClearPreview),
+            ("Copy", LocalizationKeys.ReportOperationCopy),
+            ("Creator inventory", LocalizationKeys.ReportOperationCreatorInventory),
+            ("Creator source", LocalizationKeys.ReportOperationCreatorSource),
+            ("Delete", LocalizationKeys.ReportOperationDelete),
+            ("Delete Original Object", LocalizationKeys.ReportOperationDeleteOriginalObject),
+            ("Framework reload", LocalizationKeys.ReportOperationFrameworkReload),
+            (EditStepJumpRouter.Operation, LocalizationKeys.ReportOperationJumpToEditStep),
+            ("Level export", LocalizationKeys.ReportOperationLevelExport),
+            ("Level import", LocalizationKeys.ReportOperationLevelImport),
+            ("Lock", LocalizationKeys.ReportOperationLock),
+            ("Page", LocalizationKeys.ReportOperationPage),
+            ("Paste", LocalizationKeys.ReportOperationPaste),
+            ("Pick", LocalizationKeys.ReportOperationPick),
+            ("Pick at cursor", LocalizationKeys.ReportOperationPickAtCursor),
+            ("Pick candidate", LocalizationKeys.ReportOperationPickCandidate),
+            ("Place", LocalizationKeys.ReportOperationPlace),
+            ("Preview", LocalizationKeys.ReportOperationPreview),
+            ("Properties", LocalizationKeys.ReportOperationProperties),
+            ("Redo", LocalizationKeys.ReportOperationRedo),
+            ("Remove Original Object edit", LocalizationKeys.ReportOperationRemoveOriginalObjectEdit),
+            ("Reset", LocalizationKeys.ReportOperationReset),
+            ("Resolve Original Object conflict", LocalizationKeys.ReportOperationResolveOriginalObjectConflict),
+            ("Room cleanup", LocalizationKeys.ReportOperationRoomCleanup),
+            ("Room context refresh", LocalizationKeys.ReportOperationRoomContextRefresh),
+            ("Room import", LocalizationKeys.ReportOperationRoomImport),
+            ("Select", LocalizationKeys.ReportOperationSelect),
+            ("Select candidate", LocalizationKeys.ReportOperationSelectCandidate),
+            ("Select Original Object", LocalizationKeys.ReportOperationSelectOriginalObject),
+            ("Transform", LocalizationKeys.ReportOperationTransform),
+            ("Undo", LocalizationKeys.ReportOperationUndo),
+        };
+
+        foreach ((string id, string key) in operations)
+        {
+            ApplyReport report = new();
+            string text = ApplyReportUiTextComposer.Compose(
+                new SlotEchoLocalization(),
+                id,
+                report);
+
+            Assert.StartsWith("<" + LocalizationKeys.ReportSummary + "><" + key + ">|", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("<" + LocalizationKeys.ReportSummary + ">" + id + "|", text);
+        }
+    }
+
+    [Fact]
     public void AnOperationWithoutADisplayKeyFallsBackToItsIdInsideAFullSentence()
     {
         ApplyReport report = new();
@@ -53,11 +104,11 @@ public sealed class ApplyReportUiTextComposerTests
 
         string text = ApplyReportUiTextComposer.Compose(
             new SlotEchoLocalization(),
-            "Room import",
+            "Ad-hoc operation",
             report);
 
         Assert.StartsWith(
-            "<" + LocalizationKeys.ReportSummary + ">Room import|",
+            "<" + LocalizationKeys.ReportSummary + ">Ad-hoc operation|",
             text,
             StringComparison.Ordinal);
         Assert.Contains("|1|0|0|0", text);
@@ -131,6 +182,109 @@ public sealed class ApplyReportUiTextComposerTests
 
         Assert.Equal("[JSON_SYNTAX] Malformed JSON.", surface.ActionableMessage);
         Assert.Contains("<" + LocalizationKeys.ReportStatusFailed + ">", surface.UiText);
+    }
+
+    [Fact]
+    public void ActionableMessageResolvesAndFormatsAKeyedEditorMessageThroughTheSeam()
+    {
+        ApplyReportSurface surface = new(new ReportTemplateLocalization());
+        ApplyReport report = new();
+        report.ErrorKey(
+            "PREVIEW_FAILED",
+            "preview",
+            "The previous Preview could not be discarded: boom",
+            LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded,
+            "boom");
+        surface.Publish("Preview", report);
+
+        Assert.Equal(
+            "[PREVIEW_FAILED] <" + LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded + ">(boom)",
+            surface.ActionableMessage);
+        Assert.Equal(
+            "The previous Preview could not be discarded: boom",
+            report.Entries[0].Message);
+    }
+
+    [Fact]
+    public void ActionableMessageResolvesAgainWhenTheLanguageChangesWithoutRepublishing()
+    {
+        ReloadingLocalization localization = new("en");
+        ApplyReportSurface surface = new(localization);
+        ApplyReport report = new();
+        report.ErrorKey(
+            "PREVIEW_FAILED",
+            "preview",
+            "English log text",
+            LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded,
+            "boom");
+        surface.Publish("Preview", report);
+
+        string english = surface.ActionableMessage;
+        localization.Language = "zh";
+        string chinese = surface.ActionableMessage;
+
+        Assert.Contains("<en:" + LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded + ">", english);
+        Assert.Contains("<zh:" + LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded + ">", chinese);
+        Assert.DoesNotContain("<en:", chinese);
+    }
+
+    [Fact]
+    public void AKeyedActionableMessageWithoutASeamDrawsThePlaceholderInsteadOfTheRawKey()
+    {
+        ApplyReportSurface surface = new();
+        ApplyReport report = new();
+        report.ErrorKey(
+            "PREVIEW_FAILED",
+            "preview",
+            "English log text",
+            LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded,
+            "boom");
+        surface.Publish("Preview", report);
+
+        Assert.Equal("[PREVIEW_FAILED] " + EditorLocalizationFallback.MissingText, surface.ActionableMessage);
+        Assert.DoesNotContain(LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded, surface.ActionableMessage);
+    }
+
+    [Fact]
+    public void AKeyedActionableMessageWithAThrowingOrMalformedLookupDrawsThePlaceholder()
+    {
+        foreach (IEditorLocalization localization in new IEditorLocalization[]
+        {
+            new ThrowingLocalization(),
+            new MalformedTemplateLocalization(),
+        })
+        {
+            ApplyReportSurface surface = new(localization);
+            ApplyReport report = new();
+            report.WarningKey(
+                "WARNING_CODE",
+                "preview",
+                "English log text",
+                LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded,
+                "boom");
+            surface.Publish("Preview", report);
+
+            Assert.Equal("[WARNING_CODE] " + EditorLocalizationFallback.MissingText, surface.ActionableMessage);
+        }
+    }
+
+    [Fact]
+    public void AKeyedWarningResolvesAfterAnEarlierInfoEntryAndABeforeWarningDoesNot()
+    {
+        ApplyReportSurface surface = new(new ReportTemplateLocalization());
+        ApplyReport report = new();
+        report.Info("INFO", "$", "info");
+        report.WarningKey(
+            "WARNING_CODE",
+            "preview",
+            "English log text",
+            LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded,
+            "boom");
+        surface.Publish("Preview", report);
+
+        Assert.Equal(
+            "[WARNING_CODE] <" + LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded + ">(boom)",
+            surface.ActionableMessage);
     }
 
     [Fact]
@@ -220,6 +374,28 @@ public sealed class ApplyReportUiTextComposerTests
         public string Localize(string key)
         {
             throw new InvalidOperationException("the seam failed");
+        }
+    }
+
+    /// <summary>Seam that keeps one placeholder per message key so the supplied argument stays observable.</summary>
+    private sealed class ReportTemplateLocalization : IEditorLocalization
+    {
+        public string Localize(string key)
+        {
+            return string.Equals(key, LocalizationKeys.ReportSummary, StringComparison.Ordinal)
+                ? "{0} {1}"
+                : "<" + key + ">({0})";
+        }
+    }
+
+    /// <summary>Seam whose message template names a placeholder the caller never supplies.</summary>
+    private sealed class MalformedTemplateLocalization : IEditorLocalization
+    {
+        public string Localize(string key)
+        {
+            return string.Equals(key, LocalizationKeys.ReportSummary, StringComparison.Ordinal)
+                ? "{0} {1}"
+                : "{9}";
         }
     }
 

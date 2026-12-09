@@ -144,7 +144,62 @@ internal static class LocalizationKeys
     internal const string ReportStatusPassed = "editor.report.status.passed";
     internal const string ReportStatusPartial = "editor.report.status.partial";
     internal const string ReportStatusFailed = "editor.report.status.failed";
+    internal const string ReportOperationClearPreview = "editor.report.operation.clearpreview";
+    internal const string ReportOperationCopy = "editor.report.operation.copy";
+    internal const string ReportOperationCreatorInventory = "editor.report.operation.creatorinventory";
+    internal const string ReportOperationCreatorSource = "editor.report.operation.creatorsource";
+    internal const string ReportOperationDelete = "editor.report.operation.delete";
+    internal const string ReportOperationDeleteOriginalObject = "editor.report.operation.deleteoriginalobject";
+    internal const string ReportOperationFrameworkReload = "editor.report.operation.frameworkreload";
     internal const string ReportOperationJumpToEditStep = "editor.report.operation.jumptoeditstep";
+    internal const string ReportOperationLevelExport = "editor.report.operation.levelexport";
+    internal const string ReportOperationLevelImport = "editor.report.operation.levelimport";
+    internal const string ReportOperationLock = "editor.report.operation.lock";
+    internal const string ReportOperationPage = "editor.report.operation.page";
+    internal const string ReportOperationPaste = "editor.report.operation.paste";
+    internal const string ReportOperationPick = "editor.report.operation.pick";
+    internal const string ReportOperationPickAtCursor = "editor.report.operation.pickatcursor";
+    internal const string ReportOperationPickCandidate = "editor.report.operation.pickcandidate";
+    internal const string ReportOperationPlace = "editor.report.operation.place";
+    internal const string ReportOperationPreview = "editor.report.operation.preview";
+    internal const string ReportOperationProperties = "editor.report.operation.properties";
+    internal const string ReportOperationRedo = "editor.report.operation.redo";
+    internal const string ReportOperationRemoveOriginalObjectEdit = "editor.report.operation.removeoriginalobjectedit";
+    internal const string ReportOperationReset = "editor.report.operation.reset";
+    internal const string ReportOperationResolveOriginalObjectConflict = "editor.report.operation.resolveoriginalobjectconflict";
+    internal const string ReportOperationRoomCleanup = "editor.report.operation.roomcleanup";
+    internal const string ReportOperationRoomContextRefresh = "editor.report.operation.roomcontextrefresh";
+    internal const string ReportOperationRoomImport = "editor.report.operation.roomimport";
+    internal const string ReportOperationSelect = "editor.report.operation.select";
+    internal const string ReportOperationSelectCandidate = "editor.report.operation.selectcandidate";
+    internal const string ReportOperationSelectOriginalObject = "editor.report.operation.selectoriginalobject";
+    internal const string ReportOperationTransform = "editor.report.operation.transform";
+    internal const string ReportOperationUndo = "editor.report.operation.undo";
+
+    // editor.report.message.* - drawn bodies of editor-authored report entries. Framework,
+    // dependency, and pure-logic text carries no key and stays in the author's language.
+    internal const string ReportMessageAdditionsCandidateUnavailable = "editor.report.message.additionscandidateunavailable";
+    internal const string ReportMessageChangingCreatorPreviewFailed = "editor.report.message.changingcreatorpreviewfailed";
+    internal const string ReportMessageCreatorActionUnavailable = "editor.report.message.creatoractionunavailable";
+    internal const string ReportMessageCreatorCatalogNotReady = "editor.report.message.creatorcatalognotready";
+    internal const string ReportMessageCursorNoPlacement = "editor.report.message.cursornoplacement";
+    internal const string ReportMessageFlowRecovered = "editor.report.message.flowrecovered";
+    internal const string ReportMessageFlowRecoveryFailed = "editor.report.message.flowrecoveryfailed";
+    internal const string ReportMessageFlowRetrying = "editor.report.message.flowretrying";
+    internal const string ReportMessageNoEditableOverlay = "editor.report.message.noeditableoverlay";
+    internal const string ReportMessageOriginalCandidateUnavailable = "editor.report.message.originalcandidateunavailable";
+    internal const string ReportMessageOriginalOperationTargetUnavailable = "editor.report.message.originaloperationtargetunavailable";
+    internal const string ReportMessagePageCommandUnavailable = "editor.report.message.pagecommandunavailable";
+    internal const string ReportMessagePickNoSelection = "editor.report.message.picknoselection";
+    internal const string ReportMessagePickPointerOverEditor = "editor.report.message.pickpointerovereditor";
+    internal const string ReportMessagePlacementNotReady = "editor.report.message.placementnotready";
+    internal const string ReportMessagePreviewDiscardFailed = "editor.report.message.previewdiscardfailed";
+    internal const string ReportMessagePreviousPreviewNotDiscarded = "editor.report.message.previouspreviewnotdiscarded";
+    internal const string ReportMessageRedoEmpty = "editor.report.message.redoempty";
+    internal const string ReportMessageRoomContextNoEffectsStore = "editor.report.message.roomcontextnoeffectsstore";
+    internal const string ReportMessageSelectLocatableOriginal = "editor.report.message.selectlocatableoriginal";
+    internal const string ReportMessageTransformNineValues = "editor.report.message.transformninevalues";
+    internal const string ReportMessageUndoEmpty = "editor.report.message.undoempty";
 
     // editor.history.* - reserved for the history panel.
     internal const string HistoryTitle = "editor.history.title";

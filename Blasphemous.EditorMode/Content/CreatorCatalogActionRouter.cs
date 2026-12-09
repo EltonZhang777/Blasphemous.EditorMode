@@ -73,11 +73,13 @@ internal sealed class CreatorCatalogActionRouter
             return true;
 
         report = new ApplyReport();
-        report.Error(
+        report.ErrorKey(
             ReportCodes.PreviewFailed,
             previous == null ? type ?? "$" : previous.Type,
             "Changing the selected creator could not discard the previous Preview: "
-                + error.Message);
+                + error.Message,
+            LocalizationKeys.ReportMessageChangingCreatorPreviewFailed,
+            error.Message);
         return true;
     }
 
@@ -97,10 +99,12 @@ internal sealed class CreatorCatalogActionRouter
         if (error != null)
         {
             report = new ApplyReport();
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.PreviewFailed,
                 _controller.SelectedType,
-                "The previous Preview could not be discarded: " + error.Message);
+                "The previous Preview could not be discarded: " + error.Message,
+                LocalizationKeys.ReportMessagePreviousPreviewNotDiscarded,
+                error.Message);
             return false;
         }
 

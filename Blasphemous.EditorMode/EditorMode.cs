@@ -186,10 +186,11 @@ internal class EditorMode : BlasMod
             && record.Reason == RoomRuntimeContextReasons.StoreComponentMissing)
         {
             ApplyReport report = new();
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.RoomEffectsStoreMissing,
                 record.ActiveScene,
-                "The active room has no LevelEffectsStore component; its context was not refreshed.");
+                "The active room has no LevelEffectsStore component; its context was not refreshed.",
+                LocalizationKeys.ReportMessageRoomContextNoEffectsStore);
             PublishReport("Room context refresh", report, false);
         }
     }
@@ -502,7 +503,11 @@ internal class EditorMode : BlasMod
         if (Session == null || _lifecycleBridge.CurrentRoom == null)
         {
             ApplyReport report = new();
-            report.Error(ReportCodes.RoomRequired, "export", "No editable Room Overlay is loaded.");
+            report.ErrorKey(
+                ReportCodes.RoomRequired,
+                "export",
+                "No editable Room Overlay is loaded.",
+                LocalizationKeys.ReportMessageNoEditableOverlay);
             PublishReport("Level export", report);
             return null;
         }
@@ -522,7 +527,11 @@ internal class EditorMode : BlasMod
         if (room == null || _overlayReconciler == null)
         {
             ApplyReport report = new();
-            report.Error(ReportCodes.RoomRequired, "import", "No editable Room Overlay is loaded.");
+            report.ErrorKey(
+                ReportCodes.RoomRequired,
+                "import",
+                "No editable Room Overlay is loaded.",
+                LocalizationKeys.ReportMessageNoEditableOverlay);
             PublishReport("Level import", report, false);
             return false;
         }
@@ -540,7 +549,11 @@ internal class EditorMode : BlasMod
         if (manager == null)
         {
             ApplyReport unavailable = new();
-            unavailable.Error(ReportCodes.PlaceNotReady, "placement", "Placement editing is not ready.");
+            unavailable.ErrorKey(
+                ReportCodes.PlaceNotReady,
+                "placement",
+                "Placement editing is not ready.",
+                LocalizationKeys.ReportMessagePlacementNotReady);
             PublishReport("Place", unavailable);
             return false;
         }
@@ -676,13 +689,21 @@ internal class EditorMode : BlasMod
         ApplyReport report = new();
         if (manager == null)
         {
-            report.Error(ReportCodes.PickNotReady, "clipboard", "Placement editing is not ready.");
+            report.ErrorKey(
+                ReportCodes.PickNotReady,
+                "clipboard",
+                "Placement editing is not ready.",
+                LocalizationKeys.ReportMessagePlacementNotReady);
             PublishReport("Pick", report);
             return false;
         }
         if (manager.Selected == null)
         {
-            report.Warning(ReportCodes.PickNoSelection, "clipboard", "Select or place an Editable Overlay Placement before clicking Pick.");
+            report.WarningKey(
+                ReportCodes.PickNoSelection,
+                "clipboard",
+                "Select or place an Editable Overlay Placement before clicking Pick.",
+                LocalizationKeys.ReportMessagePickNoSelection);
             PublishReport("Pick", report);
             return false;
         }
@@ -737,7 +758,11 @@ internal class EditorMode : BlasMod
     internal void ReportPickBlockedByEditorControl()
     {
         ApplyReport report = new();
-        report.Warning(ReportCodes.PickPointerOverEditor, "cursor", "Move the pointer over the room and outside editor controls before pressing P.");
+        report.WarningKey(
+            ReportCodes.PickPointerOverEditor,
+            "cursor",
+            "Move the pointer over the room and outside editor controls before pressing P.",
+            LocalizationKeys.ReportMessagePickPointerOverEditor);
         PublishReport("Pick at cursor", report);
     }
 
@@ -748,7 +773,11 @@ internal class EditorMode : BlasMod
         ApplyReport report = new();
         if (pages == null)
         {
-            report.Error(ReportCodes.RoomRequired, "page", "No editable Room Overlay is loaded.");
+            report.ErrorKey(
+                ReportCodes.RoomRequired,
+                "page",
+                "No editable Room Overlay is loaded.",
+                LocalizationKeys.ReportMessageNoEditableOverlay);
             PublishReport("Page", report);
             return false;
         }
@@ -769,10 +798,11 @@ internal class EditorMode : BlasMod
         {
             if (report.Entries.Count == 0)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.SelectionCandidateNotFound,
                     identity ?? "$",
-                    "The Additions candidate is unavailable.");
+                    "The Additions candidate is unavailable.",
+                    LocalizationKeys.ReportMessageAdditionsCandidateUnavailable);
             }
             PublishReport("Select candidate", report);
             return false;
@@ -807,10 +837,11 @@ internal class EditorMode : BlasMod
         {
             if (report.Entries.Count == 0)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.SelectionCandidateNotFound,
                     identity ?? "$",
-                    "The Original Object candidate is unavailable.");
+                    "The Original Object candidate is unavailable.",
+                    LocalizationKeys.ReportMessageOriginalCandidateUnavailable);
             }
             PublishReport("Select Original Object", report);
             return false;
@@ -831,10 +862,11 @@ internal class EditorMode : BlasMod
         {
             if (report.Entries.Count == 0)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.SelectionCandidateNotFound,
                     identity ?? "$",
-                    "The Original Object operation target is unavailable.");
+                    "The Original Object operation target is unavailable.",
+                    LocalizationKeys.ReportMessageOriginalOperationTargetUnavailable);
             }
             PublishReport("Select Original Object", report);
             return false;
@@ -853,10 +885,13 @@ internal class EditorMode : BlasMod
     private bool ReportPageCommandUnavailable(string operation)
     {
         ApplyReport report = new();
-        report.Warning(
+        report.WarningKey(
             ReportCodes.PageCommandUnavailable,
             ActivePage.ToString(),
-            "The " + operation + " command is unavailable on the " + ActivePage + " page.");
+            "The " + operation + " command is unavailable on the " + ActivePage + " page.",
+            LocalizationKeys.ReportMessagePageCommandUnavailable,
+            operation,
+            ActivePage);
         PublishReport(operation, report);
         return false;
     }
@@ -876,7 +911,11 @@ internal class EditorMode : BlasMod
         PlacementRecord clipboard = manager.Clipboard;
         if (clipboard == null)
         {
-            report.Error(ReportCodes.ClipboardEmpty, "paste", "The editor cursor has no Placement.");
+            report.ErrorKey(
+                ReportCodes.ClipboardEmpty,
+                "paste",
+                "The editor cursor has no Placement.",
+                LocalizationKeys.ReportMessageCursorNoPlacement);
             PublishReport("Paste", report);
             return false;
         }
@@ -929,7 +968,8 @@ internal class EditorMode : BlasMod
             PublishCatalogActionUnavailable(
                 "Preview",
                 ReportCodes.PreviewFailed,
-                "The creator catalog is not ready.");
+                "The creator catalog is not ready.",
+                LocalizationKeys.ReportMessageCreatorCatalogNotReady);
             return false;
         }
 
@@ -948,7 +988,8 @@ internal class EditorMode : BlasMod
             PublishCatalogActionUnavailable(
                 "Place",
                 ReportCodes.PlaceNotReady,
-                "The creator catalog is not ready.");
+                "The creator catalog is not ready.",
+                LocalizationKeys.ReportMessageCreatorCatalogNotReady);
             return false;
         }
 
@@ -982,10 +1023,12 @@ internal class EditorMode : BlasMod
         }
         else
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.PreviewFailed,
                 "preview",
-                "The isolated preview could not be discarded: " + error.Message);
+                "The isolated preview could not be discarded: " + error.Message,
+                LocalizationKeys.ReportMessagePreviewDiscardFailed,
+                error.Message);
         }
         PublishReport("Preview", report);
     }
@@ -1011,12 +1054,13 @@ internal class EditorMode : BlasMod
             && values.TryCreateTransform(out transform, out error);
         if (!valid)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.TransformInvalid,
                 ActivePage == EditorPage.Additions
                     ? selectedPlacement.Id
                     : "Original Objects",
-                "Exactly nine transform values are required.");
+                "Exactly nine transform values are required.",
+                LocalizationKeys.ReportMessageTransformNineValues);
             PublishReport("Transform", report);
             return false;
         }
@@ -1032,10 +1076,11 @@ internal class EditorMode : BlasMod
                 && pages.TryApplyOriginalModification(transform, report);
             if (selectedOriginal == null && report.Entries.Count == 0)
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.SelectionNoCandidates,
                     "Original Objects",
-                    "Select a locatable Original Object before applying a modification.");
+                    "Select a locatable Original Object before applying a modification.",
+                    LocalizationKeys.ReportMessageSelectLocatableOriginal);
             }
         }
         PublishReport("Transform", report);
@@ -1144,10 +1189,11 @@ internal class EditorMode : BlasMod
         ApplyReport report = new();
         if (pages == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.RoomRequired,
                 "Reset",
-                "No editable Room Overlay is loaded.");
+                "No editable Room Overlay is loaded.",
+                LocalizationKeys.ReportMessageNoEditableOverlay);
             PublishReport("Reset", report);
             return false;
         }
@@ -1432,13 +1478,34 @@ internal class EditorMode : BlasMod
         string code,
         string reason)
     {
+        PublishCatalogActionUnavailable(operation, code, reason, null);
+    }
+
+    private void PublishCatalogActionUnavailable(
+        string operation,
+        string code,
+        string reason,
+        string messageKey)
+    {
         ApplyReport report = new();
-        report.Warning(
-            code,
-            operation.ToLowerInvariant(),
-            string.IsNullOrEmpty(reason)
-                ? "The selected creator is not available for " + operation.ToLowerInvariant() + "."
-                : reason);
+        if (string.IsNullOrEmpty(reason))
+        {
+            report.WarningKey(
+                code,
+                operation.ToLowerInvariant(),
+                "The selected creator is not available for " + operation.ToLowerInvariant() + ".",
+                LocalizationKeys.ReportMessageCreatorActionUnavailable,
+                operation.ToLowerInvariant());
+        }
+        else if (messageKey == null)
+        {
+            report.Warning(code, operation.ToLowerInvariant(), reason);
+        }
+        else
+        {
+            report.WarningKey(code, operation.ToLowerInvariant(), reason, messageKey);
+        }
+
         PublishReport(operation, report);
     }
 
@@ -1796,7 +1863,11 @@ internal class EditorMode : BlasMod
         report ??= new();
         if (manager == null)
         {
-            report.Error(ReportCodes.PickNotReady, "clipboard", "Placement editing is not ready.");
+            report.ErrorKey(
+                ReportCodes.PickNotReady,
+                "clipboard",
+                "Placement editing is not ready.",
+                LocalizationKeys.ReportMessagePlacementNotReady);
             PublishReport(action, report);
             return false;
         }

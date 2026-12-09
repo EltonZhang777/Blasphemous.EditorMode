@@ -122,7 +122,60 @@ editor.report.summary: {0} {1}: Applied={2} successful items/operations; Skipped
 editor.report.status.passed: passed
 editor.report.status.partial: partial
 editor.report.status.failed: failed
+editor.report.operation.clearpreview: Clear preview
+editor.report.operation.copy: Copy
+editor.report.operation.creatorinventory: Creator inventory
+editor.report.operation.creatorsource: Creator source
+editor.report.operation.delete: Delete
+editor.report.operation.deleteoriginalobject: Delete Original Object
+editor.report.operation.frameworkreload: Framework reload
 editor.report.operation.jumptoeditstep: Jump to edit step
+editor.report.operation.levelexport: Level export
+editor.report.operation.levelimport: Level import
+editor.report.operation.lock: Lock
+editor.report.operation.page: Page
+editor.report.operation.paste: Paste
+editor.report.operation.pick: Pick
+editor.report.operation.pickatcursor: Pick at cursor
+editor.report.operation.pickcandidate: Pick candidate
+editor.report.operation.place: Place
+editor.report.operation.preview: Preview
+editor.report.operation.properties: Properties
+editor.report.operation.redo: Redo
+editor.report.operation.removeoriginalobjectedit: Remove Original Object edit
+editor.report.operation.reset: Reset
+editor.report.operation.resolveoriginalobjectconflict: Resolve Original Object conflict
+editor.report.operation.roomcleanup: Room cleanup
+editor.report.operation.roomcontextrefresh: Room context refresh
+editor.report.operation.roomimport: Room import
+editor.report.operation.select: Select
+editor.report.operation.selectcandidate: Select candidate
+editor.report.operation.selectoriginalobject: Select Original Object
+editor.report.operation.transform: Transform
+editor.report.operation.undo: Undo
+
+editor.report.message.additionscandidateunavailable: The Additions candidate is unavailable.
+editor.report.message.changingcreatorpreviewfailed: Changing the selected creator could not discard the previous Preview: {0}
+editor.report.message.creatoractionunavailable: The selected creator is not available for {0}.
+editor.report.message.creatorcatalognotready: The creator catalog is not ready.
+editor.report.message.cursornoplacement: The editor cursor has no Placement.
+editor.report.message.flowrecovered: Operation failed; safe editor state was restored.
+editor.report.message.flowrecoveryfailed: Recovery failed; editor state was reduced to RoomLoaded.
+editor.report.message.flowretrying: Operation failed; attempting safe state recovery.
+editor.report.message.noeditableoverlay: No editable Room Overlay is loaded.
+editor.report.message.originalcandidateunavailable: The Original Object candidate is unavailable.
+editor.report.message.originaloperationtargetunavailable: The Original Object operation target is unavailable.
+editor.report.message.pagecommandunavailable: The {0} command is unavailable on the {1} page.
+editor.report.message.picknoselection: Select or place an Editable Overlay Placement before clicking Pick.
+editor.report.message.pickpointerovereditor: Move the pointer over the room and outside editor controls before pressing P.
+editor.report.message.placementnotready: Placement editing is not ready.
+editor.report.message.previewdiscardfailed: The isolated preview could not be discarded: {0}
+editor.report.message.previouspreviewnotdiscarded: The previous Preview could not be discarded: {0}
+editor.report.message.redoempty: There is no edit command to redo.
+editor.report.message.roomcontextnoeffectsstore: The active room has no LevelEffectsStore component; its context was not refreshed.
+editor.report.message.selectlocatableoriginal: Select a locatable Original Object before applying a modification.
+editor.report.message.transformninevalues: Exactly nine transform values are required.
+editor.report.message.undoempty: There is no edit command to undo.
 
 editor.history.title: Edit History
 editor.history.undo: Undo
@@ -273,7 +326,60 @@ editor.report.summary: {0} {1}：已应用 {2} 个成功项/操作；已跳过 {
 editor.report.status.passed: 已通过
 editor.report.status.partial: 部分完成
 editor.report.status.failed: 失败
+editor.report.operation.clearpreview: 清除预览
+editor.report.operation.copy: 复制
+editor.report.operation.creatorinventory: 创建器清单
+editor.report.operation.creatorsource: 创建器来源
+editor.report.operation.delete: 删除
+editor.report.operation.deleteoriginalobject: 删除原始对象
+editor.report.operation.frameworkreload: 框架重新加载
 editor.report.operation.jumptoeditstep: 跳转到编辑步骤
+editor.report.operation.levelexport: 关卡导出
+editor.report.operation.levelimport: 关卡导入
+editor.report.operation.lock: 锁定
+editor.report.operation.page: 页面
+editor.report.operation.paste: 粘贴
+editor.report.operation.pick: 拾取
+editor.report.operation.pickatcursor: 在光标处拾取
+editor.report.operation.pickcandidate: 拾取候选
+editor.report.operation.place: 放置
+editor.report.operation.preview: 预览
+editor.report.operation.properties: 属性
+editor.report.operation.redo: 重做
+editor.report.operation.removeoriginalobjectedit: 移除原始对象编辑
+editor.report.operation.reset: 重置
+editor.report.operation.resolveoriginalobjectconflict: 解决原始对象冲突
+editor.report.operation.roomcleanup: 房间清理
+editor.report.operation.roomcontextrefresh: 房间上下文刷新
+editor.report.operation.roomimport: 房间导入
+editor.report.operation.select: 选择
+editor.report.operation.selectcandidate: 选择候选
+editor.report.operation.selectoriginalobject: 选择原始对象
+editor.report.operation.transform: 变换
+editor.report.operation.undo: 撤销
+
+editor.report.message.additionscandidateunavailable: 新增候选不可用。
+editor.report.message.changingcreatorpreviewfailed: 切换所选创建器时无法丢弃上一个预览：{0}
+editor.report.message.creatoractionunavailable: 所选创建器不可用于{0}。
+editor.report.message.creatorcatalognotready: 创建器目录尚未就绪。
+editor.report.message.cursornoplacement: 编辑器光标处没有放置对象。
+editor.report.message.flowrecovered: 操作失败；已恢复安全的编辑器状态。
+editor.report.message.flowrecoveryfailed: 恢复失败；编辑器状态已降级到 RoomLoaded。
+editor.report.message.flowretrying: 操作失败；正在尝试恢复到安全状态。
+editor.report.message.noeditableoverlay: 未加载可编辑的房间覆盖层。
+editor.report.message.originalcandidateunavailable: 原始对象候选不可用。
+editor.report.message.originaloperationtargetunavailable: 原始对象操作目标不可用。
+editor.report.message.pagecommandunavailable: {1} 页面不可用 {0} 命令。
+editor.report.message.picknoselection: 请先选择或放置一个可编辑覆盖层放置对象，再点击拾取。
+editor.report.message.pickpointerovereditor: 请先将指针移到房间内且避开编辑器控件，再按 P。
+editor.report.message.placementnotready: 放置编辑尚未就绪。
+editor.report.message.previewdiscardfailed: 无法丢弃隔离预览：{0}
+editor.report.message.previouspreviewnotdiscarded: 无法丢弃上一个预览：{0}
+editor.report.message.redoempty: 没有可重做的编辑命令。
+editor.report.message.roomcontextnoeffectsstore: 当前房间没有 LevelEffectsStore 组件；其上下文未刷新。
+editor.report.message.selectlocatableoriginal: 请先选择一个可定位的原始对象，再应用修改。
+editor.report.message.transformninevalues: 必须提供正好九个变换值。
+editor.report.message.undoempty: 没有可撤销的编辑命令。
 
 editor.history.title: 编辑历史
 editor.history.undo: 撤销
