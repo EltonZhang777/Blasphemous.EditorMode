@@ -346,6 +346,8 @@ internal static class LocalizationKeys
     internal const string ReportMessageOriginalConflictReadOnlyUntilResolved = "editor.report.message.originalconflictreadonlyuntilresolved";
     internal const string ReportMessageOriginalPreviewRestoreAfterResetFailed = "editor.report.message.originalpreviewrestoreafterresetfailed";
 
+    internal const string ReportMessageP0TargetGameEvidencePending = "editor.report.message.p0targetgameevidencepending";
+
     // editor.history.* - reserved for the history panel.
     internal const string HistoryTitle = "editor.history.title";
     internal const string HistoryUndo = "editor.history.undo";

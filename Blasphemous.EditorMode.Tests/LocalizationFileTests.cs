@@ -230,6 +230,29 @@ public sealed class LocalizationFileTests
     }
 
     [Fact]
+    public void EveryReportMessageKeepsTheSamePlaceholderSequenceAndIsTranslated()
+    {
+        LocalizationDocument document = ParseShippedFile();
+        string[] keys = typeof(LocalizationKeys)
+            .GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+            .Where(field => field.IsLiteral && field.FieldType == typeof(string))
+            .Where(field => field.Name.StartsWith("ReportMessage", StringComparison.Ordinal))
+            .Select(field => (string)field.GetRawConstantValue())
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.NotEmpty(keys);
+        foreach (string key in keys)
+        {
+            string english = document.Text(EnglishLanguage, key);
+            string chinese = document.Text(ChineseLanguage, key);
+
+            Assert.Equal(PlaceholderSequence(english), PlaceholderSequence(chinese));
+            Assert.NotEqual(english, chinese);
+        }
+    }
+
+    [Fact]
     public void EveryLanguageDrawsTheStatusParagraphOnThreeLines()
     {
         LocalizationDocument document = ParseShippedFile();

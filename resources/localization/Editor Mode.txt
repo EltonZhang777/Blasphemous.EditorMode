@@ -342,6 +342,7 @@ editor.report.message.pendingoperationnolongerresolves: The pending Original Obj
 editor.report.message.operationinexportnovanilla: The operation remains in the export but does not locate a vanilla baseline Original Object.
 editor.report.message.originalconflictreadonlyuntilresolved: Multiple imported operations target this identity; the entries remain read-only until resolved.
 editor.report.message.originalpreviewrestoreafterresetfailed: The Original Object preview could not be restored after the global Reset failed.
+editor.report.message.p0targetgameevidencepending: Target-game smoke evidence is pending; P0 is not release-ready.
 lang: zh
 
 editor.ui.page.additions: 页面：新增
@@ -509,7 +510,7 @@ editor.report.message.flowretrying: 操作失败；正在尝试恢复到安全�
 editor.report.message.noeditableoverlay: 未加载可编辑的房间覆盖层。
 editor.report.message.originalcandidateunavailable: 原始对象候选不可用。
 editor.report.message.originaloperationtargetunavailable: 原始对象操作目标不可用。
-editor.report.message.pagecommandunavailable: {1} 页面不可用 {0} 命令。
+editor.report.message.pagecommandunavailable: {0} 命令在 {1} 页面不可用。
 editor.report.message.picknoselection: 请先选择或放置一个可编辑覆盖层放置对象，再点击拾取。
 editor.report.message.pickpointerovereditor: 请先将指针移到房间内且避开编辑器控件，再按 P。
 editor.report.message.placementnotready: 放置编辑尚未就绪。
@@ -685,3 +686,4 @@ editor.report.message.pendingoperationnolongerresolves: 待定的原始对象操
 editor.report.message.operationinexportnovanilla: 该操作保留在导出中，但未定位到原版基线原始对象。
 editor.report.message.originalconflictreadonlyuntilresolved: 多个导入操作指向同一标识；解决前这些条目保持只读。
 editor.report.message.originalpreviewrestoreafterresetfailed: 全局重置失败后无法恢复原始对象预览。
+editor.report.message.p0targetgameevidencepending: 目标游戏冒烟证据待定；P0 尚未达到发布就绪状态。

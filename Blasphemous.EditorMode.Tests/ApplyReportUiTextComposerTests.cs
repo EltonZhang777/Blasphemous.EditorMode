@@ -342,6 +342,32 @@ public sealed class ApplyReportUiTextComposerTests
             surface.UiText);
     }
 
+    [Fact]
+    public void AProductionUndoReportDrawsTheShippedChineseKeyedMessage()
+    {
+        EditCommandHistory history = new();
+        ApplyReport report = new();
+        Assert.False(history.Undo(report));
+
+        ApplyReportEntry entry = Assert.Single(report.Entries);
+        Assert.Equal(LocalizationKeys.ReportMessageUndoEmpty, entry.MessageKey);
+
+        LocalizationDocument document = LocalizationFileFixture.ParseShipped();
+        ApplyReportSurface surface = new(
+            LocalizationFileFixture.Seam(LocalizationFileFixture.ChineseLanguage));
+        surface.Publish("Undo", report);
+
+        string chinese = document.Text(
+            LocalizationFileFixture.ChineseLanguage,
+            LocalizationKeys.ReportMessageUndoEmpty);
+        string english = document.Text(
+            LocalizationFileFixture.EnglishLanguage,
+            LocalizationKeys.ReportMessageUndoEmpty);
+        Assert.Contains(chinese, surface.ActionableMessage);
+        Assert.DoesNotContain(english, surface.ActionableMessage);
+        Assert.Contains("[" + entry.Code + "]", surface.ActionableMessage);
+    }
+
     private static void AssertStatusKey(string expectedKey, Action<ApplyReport> populate)
     {
         ApplyReport report = new();
