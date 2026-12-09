@@ -16,6 +16,9 @@ internal static class LocalizationKeys
     // editor.ui.* - shared chrome that frames the editor surface.
     internal const string UiPageAdditions = "editor.ui.page.additions";
     internal const string UiPageOriginal = "editor.ui.page.original";
+    internal const string UiPagePrevious = "editor.ui.page.previous";
+    internal const string UiPageNext = "editor.ui.page.next";
+    internal const string UiPageCounter = "editor.ui.page.counter";
 
     // editor.ui.catalog.* - the creator catalog panel, its availability reasons, and its statuses.
     internal const string CatalogDetails = "editor.ui.catalog.details";
@@ -48,6 +51,11 @@ internal static class LocalizationKeys
     internal const string CatalogPlacementRoomUnloaded = "editor.ui.catalog.placement.room";
     internal const string CatalogPlacementOverlayNotReady = "editor.ui.catalog.placement.overlay";
     internal const string CatalogPreviewSuffix = "editor.ui.catalog.preview.suffix";
+    internal const string CatalogTitle = "editor.ui.catalog.title";
+    internal const string CatalogSelected = "editor.ui.catalog.selected";
+    internal const string CatalogRow = "editor.ui.catalog.row";
+    internal const string CatalogPreviewAction = "editor.ui.catalog.preview";
+    internal const string CatalogPlaceAction = "editor.ui.catalog.place";
 
     // editor.status.* - the status paragraph and the sentinels it draws.
     internal const string StatusParagraph = "editor.status.paragraph";

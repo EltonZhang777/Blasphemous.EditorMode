@@ -69,7 +69,6 @@ Recovery Message
 Recovery Close
 Close
 Catalog Header
-Content Catalog
 Catalog
 Overlap Candidates
 Inspector Header
@@ -164,19 +163,12 @@ Content
 Text
 Catalog Row\u0020
 Catalog Previous
-Previous
 Catalog Page
 Catalog Next
-Next
 Catalog Details Header
-Selected Creator
 Catalog Details
 Catalog Preview
-Preview
 Catalog Place
-Place
-{0}  [{1}]  {2}
-Page {0} / {1} | {2} entries
 Original Objects Header
 Original Objects
 Original Inspector Header

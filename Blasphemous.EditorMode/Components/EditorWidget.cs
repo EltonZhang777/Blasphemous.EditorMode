@@ -173,12 +173,13 @@ internal class EditorWidget : MonoBehaviour
 
         BuildHistoryPanel();
 
-        CreateText(
+        CreateLabelText(
             "Catalog Header",
             new Vector2(-195f, 108f),
             new Vector2(230f, 28f),
             18,
-            TextAnchor.MiddleLeft).text = "Content Catalog";
+            TextAnchor.MiddleLeft,
+            LocalizationKeys.CatalogTitle);
         _catalogRoot = new GameObject("Catalog").transform;
         _catalogRoot.SetParent(_additionsPageRoot, false);
         _catalogRoot.localScale = Vector3.one;
@@ -846,6 +847,11 @@ internal class EditorWidget : MonoBehaviour
     {
         ApplyEditorFont();
         _languageRefresh.MarkApplied(_fontProvider.CurrentLanguageCode);
+        ResolveLabels();
+    }
+
+    private void ResolveLabels()
+    {
         IEditorLocalization localization = Main.EditorMode == null
             ? null
             : Main.EditorMode.Localization;
@@ -1953,9 +1959,9 @@ internal class EditorWidget : MonoBehaviour
             _catalogRows[index] = new CatalogRowView(row, label);
         }
 
-        _catalogPreviousButton = CreateButton(
+        _catalogPreviousButton = CreateLabelButton(
             "Catalog Previous",
-            "Previous",
+            LocalizationKeys.UiPagePrevious,
             new Vector2(-275f, -36f),
             OnCatalogPrevious,
             _catalogRoot);
@@ -1970,22 +1976,23 @@ internal class EditorWidget : MonoBehaviour
             TextAnchor.MiddleCenter,
             _catalogRoot);
 
-        _catalogNextButton = CreateButton(
+        _catalogNextButton = CreateLabelButton(
             "Catalog Next",
-            "Next",
+            LocalizationKeys.UiPageNext,
             new Vector2(-65f, -36f),
             OnCatalogNext,
             _catalogRoot);
         (_catalogNextButton.transform as RectTransform).sizeDelta = new Vector2(56f, 18f);
         _catalogNextButton.GetComponentInChildren<Text>().fontSize = 9;
 
-        CreateText(
+        CreateLabelText(
             "Catalog Details Header",
             new Vector2(-165f, -50f),
             new Vector2(300f, 12f),
             9,
             TextAnchor.MiddleLeft,
-            _catalogRoot).text = "Selected Creator";
+            LocalizationKeys.CatalogSelected,
+            _catalogRoot);
         _catalogDetailsText = CreateText(
             "Catalog Details",
             new Vector2(-165f, -91f),
@@ -1997,17 +2004,17 @@ internal class EditorWidget : MonoBehaviour
         _catalogDetailsText.verticalOverflow = VerticalWrapMode.Truncate;
         _catalogDetailsText.lineSpacing = 0.9f;
 
-        _catalogPreviewButton = CreateButton(
+        _catalogPreviewButton = CreateLabelButton(
             "Catalog Preview",
-            "Preview",
+            LocalizationKeys.CatalogPreviewAction,
             new Vector2(-235f, -136f),
             () => Main.EditorMode?.TryPreviewSelectedCreator(),
             _catalogRoot);
         (_catalogPreviewButton.transform as RectTransform).sizeDelta = new Vector2(90f, 18f);
         _catalogPreviewButton.GetComponentInChildren<Text>().fontSize = 10;
-        _catalogPlaceButton = CreateButton(
+        _catalogPlaceButton = CreateLabelButton(
             "Catalog Place",
-            "Place",
+            LocalizationKeys.CatalogPlaceAction,
             new Vector2(-140f, -136f),
             () => Main.EditorMode?.TryPlaceSelectedCreator(),
             _catalogRoot);
@@ -2021,6 +2028,11 @@ internal class EditorWidget : MonoBehaviour
             return;
 
         CreatorCatalogSnapshot snapshot = _catalogController.CreateSnapshot();
+        IEditorLocalization localization = Main.EditorMode == null
+            ? null
+            : Main.EditorMode.Localization;
+        string rowTemplate = StatusParagraphComposer.Resolve(localization, LocalizationKeys.CatalogRow);
+        string pageTemplate = StatusParagraphComposer.Resolve(localization, LocalizationKeys.UiPageCounter);
         for (int index = 0; index < _catalogRows.Length; index++)
         {
             bool visible = index < snapshot.Rows.Count;
@@ -2034,8 +2046,8 @@ internal class EditorWidget : MonoBehaviour
 
             CreatorCatalogRowSnapshot row = snapshot.Rows[index];
             view.Type = row.Metadata.Type;
-            view.Label.text = string.Format(
-                "{0}  [{1}]  {2}",
+            view.Label.text = StatusParagraphComposer.Format(
+                rowTemplate,
                 row.Metadata.DisplayName,
                 row.Metadata.Type,
                 row.Status);
@@ -2046,8 +2058,8 @@ internal class EditorWidget : MonoBehaviour
 
         _catalogPreviousButton.interactable = snapshot.HasPreviousPage;
         _catalogNextButton.interactable = snapshot.HasNextPage;
-        _catalogPageText.text = string.Format(
-            "Page {0} / {1} | {2} entries",
+        _catalogPageText.text = StatusParagraphComposer.Format(
+            pageTemplate,
             snapshot.PageCount == 0 ? 0 : snapshot.PageIndex + 1,
             snapshot.PageCount,
             snapshot.EntryCount);
@@ -2490,6 +2502,32 @@ internal class EditorWidget : MonoBehaviour
         text.color = Color.white;
         text.raycastTarget = false;
         return text;
+    }
+
+    private Text CreateLabelText(
+        string name,
+        Vector2 position,
+        Vector2 size,
+        int fontSize,
+        TextAnchor alignment,
+        string key,
+        Transform parent = null)
+    {
+        Text text = CreateText(name, position, size, fontSize, alignment, parent);
+        _labels.Register(new UnityTextLabelTarget(text), key);
+        return text;
+    }
+
+    private Button CreateLabelButton(
+        string name,
+        string key,
+        Vector2 position,
+        UnityAction action,
+        Transform parent = null)
+    {
+        Button button = CreateButton(name, string.Empty, position, action, parent);
+        _labels.Register(new UnityTextLabelTarget(button.GetComponentInChildren<Text>()), key);
+        return button;
     }
 
     private InputField CreateInputField(string name, Vector2 position, Transform parent)
