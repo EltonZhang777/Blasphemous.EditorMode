@@ -95,7 +95,8 @@ internal class EditorWidget : MonoBehaviour
     private ITextLabelTarget _pageLabelTarget;
     private ITextLabelTarget _recoveryMessageTarget;
     private Font _appliedFont;
-    private string _appliedLanguageCode;
+    private readonly EditorLanguageRefreshState _languageRefresh = new();
+    private bool _refreshingCore;
 
     private sealed class CatalogRowView
     {
@@ -683,7 +684,34 @@ internal class EditorWidget : MonoBehaviour
         transform.SetAsLastSibling();
     }
 
+    /// <summary>
+    /// Guards one composition pass, including the pass a language change runs from
+    /// <see cref="LateUpdate"/>.
+    /// </summary>
+    /// <remarks>
+    /// A pass writes text into fields whose change callbacks can ask for another pass, so a
+    /// re-entrant call is dropped instead of running the composition twice. The guard is released
+    /// in <c>finally</c> so a pass that leaves through one of its early returns still reopens it.
+    /// </remarks>
     private void RefreshCore(bool preservePropertiesDraft)
+    {
+        if (_refreshingCore)
+        {
+            return;
+        }
+
+        _refreshingCore = true;
+        try
+        {
+            RefreshCorePass(preservePropertiesDraft);
+        }
+        finally
+        {
+            _refreshingCore = false;
+        }
+    }
+
+    private void RefreshCorePass(bool preservePropertiesDraft)
     {
         if (_recoveryOnly)
         {
@@ -817,7 +845,7 @@ internal class EditorWidget : MonoBehaviour
     private void ApplyEditorText()
     {
         ApplyEditorFont();
-        _appliedLanguageCode = _fontProvider.CurrentLanguageCode;
+        _languageRefresh.MarkApplied(_fontProvider.CurrentLanguageCode);
         IEditorLocalization localization = Main.EditorMode == null
             ? null
             : Main.EditorMode.Localization;
@@ -842,22 +870,27 @@ internal class EditorWidget : MonoBehaviour
         _originalPropertiesScroll.InvalidateLayoutCache();
     }
 
+    /// <summary>
+    /// Re-runs the whole composition when the game language changes while the widget is open.
+    /// </summary>
+    /// <remarks>
+    /// The label pass alone cannot redraw the composed surfaces: the status paragraph and its
+    /// sentinels, the catalog details, the availability reason, the page counter, the Original
+    /// Objects surface, and an open history panel are all built inside <see cref="RefreshCore"/>.
+    /// Running that one pass also resolves the registered labels and the recovery report, so the
+    /// recovery-only island keeps following the language even though <see cref="LateUpdate"/>
+    /// returns early for it afterwards. The operator's raw properties draft is preserved because a
+    /// language change is not an edit. The applied code is recorded by the pass itself, so the next
+    /// frame observes no change and a language that did not change costs nothing.
+    /// </remarks>
     private void ApplyEditorTextAfterLanguageChange()
     {
-        if (string.Equals(
-            _fontProvider.CurrentLanguageCode,
-            _appliedLanguageCode,
-            StringComparison.Ordinal))
+        if (!_languageRefresh.RequiresRefresh(_fontProvider.CurrentLanguageCode))
         {
             return;
         }
 
-        ApplyEditorText();
-        if (_historyPanelOpen)
-        {
-            ApplyHistoryPanelVisibility();
-            RefreshHistoryPanel();
-        }
+        RefreshCore(true);
     }
 
     private void RefreshPageVisibility(EditorPage activePage)
