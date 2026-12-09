@@ -239,6 +239,35 @@ editor.report.message.snapshotreloadmatchcount: Reloaded Level Framework snapsho
 editor.report.message.snapshotstoreunavailable: Level Framework snapshot store is unavailable.
 editor.report.message.originalcapturenolevelkey: Cannot capture Original Objects without a Framework level key.
 editor.report.message.originalcapturefailed: Pre-mod Original Object capture failed: {0}
+editor.report.message.roomidentityrequired: Current Room Identity is required.
+editor.report.message.levelexportfilerequired: A Level Export file is required.
+editor.report.message.levelexportroommismatch: Level Export does not match the current Room Identity.
+editor.report.message.levelexportnotimportable: Level Export cannot be imported; the source remains unchanged.
+editor.report.message.creatorsourceunavailableretained: Creator '{0}' source is unavailable; the source addition was retained unchanged. {1}
+editor.report.message.creatorloadermissingretained: Creator '{0}' has no loader; the source addition was retained unchanged.
+editor.report.message.placementidduplicatedretained: Placement id is duplicated in the session; the source addition was retained unchanged.
+editor.report.message.legacyoriginaltypepreserved: Legacy Original Object modification type '{0}' is preserved without conversion; new modifications use '{1}'.
+editor.report.message.placementrequired: Placement is required.
+editor.report.message.onlyeditableplacementseditable: Only Editable Overlay Placements can be edited.
+editor.report.message.placementidexists: Placement id already exists.
+editor.report.message.placementnoteditable: Placement is not editable.
+editor.report.message.placementnotinsession: Placement is not present in the session.
+editor.report.message.originalnotremovable: Original objects cannot be removed.
+editor.report.message.originalconflictresolvebeforeedit: Multiple imported operations target this identity; resolve the conflict before editing.
+editor.report.message.originalidentityrequired: Original Object identity is required.
+editor.report.message.originalconflictcannotrestore: Multiple operations target this identity and cannot be restored as one operation.
+editor.report.message.originalconflictcannotrestoreimported: Multiple imported operations target this identity and cannot be restored as one operation.
+editor.report.message.originalimportedremainingmissing: No imported Original Object operation remains for this identity.
+editor.report.message.originaloperationmissing: No Original Object operation targets this identity.
+editor.report.message.originalconflictresolvebeforeremoval: Multiple operations target this identity and must be resolved before removal.
+editor.report.message.originalchosenoperationrequired: The chosen Original Object operation is required.
+editor.report.message.originalchosenoperationmissing: The chosen Original Object operation is not present in the session.
+editor.report.message.originalnounresolvedconflict: No unresolved conflict exists for this Original Object identity.
+editor.report.message.originalnotimportedconflict: The chosen Original Object operation is not an imported conflict entry.
+editor.report.message.failedsessioncannotexport: A failed session cannot be exported.
+editor.report.message.exportfailedpreviouskept: Export failed; the previous valid file remains available.
+editor.report.message.originalmodificationtypeandidrequired: Original Object modification type and id are required.
+editor.report.message.originaldeletionidentityrequired: Original Object deletion identity is required.
 lang: zh
 
 editor.ui.page.additions: 页面：新增
@@ -479,3 +508,32 @@ editor.report.message.snapshotreloadmatchcount: 重新加载的关卡框架快�
 editor.report.message.snapshotstoreunavailable: 关卡框架快照存储不可用。
 editor.report.message.originalcapturenolevelkey: 没有关卡框架键时无法捕获原始对象。
 editor.report.message.originalcapturefailed: 修改前的原始对象捕获失败：{0}
+editor.report.message.roomidentityrequired: 需要当前房间标识。
+editor.report.message.levelexportfilerequired: 需要关卡导出文件。
+editor.report.message.levelexportroommismatch: 关卡导出与当前房间标识不匹配。
+editor.report.message.levelexportnotimportable: 无法导入关卡导出；来源保持不变。
+editor.report.message.creatorsourceunavailableretained: 创建器“{0}”的来源不可用；来源新增内容保持原样。{1}
+editor.report.message.creatorloadermissingretained: 创建器“{0}”没有加载器；来源新增内容保持原样。
+editor.report.message.placementidduplicatedretained: 会话中放置对象标识重复；来源新增内容保持原样。
+editor.report.message.legacyoriginaltypepreserved: 遗留的原始对象修改类型“{0}”保留且不转换；新修改使用“{1}”。
+editor.report.message.placementrequired: 放置对象为必填项。
+editor.report.message.onlyeditableplacementseditable: 只有可编辑覆盖层放置对象才能编辑。
+editor.report.message.placementidexists: 放置对象标识已存在。
+editor.report.message.placementnoteditable: 放置对象不可编辑。
+editor.report.message.placementnotinsession: 会话中没有该放置对象。
+editor.report.message.originalnotremovable: 无法移除原始对象。
+editor.report.message.originalconflictresolvebeforeedit: 多个导入操作指向同一标识；编辑前请解决冲突。
+editor.report.message.originalidentityrequired: 原始对象标识为必填项。
+editor.report.message.originalconflictcannotrestore: 多个操作指向同一标识，无法作为单个操作恢复。
+editor.report.message.originalconflictcannotrestoreimported: 多个导入操作指向同一标识，无法作为单个操作恢复。
+editor.report.message.originalimportedremainingmissing: 该标识没有剩余的导入原始对象操作。
+editor.report.message.originaloperationmissing: 没有原始对象操作指向该标识。
+editor.report.message.originalconflictresolvebeforeremoval: 多个操作指向同一标识，移除前必须解决。
+editor.report.message.originalchosenoperationrequired: 所选原始对象操作为必填项。
+editor.report.message.originalchosenoperationmissing: 会话中没有所选的原始对象操作。
+editor.report.message.originalnounresolvedconflict: 该原始对象标识不存在未解决的冲突。
+editor.report.message.originalnotimportedconflict: 所选原始对象操作不是导入的冲突条目。
+editor.report.message.failedsessioncannotexport: 失败的会话无法导出。
+editor.report.message.exportfailedpreviouskept: 导出失败；先前的有效文件仍然可用。
+editor.report.message.originalmodificationtypeandidrequired: 原始对象修改的类型和标识为必填项。
+editor.report.message.originaldeletionidentityrequired: 原始对象删除标识为必填项。

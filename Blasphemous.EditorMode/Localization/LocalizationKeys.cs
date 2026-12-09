@@ -239,6 +239,36 @@ internal static class LocalizationKeys
     internal const string ReportMessageOriginalCaptureNoLevelKey = "editor.report.message.originalcapturenolevelkey";
     internal const string ReportMessageOriginalCaptureFailed = "editor.report.message.originalcapturefailed";
 
+    internal const string ReportMessageRoomIdentityRequired = "editor.report.message.roomidentityrequired";
+    internal const string ReportMessageLevelExportFileRequired = "editor.report.message.levelexportfilerequired";
+    internal const string ReportMessageLevelExportRoomMismatch = "editor.report.message.levelexportroommismatch";
+    internal const string ReportMessageLevelExportNotImportable = "editor.report.message.levelexportnotimportable";
+    internal const string ReportMessageCreatorSourceUnavailableRetained = "editor.report.message.creatorsourceunavailableretained";
+    internal const string ReportMessageCreatorLoaderMissingRetained = "editor.report.message.creatorloadermissingretained";
+    internal const string ReportMessagePlacementIdDuplicatedRetained = "editor.report.message.placementidduplicatedretained";
+    internal const string ReportMessageLegacyOriginalTypePreserved = "editor.report.message.legacyoriginaltypepreserved";
+    internal const string ReportMessagePlacementRequired = "editor.report.message.placementrequired";
+    internal const string ReportMessageOnlyEditablePlacementsEditable = "editor.report.message.onlyeditableplacementseditable";
+    internal const string ReportMessagePlacementIdExists = "editor.report.message.placementidexists";
+    internal const string ReportMessagePlacementNotEditable = "editor.report.message.placementnoteditable";
+    internal const string ReportMessagePlacementNotInSession = "editor.report.message.placementnotinsession";
+    internal const string ReportMessageOriginalNotRemovable = "editor.report.message.originalnotremovable";
+    internal const string ReportMessageOriginalConflictResolveBeforeEdit = "editor.report.message.originalconflictresolvebeforeedit";
+    internal const string ReportMessageOriginalIdentityRequired = "editor.report.message.originalidentityrequired";
+    internal const string ReportMessageOriginalConflictCannotRestore = "editor.report.message.originalconflictcannotrestore";
+    internal const string ReportMessageOriginalConflictCannotRestoreImported = "editor.report.message.originalconflictcannotrestoreimported";
+    internal const string ReportMessageOriginalImportedRemainingMissing = "editor.report.message.originalimportedremainingmissing";
+    internal const string ReportMessageOriginalOperationMissing = "editor.report.message.originaloperationmissing";
+    internal const string ReportMessageOriginalConflictResolveBeforeRemoval = "editor.report.message.originalconflictresolvebeforeremoval";
+    internal const string ReportMessageOriginalChosenOperationRequired = "editor.report.message.originalchosenoperationrequired";
+    internal const string ReportMessageOriginalChosenOperationMissing = "editor.report.message.originalchosenoperationmissing";
+    internal const string ReportMessageOriginalNoUnresolvedConflict = "editor.report.message.originalnounresolvedconflict";
+    internal const string ReportMessageOriginalNotImportedConflict = "editor.report.message.originalnotimportedconflict";
+    internal const string ReportMessageFailedSessionCannotExport = "editor.report.message.failedsessioncannotexport";
+    internal const string ReportMessageExportFailedPreviousKept = "editor.report.message.exportfailedpreviouskept";
+    internal const string ReportMessageOriginalModificationTypeAndIdRequired = "editor.report.message.originalmodificationtypeandidrequired";
+    internal const string ReportMessageOriginalDeletionIdentityRequired = "editor.report.message.originaldeletionidentityrequired";
+
     // editor.history.* - reserved for the history panel.
     internal const string HistoryTitle = "editor.history.title";
     internal const string HistoryUndo = "editor.history.undo";
