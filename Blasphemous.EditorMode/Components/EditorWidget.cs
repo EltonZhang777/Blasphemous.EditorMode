@@ -1252,27 +1252,32 @@ internal class EditorWidget : MonoBehaviour
 
         OriginalObjectPage page = editor.Pages?.OriginalObjects;
         string room = editor.CurrentRoom == null
-            ? "<none>"
+            ? null
             : editor.CurrentRoom.FrameworkLevelKey + editor.CurrentRoom.TargetSceneSuffix;
         string selected = page?.Selected == null
-            ? "<none>"
+            ? null
             : page.Selected.DisplayText;
-        string status = string.Format(
-            "Room: {0}   Session: {1}\nCatalog: {2} locatable   Visible: {3}   Overlap candidates: {4}\nSelected Original Object: {5}",
-            room,
-            editor.Session == null ? "not-ready" : editor.Session.State.ToString(),
-            page == null ? 0 : page.CatalogCount,
-            page == null ? 0 : page.VisibleCount,
-            page == null ? 0 : page.Candidates.Count,
-            selected);
         ApplyReportSurface reportSurface = editor.ReportSurface;
+        string lastReport = null;
         if (reportSurface != null && !string.IsNullOrEmpty(reportSurface.UiText))
         {
-            status += "\nLast: " + reportSurface.UiText;
+            lastReport = reportSurface.UiText;
             if (reportSurface.HasActionableMessage)
-                status += " " + reportSurface.ActionableMessage;
+                lastReport += " " + reportSurface.ActionableMessage;
         }
-        _originalStatusText.text = status;
+        OriginalObjectStatusValues statusValues = new()
+        {
+            Room = room,
+            SessionState = editor.Session == null ? (LevelEditSessionState?)null : editor.Session.State,
+            CatalogCount = page == null ? 0 : page.CatalogCount,
+            VisibleCount = page == null ? 0 : page.VisibleCount,
+            CandidateCount = page == null ? 0 : page.Candidates.Count,
+            SelectedDisplayText = selected,
+            LastReportText = lastReport,
+        };
+        _originalStatusText.text = OriginalObjectStatusComposer.Compose(
+            editor.Localization,
+            statusValues);
 
         if (_originalInspectorText != null)
         {

@@ -295,6 +295,60 @@ public sealed class LocalizationFileTests
     }
 
     [Fact]
+    public void EveryLanguageDrawsTheOriginalStatusParagraphWithTheSamePlaceholdersOnThreeLines()
+    {
+        LocalizationDocument document = ParseShippedFile();
+
+        string[] english = PlaceholderSequence(
+            document.Text(EnglishLanguage, LocalizationKeys.StatusOriginalParagraph));
+        string[] chinese = PlaceholderSequence(
+            document.Text(ChineseLanguage, LocalizationKeys.StatusOriginalParagraph));
+
+        Assert.Equal(
+            new[] { "{0}", "{1}", "{2}", "{3}", "{4}", "{5}" },
+            english);
+        Assert.Equal(english, chinese);
+        Assert.NotEqual(
+            document.Text(EnglishLanguage, LocalizationKeys.StatusOriginalParagraph),
+            document.Text(ChineseLanguage, LocalizationKeys.StatusOriginalParagraph));
+
+        foreach (string language in document.Languages)
+        {
+            string paragraph = document.Text(language, LocalizationKeys.StatusOriginalParagraph);
+            Assert.Equal(3, paragraph.Split('\n').Length);
+        }
+    }
+
+    [Fact]
+    public void AChineseGameLanguageDrawsTheOriginalStatusParagraphInChinese()
+    {
+        LocalizationDocument document = ParseShippedFile();
+        OriginalObjectStatusValues values = new OriginalObjectStatusValues
+        {
+            Room = "D01Z02S01",
+            SessionState = LevelEditSessionState.Dirty,
+            CatalogCount = 3,
+            VisibleCount = 7,
+            CandidateCount = 2,
+            SelectedDisplayText = "D01Z02S01:Bell/Interactive Bell",
+            LastReportText = null,
+        };
+
+        string paragraph = OriginalObjectStatusComposer.Compose(
+            new DocumentLocalization(document, ChineseLanguage),
+            values);
+
+        Assert.Contains(
+            document.Text(ChineseLanguage, LocalizationKeys.StatusSessionStateDirty),
+            paragraph);
+        Assert.Contains("D01Z02S01", paragraph);
+        Assert.Contains("D01Z02S01:Bell/Interactive Bell", paragraph);
+        Assert.DoesNotContain(
+            document.Text(EnglishLanguage, LocalizationKeys.StatusSessionStateDirty),
+            paragraph);
+    }
+
+    [Fact]
     public void TheCatalogDetailsBlockKeepsTheSamePlaceholderSequenceInEveryLanguage()
     {
         LocalizationDocument document = ParseShippedFile();

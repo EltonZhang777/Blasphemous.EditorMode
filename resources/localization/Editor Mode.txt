@@ -51,6 +51,8 @@ editor.status.locked.none: —
 editor.status.locked.yes: yes
 editor.status.locked.no: no
 editor.status.marker.more: +{0} more…
+editor.status.original.paragraph: Room: {0}   Session: {1}\nCatalog: {2} locatable   Visible: {3}   Overlap candidates: {4}\nSelected Original Object: {5}
+editor.status.original.last: Last: {0}
 
 editor.report.recovery.title: Room Import Recovery
 editor.report.recovery.empty: No recovery report is available.
@@ -138,6 +140,8 @@ editor.status.locked.none: —
 editor.status.locked.yes: 是
 editor.status.locked.no: 否
 editor.status.marker.more: 另有 {0} 项…
+editor.status.original.paragraph: 房间：{0}   会话：{1}\n目录：{2} 个可定位   可见：{3}   重叠候选：{4}\n选中的原始对象：{5}
+editor.status.original.last: 最近：{0}
 
 editor.report.recovery.title: 房间导入恢复
 editor.report.recovery.empty: 暂无恢复报告。

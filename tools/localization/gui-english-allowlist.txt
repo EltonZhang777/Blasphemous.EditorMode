@@ -115,10 +115,6 @@ History Close
 History Marker
 History Steps
 History Step\u0020
-<none>
-Room: {0}   Session: {1}\nCatalog: {2} locatable   Visible: {3}   Overlap candidates: {4}\nSelected Original Object: {5}
-not-ready
-\nLast:\u0020
 \u0020
 No Original Object selected.\nUse P or click an object in the room.\nMultiple overlaps require a row click.
 Identity: {0}\nActive at baseline: {1}   Active now: {2}\nRuntime key: {3}\nEdit: {4}
