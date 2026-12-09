@@ -1065,11 +1065,12 @@ internal class EditorWidget : MonoBehaviour
         for (int index = 0; index < rows.Count; index++)
         {
             HistoryPanelRow row = rows[index];
+            int position = row.Position;
             Button button = CreateButton(
                 "History Step " + row.Position,
                 string.Empty,
                 Vector2.zero,
-                null,
+                () => JumpToHistoryStep(position),
                 _historyRowsRoot);
             ConfigureTopAnchored(
                 button.GetComponent<RectTransform>(),
@@ -1101,6 +1102,41 @@ internal class EditorWidget : MonoBehaviour
         {
             ScrollHistoryRowIntoView(currentIndex - 1);
         }
+    }
+
+    /// <summary>
+    /// Moves the active page's cursor to the step at the clicked one-based row position.
+    /// </summary>
+    /// <remarks>
+    /// The row list is destroyed and rebuilt on every report, so a retained row can outlive the
+    /// history it was built from; the index is clamped against the active history at click time
+    /// rather than trusted from the row it was built against. A click on the step the cursor
+    /// already identifies is left alone: the jump would be a no-op and could only publish an
+    /// empty report. Everything else goes through the one mode-level jump, which publishes exactly
+    /// one report and rebuilds the panel from the cursor that was actually reached, so a jump that
+    /// stopped early is shown truthfully.
+    /// </remarks>
+    private void JumpToHistoryStep(int position)
+    {
+        EditorMode editor = Main.EditorMode;
+        if (editor == null)
+        {
+            return;
+        }
+
+        EditCommandHistory history = ActiveHistory(editor);
+        if (history == null)
+        {
+            return;
+        }
+
+        int target = HistoryPanelPresenter.JumpIndex(position, history.StepCount);
+        if (target == history.CurrentIndex)
+        {
+            return;
+        }
+
+        editor.TryJumpToEditStep(target);
     }
 
     /// <summary>

@@ -284,6 +284,31 @@ public sealed class HistoryPanelPresenterTests
         Assert.Empty(HistoryPanelPresenter.BuildRows(Array.Empty<string>(), 0));
     }
 
+    [Theory]
+    [InlineData(1, 0, 0)]
+    [InlineData(0, 5, 0)]
+    [InlineData(1, 1, 1)]
+    [InlineData(1, 5, 1)]
+    [InlineData(5, 5, 5)]
+    [InlineData(6, 5, 5)]
+    [InlineData(int.MaxValue, 5, 5)]
+    public void A_row_click_maps_its_one_based_position_to_the_same_cursor_index(
+        int position,
+        int stepCount,
+        int expected)
+    {
+        Assert.Equal(expected, HistoryPanelPresenter.JumpIndex(position, stepCount));
+    }
+
+    [Fact]
+    public void A_row_click_never_requests_an_index_past_the_recorded_step_count()
+    {
+        Assert.Equal(12, HistoryPanelPresenter.JumpIndex(40, 12));
+        Assert.Equal(12, HistoryPanelPresenter.JumpIndex(12, 12));
+        Assert.Equal(0, HistoryPanelPresenter.JumpIndex(40, 0));
+        Assert.Equal(0, HistoryPanelPresenter.JumpIndex(40, -1));
+    }
+
     private sealed class DictionaryLocalization : IEditorLocalization
     {
         private readonly IReadOnlyDictionary<string, string> _text;

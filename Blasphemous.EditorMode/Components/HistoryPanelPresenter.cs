@@ -208,6 +208,23 @@ internal static class HistoryPanelPresenter
         return rows;
     }
 
+    /// <summary>
+    /// Cursor index a click on the one-based row position <paramref name="position"/> requests.
+    /// </summary>
+    /// <remarks>
+    /// The cursor counts applied steps, so position <c>k</c> is the state after applying step
+    /// <c>k</c> and maps to cursor index <c>k</c>, not <c>k - 1</c>. The result is clamped into
+    /// <c>0..stepCount</c> because the jump seam throws on an out-of-range index and a retained
+    /// row list can outlive the history it was built from.
+    /// </remarks>
+    internal static int JumpIndex(int position, int stepCount)
+    {
+        if (stepCount <= 0 || position <= 0)
+            return 0;
+
+        return position >= stepCount ? stepCount : position;
+    }
+
     /// <summary>Describes the cursor position independently of the rows.</summary>
     internal static HistoryMarker Marker(int stepCount, int currentIndex)
     {
