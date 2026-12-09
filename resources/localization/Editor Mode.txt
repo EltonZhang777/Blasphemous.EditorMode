@@ -202,6 +202,43 @@ editor.history.marker.empty: No edits yet.
 editor.history.marker.beforefirst: Before the first edit.
 editor.history.marker.current: Current step: {0}
 
+editor.report.message.originalmodificationrequired: Original Object modification is required.
+editor.report.message.originalliveprojectionunavailable: Original Object live projection is unavailable.
+editor.report.message.originalmodifierunresolved: Modifier '{0}' could not be resolved: {1}; the Original Object modification was not applied.
+editor.report.message.originalmodifierunavailable: Modifier '{0}' is unavailable; the Original Object modification was not applied.
+editor.report.message.originalstatecapturefailed: Original Object state could not be captured: {0}
+editor.report.message.originalbasemodifierfailed: BaseModifier failed; the transform was rolled back: {0}
+editor.report.message.originalmodifierfailed: Modifier '{0}' failed; the live state was rolled back: {1}
+editor.report.message.originallivestaterestorefailed: The previous live state could not be restored: {0}
+editor.report.message.placementorcreatorinvalid: Placement or creator is invalid.
+editor.report.message.creatornopositionediting: Creator does not support position editing.
+editor.report.message.creatornorotationediting: Creator does not support rotation editing.
+editor.report.message.creatornoscaleediting: Creator does not support scale editing.
+editor.report.message.transformrequired: Transform is required.
+editor.report.message.transformfiniterequired: Transform values must be finite.
+editor.report.message.conditionformat: Condition must use flag:<id>, penitence:<id>, or gamemode:<id>.
+editor.report.message.conditionkindunsupported: Unsupported condition kind: {0}
+editor.report.message.conditionvalueblank: Condition value cannot be blank.
+editor.report.message.creatorpropertyunsupported: Creator does not support property '{0}': {1}
+editor.report.message.creatorregistryunavailableadditionspreserved: Level Framework creator registry is unavailable; additions are preserved unchanged and Preview and Place are disabled.
+editor.report.message.creatorunresolvedregistryunavailable: Creator '{0}' cannot be resolved while the Level Framework creator registry is unavailable.
+editor.report.message.roundtripsessionsrequired: Both round-trip sessions are required.
+editor.report.message.roundtriproomidentitychanged: Room Identity changed during round-trip.
+editor.report.message.roundtripplacementcountchanged: Placement count changed during round-trip.
+editor.report.message.roundtripplacementidentitylost: Placement identity was not preserved.
+editor.report.message.roundtripplacementstatechanged: Placement transform, properties, ownership, lock, or condition changed.
+editor.report.message.snapshotstoreunavailablenoreload: Level Framework snapshot store is unavailable; no reload was attempted.
+editor.report.message.snapshotroomkeyrequired: Room key is required before reloading the Level Framework snapshot.
+editor.report.message.snapshotdocumentrequired: The exported Level Framework document is required before reloading.
+editor.report.message.snapshotcapturefailed: The previous Level Framework snapshot could not be captured; no reload was attempted: {0}
+editor.report.message.snapshotreloadfailed: The Level Framework snapshot could not be reloaded: {0}
+editor.report.message.snapshotrestoredcommitted: The previous Level Framework snapshot was restored; the canonical Level Export remains committed.
+editor.report.message.snapshotrestorefailedrestart: The previous Level Framework snapshot could not be restored ({0}). Restart the game before editing or relying on a later room preload; the snapshot used by later preloads is unknown.
+editor.report.message.snapshotreloadnosnapshot: The Level Framework reload returned no snapshot.
+editor.report.message.snapshotreloadmatchcount: Reloaded Level Framework snapshot contains {0} matching entries; exactly one was expected.
+editor.report.message.snapshotstoreunavailable: Level Framework snapshot store is unavailable.
+editor.report.message.originalcapturenolevelkey: Cannot capture Original Objects without a Framework level key.
+editor.report.message.originalcapturefailed: Pre-mod Original Object capture failed: {0}
 lang: zh
 
 editor.ui.page.additions: 页面：新增
@@ -405,3 +442,40 @@ editor.history.step.other: 未知编辑
 editor.history.marker.empty: 尚无编辑。
 editor.history.marker.beforefirst: 位于第一个编辑之前。
 editor.history.marker.current: 当前步骤：{0}
+editor.report.message.originalmodificationrequired: 原始对象修改为必填项。
+editor.report.message.originalliveprojectionunavailable: 原始对象实时投影不可用。
+editor.report.message.originalmodifierunresolved: 无法解析修饰器“{0}”：{1}；未应用原始对象修改。
+editor.report.message.originalmodifierunavailable: 修饰器“{0}”不可用；未应用原始对象修改。
+editor.report.message.originalstatecapturefailed: 无法捕获原始对象状态：{0}
+editor.report.message.originalbasemodifierfailed: BaseModifier 失败；变换已回滚：{0}
+editor.report.message.originalmodifierfailed: 修饰器“{0}”失败；实时状态已回滚：{1}
+editor.report.message.originallivestaterestorefailed: 无法恢复先前的实时状态：{0}
+editor.report.message.placementorcreatorinvalid: 放置对象或创建器无效。
+editor.report.message.creatornopositionediting: 创建器不支持位置编辑。
+editor.report.message.creatornorotationediting: 创建器不支持旋转编辑。
+editor.report.message.creatornoscaleediting: 创建器不支持缩放编辑。
+editor.report.message.transformrequired: 变换为必填项。
+editor.report.message.transformfiniterequired: 变换值必须是有限数值。
+editor.report.message.conditionformat: 条件必须使用 flag:<id>、penitence:<id> 或 gamemode:<id>。
+editor.report.message.conditionkindunsupported: 不支持的条件类型：{0}
+editor.report.message.conditionvalueblank: 条件值不能为空。
+editor.report.message.creatorpropertyunsupported: 创建器不支持属性“{0}”：{1}
+editor.report.message.creatorregistryunavailableadditionspreserved: 关卡框架创建器注册表不可用；新增内容保持原样，预览和放置已禁用。
+editor.report.message.creatorunresolvedregistryunavailable: 在关卡框架创建器注册表不可用时，无法解析创建器“{0}”。
+editor.report.message.roundtripsessionsrequired: 往返会话均为必填项。
+editor.report.message.roundtriproomidentitychanged: 往返过程中房间标识发生变化。
+editor.report.message.roundtripplacementcountchanged: 往返过程中放置对象数量发生变化。
+editor.report.message.roundtripplacementidentitylost: 放置对象标识未被保留。
+editor.report.message.roundtripplacementstatechanged: 放置对象的变换、属性、归属、锁定或条件发生变化。
+editor.report.message.snapshotstoreunavailablenoreload: 关卡框架快照存储不可用；未尝试重新加载。
+editor.report.message.snapshotroomkeyrequired: 重新加载关卡框架快照前必须提供房间键。
+editor.report.message.snapshotdocumentrequired: 重新加载前必须提供导出的关卡框架文档。
+editor.report.message.snapshotcapturefailed: 无法捕获先前的关卡框架快照；未尝试重新加载：{0}
+editor.report.message.snapshotreloadfailed: 无法重新加载关卡框架快照：{0}
+editor.report.message.snapshotrestoredcommitted: 先前的关卡框架快照已恢复；规范关卡导出仍保持已提交状态。
+editor.report.message.snapshotrestorefailedrestart: 无法恢复先前的关卡框架快照（{0}）。请在编辑或依赖后续房间预加载前重启游戏；后续预加载使用的快照未知。
+editor.report.message.snapshotreloadnosnapshot: 关卡框架重新加载未返回快照。
+editor.report.message.snapshotreloadmatchcount: 重新加载的关卡框架快照包含 {0} 个匹配条目；预期正好一个。
+editor.report.message.snapshotstoreunavailable: 关卡框架快照存储不可用。
+editor.report.message.originalcapturenolevelkey: 没有关卡框架键时无法捕获原始对象。
+editor.report.message.originalcapturefailed: 修改前的原始对象捕获失败：{0}

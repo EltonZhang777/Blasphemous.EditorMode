@@ -201,6 +201,44 @@ internal static class LocalizationKeys
     internal const string ReportMessageTransformNineValues = "editor.report.message.transformninevalues";
     internal const string ReportMessageUndoEmpty = "editor.report.message.undoempty";
 
+    internal const string ReportMessageOriginalModificationRequired = "editor.report.message.originalmodificationrequired";
+    internal const string ReportMessageOriginalLiveProjectionUnavailable = "editor.report.message.originalliveprojectionunavailable";
+    internal const string ReportMessageOriginalModifierUnresolved = "editor.report.message.originalmodifierunresolved";
+    internal const string ReportMessageOriginalModifierUnavailable = "editor.report.message.originalmodifierunavailable";
+    internal const string ReportMessageOriginalStateCaptureFailed = "editor.report.message.originalstatecapturefailed";
+    internal const string ReportMessageOriginalBaseModifierFailed = "editor.report.message.originalbasemodifierfailed";
+    internal const string ReportMessageOriginalModifierFailed = "editor.report.message.originalmodifierfailed";
+    internal const string ReportMessageOriginalLiveStateRestoreFailed = "editor.report.message.originallivestaterestorefailed";
+    internal const string ReportMessagePlacementOrCreatorInvalid = "editor.report.message.placementorcreatorinvalid";
+    internal const string ReportMessageCreatorNoPositionEditing = "editor.report.message.creatornopositionediting";
+    internal const string ReportMessageCreatorNoRotationEditing = "editor.report.message.creatornorotationediting";
+    internal const string ReportMessageCreatorNoScaleEditing = "editor.report.message.creatornoscaleediting";
+    internal const string ReportMessageTransformRequired = "editor.report.message.transformrequired";
+    internal const string ReportMessageTransformFiniteRequired = "editor.report.message.transformfiniterequired";
+    internal const string ReportMessageConditionFormat = "editor.report.message.conditionformat";
+    internal const string ReportMessageConditionKindUnsupported = "editor.report.message.conditionkindunsupported";
+    internal const string ReportMessageConditionValueBlank = "editor.report.message.conditionvalueblank";
+    internal const string ReportMessageCreatorPropertyUnsupported = "editor.report.message.creatorpropertyunsupported";
+    internal const string ReportMessageCreatorRegistryUnavailableAdditionsPreserved = "editor.report.message.creatorregistryunavailableadditionspreserved";
+    internal const string ReportMessageCreatorUnresolvedRegistryUnavailable = "editor.report.message.creatorunresolvedregistryunavailable";
+    internal const string ReportMessageRoundTripSessionsRequired = "editor.report.message.roundtripsessionsrequired";
+    internal const string ReportMessageRoundTripRoomIdentityChanged = "editor.report.message.roundtriproomidentitychanged";
+    internal const string ReportMessageRoundTripPlacementCountChanged = "editor.report.message.roundtripplacementcountchanged";
+    internal const string ReportMessageRoundTripPlacementIdentityLost = "editor.report.message.roundtripplacementidentitylost";
+    internal const string ReportMessageRoundTripPlacementStateChanged = "editor.report.message.roundtripplacementstatechanged";
+    internal const string ReportMessageSnapshotStoreUnavailableNoReload = "editor.report.message.snapshotstoreunavailablenoreload";
+    internal const string ReportMessageSnapshotRoomKeyRequired = "editor.report.message.snapshotroomkeyrequired";
+    internal const string ReportMessageSnapshotDocumentRequired = "editor.report.message.snapshotdocumentrequired";
+    internal const string ReportMessageSnapshotCaptureFailed = "editor.report.message.snapshotcapturefailed";
+    internal const string ReportMessageSnapshotReloadFailed = "editor.report.message.snapshotreloadfailed";
+    internal const string ReportMessageSnapshotRestoredCommitted = "editor.report.message.snapshotrestoredcommitted";
+    internal const string ReportMessageSnapshotRestoreFailedRestart = "editor.report.message.snapshotrestorefailedrestart";
+    internal const string ReportMessageSnapshotReloadNoSnapshot = "editor.report.message.snapshotreloadnosnapshot";
+    internal const string ReportMessageSnapshotReloadMatchCount = "editor.report.message.snapshotreloadmatchcount";
+    internal const string ReportMessageSnapshotStoreUnavailable = "editor.report.message.snapshotstoreunavailable";
+    internal const string ReportMessageOriginalCaptureNoLevelKey = "editor.report.message.originalcapturenolevelkey";
+    internal const string ReportMessageOriginalCaptureFailed = "editor.report.message.originalcapturefailed";
+
     // editor.history.* - reserved for the history panel.
     internal const string HistoryTitle = "editor.history.title";
     internal const string HistoryUndo = "editor.history.undo";

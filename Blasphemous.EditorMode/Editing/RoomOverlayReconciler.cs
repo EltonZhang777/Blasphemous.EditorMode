@@ -2,6 +2,7 @@ using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Framework;
 using Blasphemous.EditorMode.Lifecycle;
+using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
 
@@ -81,10 +82,11 @@ internal sealed class RoomOverlayReconciler
         ApplyReport report = new();
         if (_catalog.RegistryUnavailable)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.CreatorRegistryUnavailable,
                 "<registry>",
-                "Level Framework creator registry is unavailable; additions are preserved unchanged and Preview and Place are disabled.");
+                "Level Framework creator registry is unavailable; additions are preserved unchanged and Preview and Place are disabled.",
+                LocalizationKeys.ReportMessageCreatorRegistryUnavailableAdditionsPreserved);
         }
 
         LevelEditSessionImportResult imported = LevelEditSession.Import(
@@ -101,10 +103,12 @@ internal sealed class RoomOverlayReconciler
         {
             foreach (FrameworkObjectData addition in imported.Session.ImportedDocument.Additions)
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.CreatorUnsupported,
                     "additions[" + addition.Id + "]",
-                    "Creator '" + addition.Type + "' cannot be resolved while the Level Framework creator registry is unavailable.");
+                    "Creator '" + addition.Type + "' cannot be resolved while the Level Framework creator registry is unavailable.",
+                    LocalizationKeys.ReportMessageCreatorUnresolvedRegistryUnavailable,
+                    addition.Type);
             }
         }
 
@@ -227,17 +231,17 @@ internal static class RoomOverlayComparer
     {
         if (expected == null || actual == null)
         {
-            report.Error(ReportCodes.RoundTripInvalid, "$", "Both round-trip sessions are required.");
+            report.ErrorKey(ReportCodes.RoundTripInvalid, "$", "Both round-trip sessions are required.", LocalizationKeys.ReportMessageRoundTripSessionsRequired);
             return false;
         }
         if (!expected.Room.Equals(actual.Room))
         {
-            report.Error(ReportCodes.RoundTripScope, "$", "Room Identity changed during round-trip.");
+            report.ErrorKey(ReportCodes.RoundTripScope, "$", "Room Identity changed during round-trip.", LocalizationKeys.ReportMessageRoundTripRoomIdentityChanged);
             return false;
         }
         if (expected.Placements.Count != actual.Placements.Count)
         {
-            report.Error(ReportCodes.RoundTripCount, "$", "Placement count changed during round-trip.");
+            report.ErrorKey(ReportCodes.RoundTripCount, "$", "Placement count changed during round-trip.", LocalizationKeys.ReportMessageRoundTripPlacementCountChanged);
             return false;
         }
 
@@ -249,7 +253,7 @@ internal static class RoomOverlayComparer
         {
             if (!actualById.TryGetValue(expectedPlacement.Id, out PlacementRecord actualPlacement))
             {
-                report.Error(ReportCodes.RoundTripId, expectedPlacement.Id, "Placement identity was not preserved.");
+                report.ErrorKey(ReportCodes.RoundTripId, expectedPlacement.Id, "Placement identity was not preserved.", LocalizationKeys.ReportMessageRoundTripPlacementIdentityLost);
                 return false;
             }
             if (!string.Equals(expectedPlacement.Type, actualPlacement.Type, StringComparison.Ordinal)
@@ -259,7 +263,7 @@ internal static class RoomOverlayComparer
                 || !string.Equals(expectedPlacement.Condition, actualPlacement.Condition, StringComparison.Ordinal)
                 || !SameProperties(expectedPlacement.Properties, actualPlacement.Properties))
             {
-                report.Error(ReportCodes.RoundTripState, expectedPlacement.Id, "Placement transform, properties, ownership, lock, or condition changed.");
+                report.ErrorKey(ReportCodes.RoundTripState, expectedPlacement.Id, "Placement transform, properties, ownership, lock, or condition changed.", LocalizationKeys.ReportMessageRoundTripPlacementStateChanged);
                 return false;
             }
         }

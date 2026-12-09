@@ -1,5 +1,6 @@
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Localization;
 
 namespace Blasphemous.EditorMode.Editing;
 
@@ -13,7 +14,7 @@ internal static class PlacementValidation
     {
         if (placement == null || creator == null)
         {
-            report.Error(ReportCodes.PlacementInvalid, placement == null ? "$" : placement.Id, "Placement or creator is invalid.");
+            report.ErrorKey(ReportCodes.PlacementInvalid, placement == null ? "$" : placement.Id, "Placement or creator is invalid.", LocalizationKeys.ReportMessagePlacementOrCreatorInvalid);
             return false;
         }
 
@@ -21,19 +22,19 @@ internal static class PlacementValidation
         if (!HasTransform(creator.TransformCapabilities, TransformCapabilities.Position)
             && !IsZero(placement.Transform.PositionX, placement.Transform.PositionY, placement.Transform.PositionZ))
         {
-            report.Error(ReportCodes.TransformUnsupported, placement.Id, "Creator does not support position editing.");
+            report.ErrorKey(ReportCodes.TransformUnsupported, placement.Id, "Creator does not support position editing.", LocalizationKeys.ReportMessageCreatorNoPositionEditing);
             valid = false;
         }
         if (!HasTransform(creator.TransformCapabilities, TransformCapabilities.Rotation)
             && !IsZero(placement.Transform.RotationX, placement.Transform.RotationY, placement.Transform.RotationZ))
         {
-            report.Error(ReportCodes.TransformUnsupported, placement.Id, "Creator does not support rotation editing.");
+            report.ErrorKey(ReportCodes.TransformUnsupported, placement.Id, "Creator does not support rotation editing.", LocalizationKeys.ReportMessageCreatorNoRotationEditing);
             valid = false;
         }
         if (!HasTransform(creator.TransformCapabilities, TransformCapabilities.Scale)
             && !IsOne(placement.Transform.ScaleX, placement.Transform.ScaleY, placement.Transform.ScaleZ))
         {
-            report.Error(ReportCodes.TransformUnsupported, placement.Id, "Creator does not support scale editing.");
+            report.ErrorKey(ReportCodes.TransformUnsupported, placement.Id, "Creator does not support scale editing.", LocalizationKeys.ReportMessageCreatorNoScaleEditing);
             valid = false;
         }
 
@@ -67,7 +68,7 @@ internal static class PlacementValidation
     {
         if (transform == null)
         {
-            report.Error(ReportCodes.TransformInvalid, location, "Transform is required.");
+            report.ErrorKey(ReportCodes.TransformInvalid, location, "Transform is required.", LocalizationKeys.ReportMessageTransformRequired);
             return false;
         }
 
@@ -82,7 +83,7 @@ internal static class PlacementValidation
             transform.ScaleY,
             transform.ScaleZ))
         {
-            report.Error(ReportCodes.TransformInvalid, location, "Transform values must be finite.");
+            report.ErrorKey(ReportCodes.TransformInvalid, location, "Transform values must be finite.", LocalizationKeys.ReportMessageTransformFiniteRequired);
             return false;
         }
 
@@ -102,19 +103,19 @@ internal static class PlacementValidation
         int colon = condition.IndexOf(':');
         if (colon <= 0 || colon == condition.Length - 1)
         {
-            report.Error(ReportCodes.ConditionInvalid, location, "Condition must use flag:<id>, penitence:<id>, or gamemode:<id>.");
+            report.ErrorKey(ReportCodes.ConditionInvalid, location, "Condition must use flag:<id>, penitence:<id>, or gamemode:<id>.", LocalizationKeys.ReportMessageConditionFormat);
             return false;
         }
 
         string kind = condition.Substring(0, colon);
         if (kind != "flag" && kind != "penitence" && kind != "gamemode")
         {
-            report.Error(ReportCodes.ConditionInvalid, location, "Unsupported condition kind: " + kind);
+            report.ErrorKey(ReportCodes.ConditionInvalid, location, "Unsupported condition kind: " + kind, LocalizationKeys.ReportMessageConditionKindUnsupported, kind);
             return false;
         }
         if (condition.Substring(colon + 1).Trim().Length == 0)
         {
-            report.Error(ReportCodes.ConditionInvalid, location, "Condition value cannot be blank.");
+            report.ErrorKey(ReportCodes.ConditionInvalid, location, "Condition value cannot be blank.", LocalizationKeys.ReportMessageConditionValueBlank);
             return false;
         }
 
@@ -132,10 +133,13 @@ internal static class PlacementValidation
             if (creator.TryValidateProperty(property, out string error))
                 continue;
 
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.PropertyUnsupported,
                 placement.Id,
-                "Creator does not support property '" + property + "': " + error);
+                "Creator does not support property '" + property + "': " + error,
+                LocalizationKeys.ReportMessageCreatorPropertyUnsupported,
+                property,
+                error);
             valid = false;
         }
 
