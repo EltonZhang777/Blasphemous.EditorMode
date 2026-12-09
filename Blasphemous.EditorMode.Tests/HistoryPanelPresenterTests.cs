@@ -1,8 +1,11 @@
 using Blasphemous.EditorMode.Components;
+using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace Blasphemous.EditorMode.Tests;
@@ -11,30 +14,20 @@ namespace Blasphemous.EditorMode.Tests;
 /// Display rules for the History panel: stable step kinds, positional numbering, row labels,
 /// truncation, and the independent cursor marker.
 /// </summary>
+/// <remarks>
+/// Label text comes from the shipped localization file through <see cref="LocalizationFileParser"/>,
+/// never from a test-side key-to-English table. A renamed, missing, duplicated, or placeholder-drifted
+/// history key therefore fails this suite. Where the wording itself is the subject, a test asserts
+/// the localization key the presenter requested instead of a fixed sentence.
+/// </remarks>
 public sealed class HistoryPanelPresenterTests
 {
-    private static readonly Dictionary<string, string> EnglishText = new(StringComparer.Ordinal)
-    {
-        [LocalizationKeys.HistoryStepRow] = "{0}. {1}",
-        [LocalizationKeys.HistoryStepPlace] = "Placed object",
-        [LocalizationKeys.HistoryStepPaste] = "Pasted object",
-        [LocalizationKeys.HistoryStepCopy] = "Copied object",
-        [LocalizationKeys.HistoryStepPick] = "Picked object",
-        [LocalizationKeys.HistoryStepLock] = "Toggled lock",
-        [LocalizationKeys.HistoryStepTransform] = "Changed transform",
-        [LocalizationKeys.HistoryStepProperty] = "Changed property",
-        [LocalizationKeys.HistoryStepProperties] = "Changed properties",
-        [LocalizationKeys.HistoryStepDelete] = "Deleted object",
-        [LocalizationKeys.HistoryStepModifyOriginal] = "Modified original object",
-        [LocalizationKeys.HistoryStepEditOriginalProperties] = "Edited original properties",
-        [LocalizationKeys.HistoryStepDeleteOriginal] = "Deleted original object",
-        [LocalizationKeys.HistoryStepResolveConflict] = "Resolved original conflict",
-        [LocalizationKeys.HistoryStepRemoveOriginalEdit] = "Removed original edit",
-        [LocalizationKeys.HistoryStepOther] = "Unknown edit",
-        [LocalizationKeys.HistoryMarkerEmpty] = "No edits yet.",
-        [LocalizationKeys.HistoryMarkerBeforeFirst] = "Before the first edit.",
-        [LocalizationKeys.HistoryMarkerCurrent] = "Current step: {0}",
-    };
+    private const string EnglishLanguage = "en";
+    private const string ChineseLanguage = "zh";
+
+    private static readonly Regex PlaceholderPattern = new Regex(
+        "\\{[0-9]+\\}",
+        RegexOptions.CultureInvariant);
 
     [Theory]
     [InlineData("place", "Place")]
@@ -114,6 +107,31 @@ public sealed class HistoryPanelPresenterTests
     }
 
     [Fact]
+    public void Every_history_key_the_presenter_draws_is_shipped_in_every_language()
+    {
+        LocalizationDocument document = ShippedDocument();
+        List<string> keys = Enum.GetValues(typeof(HistoryStepKind))
+            .Cast<HistoryStepKind>()
+            .Select(HistoryPanelPresenter.StepKey)
+            .ToList();
+        keys.Add(LocalizationKeys.HistoryStepRow);
+        keys.Add(LocalizationKeys.HistoryMarkerEmpty);
+        keys.Add(LocalizationKeys.HistoryMarkerBeforeFirst);
+        keys.Add(LocalizationKeys.HistoryMarkerCurrent);
+
+        foreach (string language in document.Languages)
+        {
+            IReadOnlyList<string> shipped = document.Keys(language);
+            foreach (string key in keys)
+            {
+                Assert.True(
+                    shipped.Contains(key, StringComparer.Ordinal),
+                    "The '" + language + "' section is missing the history key '" + key + "'.");
+            }
+        }
+    }
+
+    [Fact]
     public void Every_known_command_name_draws_humanized_text_rather_than_its_identity()
     {
         string[] commandNames =
@@ -133,15 +151,24 @@ public sealed class HistoryPanelPresenterTests
             "Resolve Original Object Conflict",
             "Remove Original Object Edit",
         ];
-        DictionaryLocalization localization = new(EnglishText);
+        LocalizationDocument document = ShippedDocument();
 
         foreach (string commandName in commandNames)
         {
             HistoryPanelRow row = new(1, commandName, HistoryPanelPresenter.Classify(commandName), false);
+            RecordingLocalization localization = new(new FileLocalization(document, EnglishLanguage));
             string label = HistoryPanelPresenter.ComposeRowLabel(localization, row);
 
-            string expectedStep = EnglishText[HistoryPanelPresenter.StepKey(row.Kind)];
-            Assert.Equal("1. " + expectedStep, label);
+            string stepKey = HistoryPanelPresenter.StepKey(row.Kind);
+            Assert.Equal(
+                StatusParagraphComposer.Format(
+                    ShippedText(document, EnglishLanguage, LocalizationKeys.HistoryStepRow),
+                    1,
+                    ShippedText(document, EnglishLanguage, stepKey)),
+                label);
+            Assert.Equal(
+                new[] { LocalizationKeys.HistoryStepRow, stepKey },
+                localization.RequestedKeys);
             Assert.NotEqual("1. " + commandName, label);
         }
     }
@@ -150,36 +177,61 @@ public sealed class HistoryPanelPresenterTests
     public void Unknown_command_name_draws_the_generic_label_rather_than_echoing_it()
     {
         string[] commandNames = [null, string.Empty, "an-unknown-recorded-name"];
-        DictionaryLocalization localization = new(EnglishText);
+        LocalizationDocument document = ShippedDocument();
 
         foreach (string commandName in commandNames)
         {
             HistoryPanelRow row = new(1, commandName, HistoryPanelPresenter.Classify(commandName), false);
+            RecordingLocalization localization = new(new FileLocalization(document, EnglishLanguage));
             string label = HistoryPanelPresenter.ComposeRowLabel(localization, row);
 
-            Assert.Equal("1. Unknown edit", label);
+            Assert.Equal(
+                StatusParagraphComposer.Format(
+                    ShippedText(document, EnglishLanguage, LocalizationKeys.HistoryStepRow),
+                    1,
+                    ShippedText(document, EnglishLanguage, LocalizationKeys.HistoryStepOther)),
+                label);
+            Assert.Equal(
+                new[] { LocalizationKeys.HistoryStepRow, LocalizationKeys.HistoryStepOther },
+                localization.RequestedKeys);
             Assert.NotEqual("1. " + (commandName ?? string.Empty), label);
         }
     }
 
-    [Fact]
-    public void Row_label_draws_the_resolved_step_text_behind_the_positional_number()
+    [Theory]
+    [InlineData(EnglishLanguage)]
+    [InlineData(ChineseLanguage)]
+    public void Row_label_draws_the_resolved_step_text_behind_the_positional_number(string language)
     {
+        LocalizationDocument document = ShippedDocument();
         HistoryPanelRow row = new(3, "place", HistoryStepKind.Place, isCurrent: false);
+        RecordingLocalization localization = new(new FileLocalization(document, language));
 
-        string label = HistoryPanelPresenter.ComposeRowLabel(
-            new DictionaryLocalization(EnglishText),
-            row);
+        string label = HistoryPanelPresenter.ComposeRowLabel(localization, row);
 
-        Assert.Equal("3. Placed object", label);
+        Assert.Equal(
+            StatusParagraphComposer.Format(
+                ShippedText(document, language, LocalizationKeys.HistoryStepRow),
+                3,
+                ShippedText(document, language, LocalizationKeys.HistoryStepPlace)),
+            label);
+        Assert.Equal(
+            new[] { LocalizationKeys.HistoryStepRow, LocalizationKeys.HistoryStepPlace },
+            localization.RequestedKeys);
     }
 
     [Fact]
     public void Truncation_leaves_a_label_that_already_fits_unchanged()
     {
-        string result = HistoryPanelPresenter.Truncate("3. Placed object", _ => true);
+        LocalizationDocument document = ShippedDocument();
+        HistoryPanelRow row = new(3, "place", HistoryStepKind.Place, isCurrent: false);
+        string label = HistoryPanelPresenter.ComposeRowLabel(
+            new FileLocalization(document, EnglishLanguage),
+            row);
 
-        Assert.Equal("3. Placed object", result);
+        string result = HistoryPanelPresenter.Truncate(label, _ => true);
+
+        Assert.Equal(label, result);
     }
 
     [Fact]
@@ -200,12 +252,17 @@ public sealed class HistoryPanelPresenterTests
     [Fact]
     public void Truncation_operates_on_the_resolved_text_so_a_translated_label_uses_its_own_length()
     {
-        const string translated = "12. 修改多项属性";
-        Assert.Equal(10, translated.Length);
+        LocalizationDocument document = ShippedDocument();
+        HistoryPanelRow row = new(12, "properties", HistoryStepKind.Properties, isCurrent: false);
+        string translated = HistoryPanelPresenter.ComposeRowLabel(
+            new FileLocalization(document, ChineseLanguage),
+            row);
+        int width = translated.Length - 2;
 
-        string result = HistoryPanelPresenter.Truncate(translated, candidate => candidate.Length <= 8);
+        Assert.True(width > 2, "The shipped Chinese label must leave room for the positional prefix.");
+        string result = HistoryPanelPresenter.Truncate(translated, candidate => candidate.Length <= width);
 
-        Assert.True(result.Length <= 8, result);
+        Assert.True(result.Length <= width, result);
         Assert.True(result.EndsWith("…", StringComparison.Ordinal), result);
         Assert.True(result.StartsWith("12.", StringComparison.Ordinal), result);
     }
@@ -217,41 +274,92 @@ public sealed class HistoryPanelPresenterTests
         Assert.Equal(string.Empty, HistoryPanelPresenter.Truncate(null, _ => true));
     }
 
-    [Fact]
-    public void An_empty_history_marker_states_there_are_no_edits()
+    [Theory]
+    [InlineData(EnglishLanguage)]
+    [InlineData(ChineseLanguage)]
+    public void An_empty_history_marker_states_there_are_no_edits(string language)
     {
+        LocalizationDocument document = ShippedDocument();
         HistoryMarker marker = HistoryPanelPresenter.Marker(0, 0);
+        RecordingLocalization localization = new(new FileLocalization(document, language));
+
+        string text = HistoryPanelPresenter.ComposeMarker(localization, 0, 0);
 
         Assert.Equal(HistoryMarkerKind.Empty, marker.Kind);
         Assert.Equal(LocalizationKeys.HistoryMarkerEmpty, HistoryPanelPresenter.MarkerKey(marker.Kind));
         Assert.Equal(
-            "No edits yet.",
-            HistoryPanelPresenter.ComposeMarker(new DictionaryLocalization(EnglishText), 0, 0));
+            ShippedText(document, language, LocalizationKeys.HistoryMarkerEmpty),
+            text);
+        Assert.Equal(new[] { LocalizationKeys.HistoryMarkerEmpty }, localization.RequestedKeys);
     }
 
-    [Fact]
-    public void A_cursor_before_the_first_step_has_its_own_marker()
+    [Theory]
+    [InlineData(EnglishLanguage)]
+    [InlineData(ChineseLanguage)]
+    public void A_cursor_before_the_first_step_has_its_own_marker(string language)
     {
+        LocalizationDocument document = ShippedDocument();
         HistoryMarker marker = HistoryPanelPresenter.Marker(4, 0);
+        RecordingLocalization localization = new(new FileLocalization(document, language));
+
+        string text = HistoryPanelPresenter.ComposeMarker(localization, 4, 0);
 
         Assert.Equal(HistoryMarkerKind.BeforeFirst, marker.Kind);
         Assert.Equal(LocalizationKeys.HistoryMarkerBeforeFirst, HistoryPanelPresenter.MarkerKey(marker.Kind));
         Assert.Equal(
-            "Before the first edit.",
-            HistoryPanelPresenter.ComposeMarker(new DictionaryLocalization(EnglishText), 4, 0));
+            ShippedText(document, language, LocalizationKeys.HistoryMarkerBeforeFirst),
+            text);
+        Assert.Equal(new[] { LocalizationKeys.HistoryMarkerBeforeFirst }, localization.RequestedKeys);
     }
 
-    [Fact]
-    public void A_mid_list_marker_states_the_current_step_ordinal()
+    [Theory]
+    [InlineData(EnglishLanguage)]
+    [InlineData(ChineseLanguage)]
+    public void A_mid_list_marker_states_the_current_step_ordinal(string language)
     {
+        LocalizationDocument document = ShippedDocument();
         HistoryMarker marker = HistoryPanelPresenter.Marker(4, 2);
+        RecordingLocalization localization = new(new FileLocalization(document, language));
+
+        string text = HistoryPanelPresenter.ComposeMarker(localization, 4, 2);
 
         Assert.Equal(HistoryMarkerKind.Current, marker.Kind);
         Assert.Equal(2, marker.Ordinal);
         Assert.Equal(LocalizationKeys.HistoryMarkerCurrent, HistoryPanelPresenter.MarkerKey(marker.Kind));
         Assert.Equal(
-            "Current step: 2",
-            HistoryPanelPresenter.ComposeMarker(new DictionaryLocalization(EnglishText), 4, 2));
+            StatusParagraphComposer.Format(
+                ShippedText(document, language, LocalizationKeys.HistoryMarkerCurrent),
+                2),
+            text);
+        Assert.Equal(new[] { LocalizationKeys.HistoryMarkerCurrent }, localization.RequestedKeys);
+    }
+
+    [Fact]
+    public void Shipped_history_templates_keep_their_placeholder_order_in_every_language()
+    {
+        LocalizationDocument document = ShippedDocument();
+
+        foreach (string key in new[]
+        {
+            LocalizationKeys.HistoryStepRow,
+            LocalizationKeys.HistoryMarkerCurrent,
+        })
+        {
+            Assert.Equal(
+                Placeholders(ShippedText(document, EnglishLanguage, key)),
+                Placeholders(ShippedText(document, ChineseLanguage, key)));
+        }
+
+        Assert.Equal(
+            new[] { "{0}", "{1}" },
+            Placeholders(ShippedText(document, EnglishLanguage, LocalizationKeys.HistoryStepRow)));
+        Assert.Equal(
+            new[] { "{0}" },
+            Placeholders(ShippedText(document, EnglishLanguage, LocalizationKeys.HistoryMarkerCurrent)));
+        Assert.Empty(
+            Placeholders(ShippedText(document, EnglishLanguage, LocalizationKeys.HistoryMarkerEmpty)));
+        Assert.Empty(
+            Placeholders(ShippedText(document, EnglishLanguage, LocalizationKeys.HistoryMarkerBeforeFirst)));
     }
 
     [Fact]
@@ -330,20 +438,89 @@ public sealed class HistoryPanelPresenterTests
         Assert.Equal(0, HistoryPanelPresenter.JumpIndex(40, -1));
     }
 
-    private sealed class DictionaryLocalization : IEditorLocalization
+    private static string[] Placeholders(string text)
     {
-        private readonly IReadOnlyDictionary<string, string> _text;
+        return PlaceholderPattern.Matches(text ?? string.Empty)
+            .Cast<Match>()
+            .Select(match => match.Value)
+            .ToArray();
+    }
 
-        internal DictionaryLocalization(IReadOnlyDictionary<string, string> text)
+    private static LocalizationDocument ShippedDocument()
+    {
+        string path = ShippedLocalizationPath();
+        Assert.True(
+            File.Exists(path),
+            "The shipped localization file is missing at '" + path + "'.");
+
+        return LocalizationFileParser.Parse(File.ReadAllLines(path));
+    }
+
+    private static string ShippedText(LocalizationDocument document, string language, string key)
+    {
+        Assert.Contains(key, document.Keys(language));
+        return document.Text(language, key);
+    }
+
+    private static string ShippedLocalizationPath()
+    {
+        return Path.Combine(RepositoryRoot(), "resources", "localization", "Editor Mode.txt");
+    }
+
+    private static string RepositoryRoot()
+    {
+        DirectoryInfo directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null)
         {
-            _text = text;
+            if (File.Exists(Path.Combine(directory.FullName, "Blasphemous.EditorMode.sln")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new InvalidOperationException(
+            "Could not find the repository root containing 'Blasphemous.EditorMode.sln' by walking "
+            + "up from '" + AppContext.BaseDirectory + "'.");
+    }
+
+    /// <summary>Seam that answers from the parsed shipped file and nothing else.</summary>
+    private sealed class FileLocalization : IEditorLocalization
+    {
+        private readonly LocalizationDocument _document;
+        private readonly string _language;
+
+        internal FileLocalization(LocalizationDocument document, string language)
+        {
+            _document = document;
+            _language = language;
         }
 
         public string Localize(string key)
         {
-            return _text.TryGetValue(key, out string text)
-                ? text
+            return _document.Keys(_language).Contains(key, StringComparer.Ordinal)
+                ? _document.Text(_language, key)
                 : EditorLocalizationFallback.MissingText;
+        }
+    }
+
+    /// <summary>Seam that forwards answers while recording the key each label requested.</summary>
+    private sealed class RecordingLocalization : IEditorLocalization
+    {
+        private readonly IEditorLocalization _inner;
+
+        internal RecordingLocalization(IEditorLocalization inner)
+        {
+            _inner = inner;
+        }
+
+        internal List<string> RequestedKeys { get; } = new();
+
+        public string Localize(string key)
+        {
+            RequestedKeys.Add(key);
+            return _inner.Localize(key);
         }
     }
 }
