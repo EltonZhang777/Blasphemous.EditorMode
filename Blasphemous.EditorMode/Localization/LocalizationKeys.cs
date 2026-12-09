@@ -47,7 +47,6 @@ internal static class LocalizationKeys
     internal const string CatalogReasonPlacement = "editor.ui.catalog.reason.placement";
     internal const string CatalogPlacementRoomUnloaded = "editor.ui.catalog.placement.room";
     internal const string CatalogPlacementOverlayNotReady = "editor.ui.catalog.placement.overlay";
-    internal const string CatalogPreviewNone = "editor.ui.catalog.preview.none";
     internal const string CatalogPreviewSuffix = "editor.ui.catalog.preview.suffix";
 
     // editor.status.* - the status paragraph and the sentinels it draws.

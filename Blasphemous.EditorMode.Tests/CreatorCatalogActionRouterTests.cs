@@ -453,7 +453,7 @@ public sealed class CreatorCatalogActionRouterTests
             Localization);
 
         Assert.Equal(
-            Localization.Localize(LocalizationKeys.CatalogPreviewNone),
+            CreatorCatalogActionRouter.NoPreviewSentinel,
             router.PreviewStatus);
 
         Assert.True(router.TrySelect("creator", out _));
