@@ -1,0 +1,624 @@
+using Xunit;
+
+namespace Blasphemous.EditorMode.Tests;
+
+/// <summary>
+/// Coverage of the GUI English gate: literal scanning rules, allow-list parsing, and the
+/// repo-level assertions that keep the checked-in tree honest.
+/// </summary>
+public sealed class GuiEnglishGateTests
+{
+    private const string WidgetPath = "Blasphemous.EditorMode/Components/Widget.cs";
+    private const string OtherPath = "Blasphemous.EditorMode/Components/Other.cs";
+
+    [Fact]
+    public void RegularLiteralsAreScanned()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "string title = \"Content Catalog\";");
+
+        Assert.Equal(new[] { "Content Catalog" }, Values(literals));
+        Assert.Equal(1, literals[0].Line);
+        Assert.False(literals[0].IsLocalizeArgument);
+    }
+
+    [Fact]
+    public void EscapesInRegularLiteralsAreUnescaped()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "string text = \"quote \\\" slash \\\\ tab \\t newline \\n letter \\u4e2d\";");
+
+        Assert.Equal(
+            new[] { "quote \" slash \\ tab \t newline \n letter \u4e2d" },
+            Values(literals));
+    }
+
+    [Fact]
+    public void VerbatimLiteralsKeepBackslashesAndCollapseDoubledQuotes()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "string text = @\"C:\\path \"\"quoted\"\"\";");
+
+        Assert.Equal(new[] { "C:\\path \"quoted\"" }, Values(literals));
+    }
+
+    [Fact]
+    public void InterpolatedLiteralsKeepTheirHoleText()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "string text = $\"Row {0} of {1}\";");
+
+        Assert.Equal(new[] { "Row {0} of {1}" }, Values(literals));
+    }
+
+    [Fact]
+    public void InterpolatedVerbatimLiteralsCombineBothRules()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "string text = $@\"Path\\{name} \"\"{count}\"\"\";");
+
+        Assert.Equal(new[] { "Path\\{name} \"{count}\"" }, Values(literals));
+    }
+
+    [Fact]
+    public void LineCommentsAreNotScanned()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "// \"Comment only\"\nstring text = \"Visible\";");
+
+        Assert.Equal(new[] { "Visible" }, Values(literals));
+        Assert.Equal(2, literals[0].Line);
+    }
+
+    [Fact]
+    public void BlockCommentsAreNotScanned()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "/* \"Comment only\"\n   still comment */\nstring text = \"Visible\";");
+
+        Assert.Equal(new[] { "Visible" }, Values(literals));
+        Assert.Equal(3, literals[0].Line);
+    }
+
+    [Fact]
+    public void CharacterLiteralsAreNotScannedAsStrings()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "char quote = '\"'; char slash = '\\\\'; string text = \"Visible\";");
+
+        Assert.Equal(new[] { "Visible" }, Values(literals));
+    }
+
+    [Fact]
+    public void QuotesInsideCommentsAndCharacterLiteralsDoNotOpenALiteral()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "// '\"'\n/* '\"\"' */\nchar c = '\\'';\nstring text = \"Visible\";");
+
+        Assert.Equal(new[] { "Visible" }, Values(literals));
+    }
+
+    [Fact]
+    public void MultilineVerbatimLiteralsReportTheirOpeningLine()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "string before = \"one\";\nstring text = @\"line one\nline two\";\nstring after = \"three\";");
+
+        Assert.Equal(new[] { "one", "line one\nline two", "three" }, Values(literals));
+        Assert.Equal(new[] { 1, 2, 4 }, literals.Select(literal => literal.Line));
+    }
+
+    [Fact]
+    public void EmptyLiteralsAreSkipped()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "string empty = \"\"; string verbatim = @\"\";");
+
+        Assert.Empty(literals);
+    }
+
+    [Fact]
+    public void DirectLocalizeArgumentsAreMarked()
+    {
+        IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.Scan(
+            "string text = localization.Localize(\"editor.ui.sample\");");
+
+        Assert.Single(literals);
+        Assert.True(literals[0].IsLocalizeArgument);
+    }
+
+    [Fact]
+    public void AllowListGroupsLiteralsUnderTheirFile()
+    {
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + WidgetPath,
+            "Content Catalog",
+            "file: " + OtherPath,
+            "Other");
+
+        Assert.Equal(
+            new[] { "Content Catalog" },
+            allowList.EntriesByFile[WidgetPath].Select(entry => entry.Value));
+        Assert.Equal(
+            new[] { "Other" },
+            allowList.EntriesByFile[OtherPath].Select(entry => entry.Value));
+    }
+
+    [Fact]
+    public void AllowListCommentsAndBlankLinesAreIgnored()
+    {
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "# header",
+            "",
+            "file: " + WidgetPath,
+            "# about this group",
+            "Content Catalog");
+
+        Assert.Empty(allowList.Violations);
+        Assert.Equal(1, allowList.EntriesByFile[WidgetPath].Count);
+    }
+
+    [Fact]
+    public void AllowListDecodesEscapedControlCharacters()
+    {
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + WidgetPath,
+            "\\n",
+            "\\t",
+            "\\\\",
+            "\\u0020");
+
+        Assert.Equal(
+            new[] { "\n", "\t", "\\", " " },
+            allowList.EntriesByFile[WidgetPath].Select(entry => entry.Value));
+    }
+
+    [Fact]
+    public void AllowListDoesNotTrimMeaningfulWhitespace()
+    {
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + WidgetPath,
+            "\\u0020");
+
+        Assert.Equal(" ", allowList.EntriesByFile[WidgetPath][0].Value);
+    }
+
+    [Fact]
+    public void DuplicateFileGroupsAreViolations()
+    {
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + WidgetPath,
+            "One",
+            "file: " + WidgetPath,
+            "Two");
+
+        Assert.Contains(
+            allowList.Violations,
+            violation => violation.Kind == GuiEnglishViolationKind.DuplicateFileGroup
+                && violation.File == WidgetPath);
+    }
+
+    [Fact]
+    public void DuplicateEntriesAreViolations()
+    {
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + WidgetPath,
+            "One",
+            "One");
+
+        Assert.Contains(
+            allowList.Violations,
+            violation => violation.Kind == GuiEnglishViolationKind.DuplicateEntry
+                && violation.Literal == "One");
+    }
+
+    [Fact]
+    public void AnEntryBeforeAnyFileGroupIsMalformed()
+    {
+        GuiEnglishAllowList allowList = ParseAllowList("Orphan");
+
+        Assert.Contains(
+            allowList.Violations,
+            violation => violation.Kind == GuiEnglishViolationKind.MalformedAllowList);
+    }
+
+    [Fact]
+    public void AnUnlistedLiteralIsAViolationNamingFileLineAndLiteral()
+    {
+        ScannedSource source = Source(WidgetPath, "string text = \"Untranslated Sample\";");
+        GuiEnglishAllowList allowList = ParseAllowList("file: " + WidgetPath, "Something Else");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.Evaluate(
+            [source],
+            allowList,
+            []);
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnlistedLiteral);
+        Assert.Equal(WidgetPath, violation.File);
+        Assert.Equal(1, violation.Line);
+        Assert.Equal("Untranslated Sample", violation.Literal);
+        Assert.Contains("Untranslated Sample", violation.Message);
+    }
+
+    [Fact]
+    public void AnAllowListedLiteralIsAccepted()
+    {
+        ScannedSource source = Source(WidgetPath, "string text = \"Content Catalog\";");
+        GuiEnglishAllowList allowList = ParseAllowList("file: " + WidgetPath, "Content Catalog");
+
+        Assert.Empty(GuiEnglishScanner.Evaluate([source], allowList, []));
+    }
+
+    [Fact]
+    public void AStaleEntryIsAViolation()
+    {
+        ScannedSource source = Source(WidgetPath, "string text = \"Current\";");
+        GuiEnglishAllowList allowList = ParseAllowList("file: " + WidgetPath, "Current", "Removed");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.Evaluate(
+            [source],
+            allowList,
+            []);
+
+        GuiEnglishViolation stale = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.StaleEntry);
+        Assert.Equal("Removed", stale.Literal);
+        Assert.Equal(WidgetPath, stale.File);
+    }
+
+    [Fact]
+    public void AFileGroupForAnUnscannedFileIsAViolation()
+    {
+        ScannedSource source = Source(WidgetPath, "string text = \"Current\";");
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + WidgetPath,
+            "Current",
+            "file: " + OtherPath,
+            "Anything");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.Evaluate(
+            [source],
+            allowList,
+            []);
+
+        Assert.Contains(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnknownFileGroup
+                && item.File == OtherPath);
+    }
+
+    [Fact]
+    public void AScannedFileWithLiteralsButNoGroupIsAViolation()
+    {
+        ScannedSource source = Source(WidgetPath, "string text = \"Current\";");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.Evaluate(
+            [source],
+            ParseAllowList([]),
+            []);
+
+        Assert.Contains(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.MissingFileGroup
+                && item.File == WidgetPath);
+        Assert.Contains(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnlistedLiteral
+                && item.Literal == "Current");
+    }
+
+    [Fact]
+    public void LocalizationKeyLiteralsDoNotNeedAllowListEntries()
+    {
+        ScannedSource source = Source(
+            WidgetPath,
+            "string text = localization.Localize(\"editor.ui.sample\");");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.Evaluate(
+            [source],
+            ParseAllowList([]),
+            new[] { "editor.ui.sample" });
+
+        Assert.Empty(violations);
+    }
+
+    [Fact]
+    public void AnUnknownLocalizationKeyLiteralIsAViolation()
+    {
+        ScannedSource source = Source(
+            WidgetPath,
+            "string text = localization.Localize(\"editor.ui.missing\");");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.Evaluate(
+            [source],
+            ParseAllowList([]),
+            new[] { "editor.ui.sample" });
+
+        Assert.Contains(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.InvalidKeyLiteral
+                && item.Literal == "editor.ui.missing");
+    }
+
+    [Fact]
+    public void AMalformedKeyLiteralIsAViolation()
+    {
+        ScannedSource source = Source(
+            WidgetPath,
+            "string text = localization.Localize(\"editor.Unknown.Surface\");");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.Evaluate(
+            [source],
+            ParseAllowList([]),
+            new[] { "editor.Unknown.Surface" });
+
+        Assert.Contains(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.InvalidKeyLiteral);
+    }
+
+    [Fact]
+    public void AReintroducedEnglishLiteralFailsTheGate()
+    {
+        string original =
+            "internal sealed class Widget\n{\n"
+            + "    private void Build()\n    {\n"
+            + "        label.text = \"Content Catalog\";\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + WidgetPath,
+            "Content Catalog");
+        Assert.Empty(GuiEnglishScanner.Evaluate(
+            [Source(WidgetPath, original)],
+            allowList,
+            []));
+
+        string reintroduced = original.Replace(
+            "label.text = \"Content Catalog\";",
+            "label.text = \"Content Catalog\";\n        label.text = \"Untranslated Sample\";");
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.Evaluate(
+            [Source(WidgetPath, reintroduced)],
+            allowList,
+            []);
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnlistedLiteral);
+        Assert.Equal("Untranslated Sample", violation.Literal);
+        Assert.Equal(WidgetPath, violation.File);
+        Assert.Equal(6, violation.Line);
+    }
+
+    [Fact]
+    public void AnAllowListGroupOnlyCoversLiteralsInItsOwnFile()
+    {
+        ScannedSource widget = Source(WidgetPath, "string text = \"Shared\";");
+        ScannedSource other = Source(OtherPath, "string text = \"Shared\";");
+        GuiEnglishAllowList allowList = ParseAllowList("file: " + WidgetPath, "Shared");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.Evaluate(
+            [widget, other],
+            allowList,
+            []);
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnlistedLiteral);
+        Assert.Equal(OtherPath, violation.File);
+        Assert.Equal("Shared", violation.Literal);
+    }
+
+    [Fact]
+    public void TheDiscoveredComponentSetIsNotEmptyAndIncludesTheWidgetAndHistoryPanel()
+    {
+        IReadOnlyList<string> files = GuiEnglishScanner.DiscoverScannedFiles(RepositoryRoot());
+
+        Assert.NotEmpty(files);
+        Assert.Contains("Blasphemous.EditorMode/Components/EditorWidget.cs", files);
+        Assert.Contains("Blasphemous.EditorMode/Components/HistoryPanelPresenter.cs", files);
+    }
+
+    [Fact]
+    public void EveryDiscoveredSourceExistsOnDisk()
+    {
+        string root = RepositoryRoot();
+
+        foreach (string file in GuiEnglishScanner.DiscoverScannedFiles(root))
+        {
+            Assert.True(
+                File.Exists(Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar))),
+                "The scanned source '" + file + "' does not exist.");
+        }
+    }
+
+    [Fact]
+    public void EveryAdditionalSourceIsInTheDiscoveredSet()
+    {
+        IReadOnlyList<string> files = GuiEnglishScanner.DiscoverScannedFiles(RepositoryRoot());
+
+        foreach (string file in GuiEnglishScanner.AdditionalSources)
+        {
+            Assert.Contains(file, files);
+        }
+    }
+
+    [Fact]
+    public void TheCheckedInAllowListHasNoParseOrShapeViolations()
+    {
+        GuiEnglishAllowList allowList = ReadAllowList();
+
+        Assert.True(
+            allowList.Violations.Count == 0,
+            FormatViolations(allowList.Violations));
+    }
+
+    [Fact]
+    public void TheCheckedInAllowListRecordsItsExpiryRule()
+    {
+        string text = string.Join("\n", File.ReadAllLines(AllowListPath()));
+
+        Assert.Contains("expiry rule", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("stale", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void EveryScannedFileWithLiteralsHasAnAllowListGroup()
+    {
+        string root = RepositoryRoot();
+        GuiEnglishAllowList allowList = ReadAllowList();
+        List<string> missing = [];
+        foreach (string file in GuiEnglishScanner.DiscoverScannedFiles(root))
+        {
+            IReadOnlyList<ScannedLiteral> literals = GuiEnglishScanner.ScanFile(root, file);
+            bool hasNonKey = literals.Any(literal => !GuiEnglishScanner.IsLocalizationKey(literal.Value));
+            if (hasNonKey && !allowList.EntriesByFile.ContainsKey(file))
+            {
+                missing.Add(file);
+            }
+        }
+
+        Assert.True(
+            missing.Count == 0,
+            "Scanned sources with literals but no allow-list group: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void TheCurrentTreeHasNoGuiEnglishViolations()
+    {
+        string root = RepositoryRoot();
+        List<ScannedSource> sources = [];
+        foreach (string file in GuiEnglishScanner.DiscoverScannedFiles(root))
+        {
+            sources.Add(new ScannedSource(file, GuiEnglishScanner.ScanFile(root, file)));
+        }
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.Evaluate(
+            sources,
+            ReadAllowList(),
+            ShippedLocalization().Keys("en"));
+
+        Assert.True(violations.Count == 0, FormatViolations(violations));
+    }
+
+    [Fact]
+    public void TheShippedLocalizationFileDeclaresEqualEnglishAndSimplifiedChineseKeySets()
+    {
+        LocalizationDocument document = ShippedLocalization();
+
+        Assert.Equal(
+            string.Join("\n", document.Keys("en").OrderBy(key => key, StringComparer.Ordinal)),
+            string.Join("\n", document.Keys("zh").OrderBy(key => key, StringComparer.Ordinal)));
+    }
+
+    [Fact]
+    public void EveryKeyReferencedFromAScannedSourceExistsInTheEnglishSection()
+    {
+        string root = RepositoryRoot();
+        HashSet<string> english = new HashSet<string>(
+            ShippedLocalization().Keys("en"),
+            StringComparer.Ordinal);
+        List<string> problems = [];
+        foreach (string file in GuiEnglishScanner.DiscoverScannedFiles(root))
+        {
+            foreach (ScannedLiteral literal in GuiEnglishScanner.ScanFile(root, file))
+            {
+                if (!literal.IsLocalizeArgument && !GuiEnglishScanner.IsLocalizationKey(literal.Value))
+                {
+                    continue;
+                }
+
+                if (!GuiEnglishScanner.MatchesKeyPattern(literal.Value)
+                    || !english.Contains(literal.Value))
+                {
+                    problems.Add(file + ":" + literal.Line + " '" + literal.Value + "'");
+                }
+            }
+        }
+
+        Assert.True(
+            problems.Count == 0,
+            "Key references that do not resolve in 'en': " + string.Join(", ", problems));
+    }
+
+    [Fact]
+    public void EveryAllowListEntryGroupNamesAScannedFile()
+    {
+        HashSet<string> scanned = new HashSet<string>(
+            GuiEnglishScanner.DiscoverScannedFiles(RepositoryRoot()),
+            StringComparer.Ordinal);
+
+        foreach (string file in ReadAllowList().EntriesByFile.Keys)
+        {
+            Assert.Contains(file, scanned);
+        }
+    }
+
+    [Fact]
+    public void TheKeyPatternRejectsNonSurfaceFirstAndAcceptsDottedLowercase()
+    {
+        Assert.True(GuiEnglishScanner.MatchesKeyPattern("editor.ui.catalog.details"));
+        Assert.True(GuiEnglishScanner.MatchesKeyPattern("editor.history.step.row"));
+        Assert.False(GuiEnglishScanner.MatchesKeyPattern("editor.Unknown.Surface"));
+        Assert.False(GuiEnglishScanner.MatchesKeyPattern("Content Catalog"));
+    }
+
+    private static GuiEnglishAllowList ReadAllowList()
+    {
+        return GuiEnglishScanner.ParseAllowList(File.ReadAllLines(AllowListPath()));
+    }
+
+    private static string AllowListPath()
+    {
+        return Path.Combine(
+            RepositoryRoot(),
+            GuiEnglishScanner.AllowListRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    }
+
+    private static string[] Values(IReadOnlyList<ScannedLiteral> literals)
+    {
+        return literals.Select(literal => literal.Value).ToArray();
+    }
+
+    private static ScannedSource Source(string path, string text)
+    {
+        return new ScannedSource(path, GuiEnglishScanner.Scan(text));
+    }
+
+    private static GuiEnglishAllowList ParseAllowList(params string[] lines)
+    {
+        return GuiEnglishScanner.ParseAllowList(lines);
+    }
+
+    private static string FormatViolations(IReadOnlyList<GuiEnglishViolation> violations)
+    {
+        return string.Join(Environment.NewLine, violations.Select(violation => violation.Message));
+    }
+
+    private static string RepositoryRoot()
+    {
+        DirectoryInfo directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory != null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "Blasphemous.EditorMode.sln")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new InvalidOperationException(
+            "Could not find the repository root containing 'Blasphemous.EditorMode.sln' by walking "
+            + "up from '" + AppContext.BaseDirectory + "'.");
+    }
+
+    private static LocalizationDocument ShippedLocalization()
+    {
+        string path = Path.Combine(RepositoryRoot(), "resources", "localization", "Editor Mode.txt");
+        Assert.True(File.Exists(path), "The shipped localization file is missing at '" + path + "'.");
+        return LocalizationFileParser.Parse(File.ReadAllLines(path));
+    }
+}

@@ -1,0 +1,321 @@
+# GUI English allow-list
+#
+# Every quoted literal found in a scanned GUI construction or string-composition source must be
+# either a localization key resolved through Localization/IEditorLocalization or listed in the
+# group for its file below. The scanned set is every .cs file under
+# Blasphemous.EditorMode/Components/ plus the explicit string-composition sources named in
+# Blasphemous.EditorMode.Tests/GuiEnglishScanner.cs.
+#
+# Expiry rule: when a GUI surface is added or its text changes, either register the literals as
+# keys in resources/localization/Editor Mode.txt and resolve them through the seam, or add the
+# literal to this list. An entry whose literal no longer occurs in its file is a failure (a stale
+# entry), so this list cannot silently rot; a scanned file with literals but no group is a
+# failure too, which means a new GUI surface cannot quietly reintroduce hard-coded English.
+#
+# Format:
+#   - lines starting with '#' are comments; empty lines are ignored;
+#   - 'file: <repo-relative path with forward slashes>' opens one entry group;
+#   - each following non-comment, non-blank line is one literal value, without surrounding
+#     quotes, matched case-sensitively and exactly;
+#   - C# escapes (\\, \", \n, \r, \t, \0, \uXXXX) are decoded, which is how a literal
+#     that is only whitespace or contains a control character stays on one line.
+
+file: Blasphemous.EditorMode/Components/EditorFontProvider.cs
+Blasphemous
+Arial
+Microsoft YaHei
+MSJhengHei
+Chinese
+SimSun
+SimHei
+NSimSun
+The game language could not be read for editor text:\u0020
+:\u0020
+Editor Mode found no font for language '
+<none>
+'; the widget keeps the font it already uses.
+Editor Mode fell back to the game's own font '
+' for language '
+'; Chinese editor text may render with missing glyphs.
+The UI framework Arial font is unavailable; Chinese editor text tries the next\u0020
+candidate.
+The UI framework fonts are unavailable:\u0020
+Arial.ttf
+The built-in Arial font is unavailable:\u0020
+A dynamic Chinese font could not be created:\u0020
+No operating-system Chinese font is available; Chinese editor text tries the\u0020
+game's own font.
+The game's own Chinese font could not be resolved:\u0020
+
+file: Blasphemous.EditorMode/Components/EditorFontSelectionPolicy.cs
+撤销检查诊断详情重叠兼容剪贴板鼠标筛选注册
+zh
+No font candidate covers the Chinese editor sample; falling back to the game's own font '
+'.
+Font '
+' was not probed because no coverage probe exists.
+' does not cover the Chinese editor sample; trying the next candidate.
+' coverage probe failed with\u0020
+:\u0020
+
+file: Blasphemous.EditorMode/Components/EditorWidget.cs
+Additions Page
+Original Objects Page
+Page Toggle
+Editor Status
+Recovery Report Page
+Recovery Header
+Recovery Message
+Recovery Close
+Close
+Catalog Header
+Content Catalog
+Catalog
+Overlap Candidates
+Inspector Header
+Inspector / Selection
+Position Label
+Position
+Rotation Label
+Rotation
+Scale Label
+Scale
+Apply Transform
+Apply
+Import
+Export
+Undo
+Redo
+Copy
+Copy Ctrl+C
+Paste
+Paste Ctrl+V
+Delete
+Lock
+History
+Reset
+Exit
+Freeze Game Button
+Freeze
+Pick
+Pick P
+Clear Preview
+Clear
+PickPlacement
+SelectPlacement
+PlacePreview
+LeftControl
+RightControl
+CopyPlacement
+PastePlacement
+\n\n
+History Page
+History Header
+History Close
+History Marker
+History Steps
+History Step\u0020
+<none>
+Room: {0}   Session: {1}\nCatalog: {2} locatable   Visible: {3}   Overlap candidates: {4}\nSelected Original Object: {5}
+not-ready
+\nLast:\u0020
+\u0020
+No Original Object selected.\nUse P or click an object in the room.\nMultiple overlaps require a row click.
+Identity: {0}\nActive at baseline: {1}   Active now: {2}\nRuntime key: {3}\nEdit: {4}
+yes
+no (targeted)
+no
+conflict; resolve duplicate imported operations
+deletion preview
+baseline; Apply Modify creates a pending transform edit
+modification\u0020
+\u0020/\u0020
+Original Candidate\u0020
+Original Operations Empty
+No imported or pending modifications/deletions.
+Original Operation\u0020
+Select Original Operation\u0020
+Select
+Resolve Original Conflict\u0020
+Keep
+MODIFY\u0020
+DELETE\u0020
+\u0020[imported]
+\u0020[pending]
+\u0020[unknown status]
+\u0020[LOCATABLE]
+\u0020[UNLOCATABLE]
+\u0020[CONFLICT]
+\u0020type=
+\u0020id=
+Overlap Candidates Header
+Overlapping Additions
+Candidate\u0020
+\n
+X
+Y
+Z
+Properties Section
+Properties Heading
+Properties
+Properties Warning
+Properties Field
+Apply Properties
+Stored CR/LF: read-only
+UI
+Viewport
+Content
+Text
+Catalog Row\u0020
+Catalog Previous
+Previous
+Catalog Page
+Catalog Next
+Next
+Catalog Details Header
+Selected Creator
+Catalog Details
+Catalog Preview
+Preview
+Catalog Place
+Place
+{0}  [{1}]  {2}
+Page {0} / {1} | {2} entries
+Original Objects Header
+Original Objects
+Original Inspector Header
+Inspector / Original Object
+Original Objects Status
+Original Inspector
+Original Position Label
+Original Rotation Label
+Original Scale Label
+Original Position
+Original Rotation
+Original Scale
+Apply Original Modification
+Apply Modify
+Remove Original Edit
+Remove Edit
+Original Properties Heading
+Original Properties Warning
+Original Properties Field
+Apply Original Properties
+Original Candidate Header
+Overlapping Original Objects — choose a row
+Original Candidates
+Original Operations Header
+Imported / pending operations — select a row
+Original Operations
+Original History
+Original Import
+Original Export
+Original Undo
+Original Redo
+Original Delete
+Original Reset
+Original Exit
+\u0020Viewport
+\u0020Content
+Editor Mode Event System
+Editor Mode is using the Unity StandaloneInputModule for pointer input (previous module: {0}).
+none
+Label
+Arial.ttf
+Resuming game...
+Editor Mode is unavailable while resuming gameplay.
+Pausing game...
+Resume
+
+file: Blasphemous.EditorMode/Components/HistoryPanelPresenter.cs
+# Identity tokens: compared by HistoryPanelPresenter.Classify and never drawn.
+# The widget draws editor.history.step.* keys for the classified kind.
+place
+paste
+copy
+pick
+lock
+transform
+property
+properties
+delete
+Modify Original Object
+Edit Original Object Properties
+Delete Original Object
+Resolve Original Object Conflict
+Remove Original Object Edit
+…
+
+file: Blasphemous.EditorMode/Components/RawPropertiesText.cs
+\r\n
+\n
+\r
+
+file: Blasphemous.EditorMode/Components/SpriteStorage.cs
+cursor.png
+
+file: Blasphemous.EditorMode/Components/TransformInspectorValues.cs
+R
+Transform values must be finite numbers.
+
+file: Blasphemous.EditorMode/Content/CreatorCatalogActionRouter.cs
+\u0020
+none
+$
+Changing the selected creator could not discard the previous Preview:\u0020
+preview
+The previous Preview could not be discarded:\u0020
+Preview follows the pointer through the level view; Clear removes it. It is not part of the Room Overlay.
+place
+
+file: Blasphemous.EditorMode/Content/CreatorCatalogController.cs
+\n
+{
+}
+\u0020|\u0020
+
+file: Blasphemous.EditorMode/Diagnostics/ApplyReport.cs
+failed
+partial
+passed
+{0} {1}: Applied={2} successful items/operations; Skipped={3} entries; Failed={4} entries; Diagnostic={5} entries.
+$
+syntax
+does not match Room Identity
+Required top-level array
+Top-level field
+Required string field
+path
+Atomic Level Export
+export
+file could not be read
+condition
+transform
+property
+Duplicate object id
+Unknown
+
+file: Blasphemous.EditorMode/Diagnostics/ApplyReportStatusText.cs
+\n
+\n…
+\u0020…
+…
+,\u0020
+\u0020x
+
+file: Blasphemous.EditorMode/Diagnostics/ApplyReportSurface.cs
+[
+]\u0020
+[{0}] {1} {2}: {3}
+
+file: Blasphemous.EditorMode/Diagnostics/EditorFlowRecovery.cs
+Operation failed; attempting safe state recovery.
+Operation failed; safe editor state was restored.
+Recovery failed; editor state was reduced to RoomLoaded.
+
+file: Blasphemous.EditorMode/Diagnostics/StatusParagraphComposer.cs
+none
+empty
+
+file: Blasphemous.EditorMode/Editing/EditStepJumpRouter.cs
+Jump to edit step
