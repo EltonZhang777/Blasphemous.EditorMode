@@ -1,6 +1,7 @@
 using Blasphemous.EditorMode.Components;
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Framework;
+using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -396,10 +397,11 @@ internal sealed class OriginalObjectCatalog
 
         if (baseline == null)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.OriginalObjectBaselineMissing,
                 "$",
-                "No pre-mod Original Object baseline was captured for this room.");
+                "No pre-mod Original Object baseline was captured for this room.",
+                LocalizationKeys.ReportMessageOriginalBaselineMissingForRoom);
             return catalog;
         }
 
@@ -408,10 +410,11 @@ internal sealed class OriginalObjectCatalog
             return catalog;
         if (baseline.FrameworkLevelKey.Length == 0)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.OriginalObjectBaselineMissing,
                 "$",
-                "The captured Original Object baseline has no Framework level key.");
+                "The captured Original Object baseline has no Framework level key.",
+                LocalizationKeys.ReportMessageOriginalBaselineNoLevelKey);
             return catalog;
         }
 
@@ -422,10 +425,12 @@ internal sealed class OriginalObjectCatalog
         {
             if (snapshot.Provenance != OriginalObjectProvenance.Baseline)
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.OriginalObjectProvenanceRejected,
                     snapshot.Location,
-                    "Excluded " + snapshot.Provenance + " object from the Original Object catalog.");
+                    "Excluded " + snapshot.Provenance + " object from the Original Object catalog.",
+                    LocalizationKeys.ReportMessageOriginalProvenanceExcluded,
+                    snapshot.Provenance);
                 continue;
             }
             string identityError = null;
@@ -464,26 +469,29 @@ internal sealed class OriginalObjectCatalog
             }
             if (!string.Equals(projection.ObjectKey, snapshot.ObjectKey, StringComparison.Ordinal))
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.OriginalObjectUnaddressable,
                     snapshot.Location,
-                    "The scene/path resolves to a different object.");
+                    "The scene/path resolves to a different object.",
+                    LocalizationKeys.ReportMessageOriginalScenePathDifferentObjectShort);
                 continue;
             }
             if (!identities.Add(identity))
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.OriginalObjectUnaddressable,
                     snapshot.Location,
-                    "Another baseline object already claims this scene/path.");
+                    "Another baseline object already claims this scene/path.",
+                    LocalizationKeys.ReportMessageOriginalScenePathClaimed);
                 continue;
             }
             if (!objectKeys.Add(snapshot.ObjectKey))
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.OriginalObjectUnaddressable,
                     snapshot.Location,
-                    "Another baseline identity already claims this GameObject.");
+                    "Another baseline identity already claims this GameObject.",
+                    LocalizationKeys.ReportMessageOriginalGameObjectClaimed);
                 continue;
             }
 
@@ -693,10 +701,11 @@ internal sealed class OriginalObjectPage
                 session.Room.FrameworkLevelKey,
                 StringComparison.OrdinalIgnoreCase))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectBaselineMissing,
                 baseline.FrameworkLevelKey,
-                "The captured Original Object baseline belongs to a different room.");
+                "The captured Original Object baseline belongs to a different room.",
+                LocalizationKeys.ReportMessageOriginalBaselineOtherRoom);
             baseline = null;
         }
 
@@ -849,18 +858,20 @@ internal sealed class OriginalObjectPage
             throw new ArgumentNullException(nameof(report));
         if (!_catalog.TryGetByDisplayText(identity, out OriginalObjectCatalogEntry entry))
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.SelectionCandidateNotFound,
                 identity ?? "$",
-                "The Original Object identity is not present in the locatable baseline catalog.");
+                "The Original Object identity is not present in the locatable baseline catalog.",
+                LocalizationKeys.ReportMessageOriginalIdentityNotInCatalog);
             return false;
         }
         if (!_catalog.IsVisible(entry))
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.SelectionCandidateNotFound,
                 identity,
-                "The inactive Original Object has no imported or pending operation targeting it.");
+                "The inactive Original Object has no imported or pending operation targeting it.",
+                LocalizationKeys.ReportMessageOriginalInactiveNoOperation);
             return false;
         }
 
@@ -896,10 +907,11 @@ internal sealed class OriginalObjectPage
             return true;
         }
 
-        report.Warning(
+        report.WarningKey(
             ReportCodes.SelectionCandidateNotFound,
             identity ?? "$",
-            "The Original Object row is not in the current overlap list.");
+            "The Original Object row is not in the current overlap list.",
+            LocalizationKeys.ReportMessageOriginalRowNotInOverlap);
         return false;
     }
 
@@ -911,10 +923,11 @@ internal sealed class OriginalObjectPage
             throw new ArgumentNullException(nameof(report));
         if (hitSource == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.SelectionFailed,
                 "Original Objects",
-                "The Original Object hit source is unavailable.");
+                "The Original Object hit source is unavailable.",
+                LocalizationKeys.ReportMessageOriginalHitSourceUnavailable);
             return false;
         }
 
@@ -930,10 +943,12 @@ internal sealed class OriginalObjectPage
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.SelectionFailed,
                 "Original Objects",
-                "Original Object hit collection failed: " + exception.Message);
+                "Original Object hit collection failed: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalHitCollectionFailed,
+                exception.Message);
             return false;
         }
 
@@ -991,10 +1006,11 @@ internal sealed class OriginalObjectPage
             }
             if (!_catalog.IsVisible(entry))
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.OriginalObjectUnaddressable,
                     DescribeHit(hit),
-                    "The inactive baseline object has no imported or pending operation targeting it.");
+                    "The inactive baseline object has no imported or pending operation targeting it.",
+                    LocalizationKeys.ReportMessageOriginalInactiveBaselineNoOperation);
                 continue;
             }
 
@@ -1011,10 +1027,11 @@ internal sealed class OriginalObjectPage
 
         if (candidates.Count == 0)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.SelectionNoCandidates,
                 "Original Objects",
-                "No addressable vanilla Original Object is under the pointer; the existing selection was preserved.");
+                "No addressable vanilla Original Object is under the pointer; the existing selection was preserved.",
+                LocalizationKeys.ReportMessageNoAddressableVanillaUnderPointer);
             return false;
         }
 
@@ -1045,26 +1062,29 @@ internal sealed class OriginalObjectPage
             throw new ArgumentNullException(nameof(report));
         if (_session == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 "Original Objects",
-                "No editable Level Edit Session is available.");
+                "No editable Level Edit Session is available.",
+                LocalizationKeys.ReportMessageNoEditableLevelEditSession);
             return false;
         }
         if (_projector == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 "Original Objects",
-                "Original Object live projection is unavailable.");
+                "Original Object live projection is unavailable.",
+                LocalizationKeys.ReportMessageOriginalLiveProjectionUnavailable);
             return false;
         }
         if (_selected == null)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.SelectionNoCandidates,
                 "Original Objects",
-                "Select a locatable Original Object before applying a modification.");
+                "Select a locatable Original Object before applying a modification.",
+                LocalizationKeys.ReportMessageSelectLocatableOriginal);
             return false;
         }
         if (!PlacementValidation.ValidateFiniteTransform(
@@ -1078,10 +1098,11 @@ internal sealed class OriginalObjectPage
             out List<FrameworkObjectData> deletions);
         if (modifications.Count + deletions.Count > 1)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditConflict,
                 _selected.DisplayText,
-                "Multiple imported operations target this identity; resolve the conflict before editing.");
+                "Multiple imported operations target this identity; resolve the conflict before editing.",
+                LocalizationKeys.ReportMessageOriginalConflictResolveBeforeEdit);
             return false;
         }
 
@@ -1122,10 +1143,11 @@ internal sealed class OriginalObjectPage
             if (replacingDeletion
                 && !RestoreLiveStateFromSnapshot(before, report))
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.HistoryRollbackFailed,
                     _selected.DisplayText,
-                    "The live preview could not be rolled back after the modification failed.");
+                    "The live preview could not be rolled back after the modification failed.",
+                    LocalizationKeys.ReportMessageLivePreviewRollbackAfterModificationFailed);
             }
             return false;
         }
@@ -1134,10 +1156,11 @@ internal sealed class OriginalObjectPage
         {
             if (!RestoreLiveStateFromSnapshot(before, report))
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.HistoryRollbackFailed,
                     _selected.DisplayText,
-                    "The live preview could not be rolled back after the session rejected the modification.");
+                    "The live preview could not be rolled back after the session rejected the modification.",
+                    LocalizationKeys.ReportMessageLivePreviewRollbackSessionRejectedModification);
             }
             return false;
         }
@@ -1165,26 +1188,29 @@ internal sealed class OriginalObjectPage
             throw new ArgumentNullException(nameof(report));
         if (_session == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 "Original Objects",
-                "No editable Level Edit Session is available.");
+                "No editable Level Edit Session is available.",
+                LocalizationKeys.ReportMessageNoEditableLevelEditSession);
             return false;
         }
         if (_projector == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 "Original Objects",
-                "Original Object live projection is unavailable.");
+                "Original Object live projection is unavailable.",
+                LocalizationKeys.ReportMessageOriginalLiveProjectionUnavailable);
             return false;
         }
         if (_selected == null)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.SelectionNoCandidates,
                 "Original Objects",
-                "Select a locatable Original Object before applying properties.");
+                "Select a locatable Original Object before applying properties.",
+                LocalizationKeys.ReportMessageSelectLocatableBeforeProperties);
             return false;
         }
 
@@ -1194,20 +1220,22 @@ internal sealed class OriginalObjectPage
             out List<FrameworkObjectData> deletions);
         if (modifications.Count + deletions.Count > 1)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditConflict,
                 _selected.DisplayText,
-                "Multiple imported operations target this identity; resolve the conflict before editing properties.");
+                "Multiple imported operations target this identity; resolve the conflict before editing properties.",
+                LocalizationKeys.ReportMessageOriginalConflictResolveBeforeEditingProperties);
             return false;
         }
 
         FrameworkObjectData current = modifications.Count == 1 ? modifications[0] : null;
         if (current == null)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 _selected.DisplayText,
-                "Apply Modify before editing raw properties.");
+                "Apply Modify before editing raw properties.",
+                LocalizationKeys.ReportMessageApplyModifyBeforeRawProperties);
             return false;
         }
         if (!ValidateCommittedProperties(current, report))
@@ -1253,10 +1281,11 @@ internal sealed class OriginalObjectPage
             if (modifierAvailable
                 && !RestoreLiveStateFromSnapshot(before, report))
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.HistoryRollbackFailed,
                     _selected.DisplayText,
-                    "The live preview could not be rolled back after the session rejected the property change.");
+                    "The live preview could not be rolled back after the session rejected the property change.",
+                    LocalizationKeys.ReportMessageLivePreviewRollbackSessionRejectedProperty);
             }
             return false;
         }
@@ -1279,10 +1308,12 @@ internal sealed class OriginalObjectPage
         }
         else
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.OriginalObjectModifierUnavailable,
                 _selected.DisplayText,
-                "Modifier '" + current.Type + "' is unavailable; raw properties were committed to the session but were not applied in this session.");
+                "Modifier '" + current.Type + "' is unavailable; raw properties were committed to the session but were not applied in this session.",
+                LocalizationKeys.ReportMessageModifierUnavailableRawPropertiesCommitted,
+                current.Type);
         }
         return true;
     }
@@ -1298,10 +1329,11 @@ internal sealed class OriginalObjectPage
             if (property == null || property.IndexOfAny(['\r', '\n']) < 0)
                 continue;
 
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.PropertyInvalid,
                 _selected.DisplayText + ".properties[" + index + "]",
-                "Committed property contains an embedded CR or LF and cannot be replaced through the line editor.");
+                "Committed property contains an embedded CR or LF and cannot be replaced through the line editor.",
+                LocalizationKeys.ReportMessageCommittedPropertyCrLfLineEditor);
             valid = false;
         }
 
@@ -1314,26 +1346,29 @@ internal sealed class OriginalObjectPage
             throw new ArgumentNullException(nameof(report));
         if (_session == null)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 "Original Objects",
-                "No editable Level Edit Session is available.");
+                "No editable Level Edit Session is available.",
+                LocalizationKeys.ReportMessageNoEditableLevelEditSession);
             return false;
         }
         if (_projector == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 "Original Objects",
-                "Original Object live projection is unavailable.");
+                "Original Object live projection is unavailable.",
+                LocalizationKeys.ReportMessageOriginalLiveProjectionUnavailable);
             return false;
         }
         if (_selected == null)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.SelectionNoCandidates,
                 "Original Objects",
-                "Select a locatable Original Object before deleting it.");
+                "Select a locatable Original Object before deleting it.",
+                LocalizationKeys.ReportMessageSelectLocatableBeforeDelete);
             return false;
         }
 
@@ -1343,18 +1378,20 @@ internal sealed class OriginalObjectPage
             FindMatching(_session.Deletions, _selected.Identity);
         if (modifications.Count + deletions.Count > 1)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditConflict,
                 _selected.DisplayText,
-                "Multiple imported operations target this identity; resolve the conflict before deleting.");
+                "Multiple imported operations target this identity; resolve the conflict before deleting.",
+                LocalizationKeys.ReportMessageOriginalConflictResolveBeforeDeleting);
             return false;
         }
         if (deletions.Count == 1)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 _selected.DisplayText,
-                "The Original Object already has a pending deletion.");
+                "The Original Object already has a pending deletion.",
+                LocalizationKeys.ReportMessageOriginalPendingDeletionExists);
             return false;
         }
 
@@ -1371,10 +1408,11 @@ internal sealed class OriginalObjectPage
         {
             if (!RestoreLiveStateFromSnapshot(before, report))
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.HistoryRollbackFailed,
                     _selected.DisplayText,
-                    "The live preview could not be rolled back after the session rejected the deletion.");
+                    "The live preview could not be rolled back after the session rejected the deletion.",
+                    LocalizationKeys.ReportMessageLivePreviewRollbackSessionRejectedDeletion);
             }
             return false;
         }
@@ -1402,20 +1440,22 @@ internal sealed class OriginalObjectPage
             throw new ArgumentNullException(nameof(report));
         if (_session == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 "Original Objects",
-                "No editable Level Edit Session is available.");
+                "No editable Level Edit Session is available.",
+                LocalizationKeys.ReportMessageNoEditableLevelEditSession);
             return false;
         }
         if (operation == null
             || operation.Data == null
             || !ContainsOperation(operation))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 operation == null ? "$" : operation.Source,
-                "The selected Original Object operation is no longer present in the session.");
+                "The selected Original Object operation is no longer present in the session.",
+                LocalizationKeys.ReportMessageSelectedOperationNoLongerPresent);
             return false;
         }
         if (!OriginalObjectIdentity.TryCreate(
@@ -1432,26 +1472,29 @@ internal sealed class OriginalObjectPage
         }
         if (!operation.HasConflict || CountOperations(operation.Scene, operation.Path) <= 1)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditConflict,
                 identity.DisplayText,
-                "No unresolved conflict exists for this Original Object identity.");
+                "No unresolved conflict exists for this Original Object identity.",
+                LocalizationKeys.ReportMessageOriginalNoUnresolvedConflict);
             return false;
         }
         if (!operation.IsLocatable)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectOperationUnlocatable,
                 operation.Source,
-                "An unlocatable Original Object operation is read-only and cannot resolve a conflict.");
+                "An unlocatable Original Object operation is read-only and cannot resolve a conflict.",
+                LocalizationKeys.ReportMessageUnlocatableOperationReadOnlyConflict);
             return false;
         }
         if (_projector == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 identity.DisplayText,
-                "Original Object live projection is unavailable.");
+                "Original Object live projection is unavailable.",
+                LocalizationKeys.ReportMessageOriginalLiveProjectionUnavailable);
             return false;
         }
 
@@ -1480,10 +1523,12 @@ internal sealed class OriginalObjectPage
             }
             else
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.OriginalObjectModifierUnavailable,
                     identity.DisplayText,
-                    "Modifier '" + operation.Type + "' is unavailable; the conflict was resolved in the session but its live preview was not applied.");
+                    "Modifier '" + operation.Type + "' is unavailable; the conflict was resolved in the session but its live preview was not applied.",
+                    LocalizationKeys.ReportMessageModifierUnavailableConflictPreviewNotApplied,
+                    operation.Type);
             }
         }
         else
@@ -1533,26 +1578,29 @@ internal sealed class OriginalObjectPage
             throw new ArgumentNullException(nameof(report));
         if (_session == null)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 "Original Objects",
-                "No editable Level Edit Session is available.");
+                "No editable Level Edit Session is available.",
+                LocalizationKeys.ReportMessageNoEditableLevelEditSession);
             return false;
         }
         if (_projector == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 "Original Objects",
-                "Original Object live projection is unavailable.");
+                "Original Object live projection is unavailable.",
+                LocalizationKeys.ReportMessageOriginalLiveProjectionUnavailable);
             return false;
         }
         if (_selected == null)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 "Original Objects",
-                "Select an Original Object operation before removing it.");
+                "Select an Original Object operation before removing it.",
+                LocalizationKeys.ReportMessageSelectOperationBeforeRemove);
             return false;
         }
         TryGetResolvedOperations(
@@ -1600,10 +1648,11 @@ internal sealed class OriginalObjectPage
         {
             if (!RestoreLiveStateFromSnapshot(before, report))
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.HistoryRollbackFailed,
                     _selected.DisplayText,
-                    "The live preview could not be rolled back after the session rejected the edit removal.");
+                    "The live preview could not be rolled back after the session rejected the edit removal.",
+                    LocalizationKeys.ReportMessageLivePreviewRollbackSessionRejectedEditRemoval);
             }
             return false;
         }
@@ -1668,10 +1717,11 @@ internal sealed class OriginalObjectPage
             throw new ArgumentNullException(nameof(report));
         if (_session == null)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 "Original Objects",
-                "No editable Level Edit Session is available.");
+                "No editable Level Edit Session is available.",
+                LocalizationKeys.ReportMessageNoEditableLevelEditSession);
             return false;
         }
         if (!TryValidatePendingSessionTargets(report))
@@ -1696,10 +1746,11 @@ internal sealed class OriginalObjectPage
         {
             if (identities.Count != 0)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.OriginalObjectApplyFailed,
                     "Original Objects",
-                    "Original Object live projection is unavailable.");
+                    "Original Object live projection is unavailable.",
+                    LocalizationKeys.ReportMessageOriginalLiveProjectionUnavailable);
                 return false;
             }
         }
@@ -1761,10 +1812,11 @@ internal sealed class OriginalObjectPage
         }
         else if (identities.Count != 0)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 "Original Objects",
-                "Original Object live projection is unavailable during teardown.");
+                "Original Object live projection is unavailable during teardown.",
+                LocalizationKeys.ReportMessageOriginalLiveProjectionUnavailableDuringTeardown);
             return false;
         }
 
@@ -1821,10 +1873,11 @@ internal sealed class OriginalObjectPage
                 identity);
             if (modifications.Count + deletions.Count > 1)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.OriginalObjectEditConflict,
                     identity.DisplayText,
-                    "The Original Object preview cannot be reapplied while its operations conflict.");
+                    "The Original Object preview cannot be reapplied while its operations conflict.",
+                    LocalizationKeys.ReportMessageOriginalPreviewCannotReapplyConflict);
                 RestoreCancelTeardownStates(ordered, before, report);
                 return false;
             }
@@ -1984,10 +2037,11 @@ internal sealed class OriginalObjectPage
                 report))
                 continue;
 
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.HistoryRollbackFailed,
                 identity.DisplayText,
-                "The Original Object previews restored before the failure could not be rolled back.");
+                "The Original Object previews restored before the failure could not be rolled back.",
+                LocalizationKeys.ReportMessageOriginalPreviewsRestoredRollbackFailed);
         }
     }
 
@@ -2018,10 +2072,11 @@ internal sealed class OriginalObjectPage
     {
         if (snapshot == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.HistoryRestoreFailed,
                 "$",
-                "Original Object history snapshot is missing.");
+                "Original Object history snapshot is missing.",
+                LocalizationKeys.ReportMessageOriginalHistorySnapshotMissing);
             return false;
         }
 
@@ -2089,10 +2144,11 @@ internal sealed class OriginalObjectPage
                         && reactivated
                         && !RestoreLiveStateFromSnapshot(current, report))
                     {
-                        report.Error(
+                        report.ErrorKey(
                             ReportCodes.HistoryRollbackFailed,
                             identity.DisplayText,
-                            "The live preview could not be rolled back after the history restore failed.");
+                            "The live preview could not be rolled back after the history restore failed.",
+                            LocalizationKeys.ReportMessageLivePreviewRollbackHistoryRestoreFailed);
                     }
                 }
             }
@@ -2408,10 +2464,11 @@ internal sealed class OriginalObjectPage
             return true;
         }
 
-        report.Warning(
+        report.WarningKey(
             ReportCodes.OriginalObjectOperationUnlocatable,
             identity == null ? "$" : identity.DisplayText,
-            "The Original Object is not present in the locatable baseline catalog.");
+            "The Original Object is not present in the locatable baseline catalog.",
+            LocalizationKeys.ReportMessageOriginalNotInBaselineCatalog);
         return false;
     }
 
@@ -2450,10 +2507,11 @@ internal sealed class OriginalObjectPage
             }
             if (!_catalog.TryGetByIdentity(identity, out _))
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.OriginalObjectOperationUnlocatable,
                     identity.DisplayText,
-                    "The pending Original Object operation no longer resolves to the baseline object.");
+                    "The pending Original Object operation no longer resolves to the baseline object.",
+                    LocalizationKeys.ReportMessagePendingOperationNoLongerResolves);
                 return false;
             }
         }
@@ -2665,17 +2723,19 @@ internal sealed class OriginalObjectPage
             destination.Add(operation);
             if (!locatable)
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.OriginalObjectOperationUnlocatable,
                     sourceName,
-                    "The operation remains in the export but does not locate a vanilla baseline Original Object.");
+                    "The operation remains in the export but does not locate a vanilla baseline Original Object.",
+                    LocalizationKeys.ReportMessageOperationInExportNoVanilla);
             }
             if (operationCount > 1)
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.OriginalObjectEditConflict,
                     sourceName,
-                    "Multiple imported operations target this identity; the entries remain read-only until resolved.");
+                    "Multiple imported operations target this identity; the entries remain read-only until resolved.",
+                    LocalizationKeys.ReportMessageOriginalConflictReadOnlyUntilResolved);
             }
         }
     }
@@ -2841,10 +2901,11 @@ internal sealed class OriginalObjectPage
                         continue;
 
                     restored = false;
-                    report.Error(
+                    report.ErrorKey(
                         ReportCodes.HistoryRollbackFailed,
                         entry.Key.DisplayText,
-                        "The Original Object preview could not be restored after the global Reset failed.");
+                        "The Original Object preview could not be restored after the global Reset failed.",
+                        LocalizationKeys.ReportMessageOriginalPreviewRestoreAfterResetFailed);
                 }
             }
 

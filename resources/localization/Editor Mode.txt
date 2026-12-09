@@ -300,6 +300,48 @@ editor.report.message.originalidentityandlivestaterequired: Original Object iden
 editor.report.message.originallivestateotherobject: The recoverable live state belongs to a different Original Object.
 editor.report.message.originallivestaterestorefailedgeneric: Original Object live state could not be restored: {0}
 editor.report.message.originalscenepathdifferentobject: The scene/path resolves to a different object than the Original Object captured in the baseline.
+editor.report.message.originalbaselinemissingforroom: No pre-mod Original Object baseline was captured for this room.
+editor.report.message.originalbaselinenolevelkey: The captured Original Object baseline has no Framework level key.
+editor.report.message.originalprovenanceexcluded: Excluded {0} object from the Original Object catalog.
+editor.report.message.originalscenepathdifferentobjectshort: The scene/path resolves to a different object.
+editor.report.message.originalscenepathclaimed: Another baseline object already claims this scene/path.
+editor.report.message.originalgameobjectclaimed: Another baseline identity already claims this GameObject.
+editor.report.message.originalbaselineotherroom: The captured Original Object baseline belongs to a different room.
+editor.report.message.originalidentitynotincatalog: The Original Object identity is not present in the locatable baseline catalog.
+editor.report.message.originalinactivenooperation: The inactive Original Object has no imported or pending operation targeting it.
+editor.report.message.originalrownotinoverlap: The Original Object row is not in the current overlap list.
+editor.report.message.originalhitsourceunavailable: The Original Object hit source is unavailable.
+editor.report.message.originalhitcollectionfailed: Original Object hit collection failed: {0}
+editor.report.message.originalinactivebaselinenooperation: The inactive baseline object has no imported or pending operation targeting it.
+editor.report.message.noaddressablevanillaunderpointer: No addressable vanilla Original Object is under the pointer; the existing selection was preserved.
+editor.report.message.noeditableleveleditsession: No editable Level Edit Session is available.
+editor.report.message.livepreviewrollbackaftermodificationfailed: The live preview could not be rolled back after the modification failed.
+editor.report.message.livepreviewrollbacksessionrejectedmodification: The live preview could not be rolled back after the session rejected the modification.
+editor.report.message.selectlocatablebeforeproperties: Select a locatable Original Object before applying properties.
+editor.report.message.originalconflictresolvebeforeeditingproperties: Multiple imported operations target this identity; resolve the conflict before editing properties.
+editor.report.message.applymodifybeforerawproperties: Apply Modify before editing raw properties.
+editor.report.message.livepreviewrollbacksessionrejectedproperty: The live preview could not be rolled back after the session rejected the property change.
+editor.report.message.modifierunavailablerawpropertiescommitted: Modifier '{0}' is unavailable; raw properties were committed to the session but were not applied in this session.
+editor.report.message.committedpropertycrlflineeditor: Committed property contains an embedded CR or LF and cannot be replaced through the line editor.
+editor.report.message.selectlocatablebeforedelete: Select a locatable Original Object before deleting it.
+editor.report.message.originalconflictresolvebeforedeleting: Multiple imported operations target this identity; resolve the conflict before deleting.
+editor.report.message.originalpendingdeletionexists: The Original Object already has a pending deletion.
+editor.report.message.livepreviewrollbacksessionrejecteddeletion: The live preview could not be rolled back after the session rejected the deletion.
+editor.report.message.selectedoperationnolongerpresent: The selected Original Object operation is no longer present in the session.
+editor.report.message.unlocatableoperationreadonlyconflict: An unlocatable Original Object operation is read-only and cannot resolve a conflict.
+editor.report.message.modifierunavailableconflictpreviewnotapplied: Modifier '{0}' is unavailable; the conflict was resolved in the session but its live preview was not applied.
+editor.report.message.selectoperationbeforeremove: Select an Original Object operation before removing it.
+editor.report.message.livepreviewrollbacksessionrejectededitremoval: The live preview could not be rolled back after the session rejected the edit removal.
+editor.report.message.originalliveprojectionunavailableduringteardown: Original Object live projection is unavailable during teardown.
+editor.report.message.originalpreviewcannotreapplyconflict: The Original Object preview cannot be reapplied while its operations conflict.
+editor.report.message.originalpreviewsrestoredrollbackfailed: The Original Object previews restored before the failure could not be rolled back.
+editor.report.message.originalhistorysnapshotmissing: Original Object history snapshot is missing.
+editor.report.message.livepreviewrollbackhistoryrestorefailed: The live preview could not be rolled back after the history restore failed.
+editor.report.message.originalnotinbaselinecatalog: The Original Object is not present in the locatable baseline catalog.
+editor.report.message.pendingoperationnolongerresolves: The pending Original Object operation no longer resolves to the baseline object.
+editor.report.message.operationinexportnovanilla: The operation remains in the export but does not locate a vanilla baseline Original Object.
+editor.report.message.originalconflictreadonlyuntilresolved: Multiple imported operations target this identity; the entries remain read-only until resolved.
+editor.report.message.originalpreviewrestoreafterresetfailed: The Original Object preview could not be restored after the global Reset failed.
 lang: zh
 
 editor.ui.page.additions: 页面：新增
@@ -601,3 +643,45 @@ editor.report.message.originalidentityandlivestaterequired: 原始对象标识�
 editor.report.message.originallivestateotherobject: 可恢复的实时状态属于另一个原始对象。
 editor.report.message.originallivestaterestorefailedgeneric: 无法恢复原始对象实时状态：{0}
 editor.report.message.originalscenepathdifferentobject: 场景/路径解析到的对象与基线中捕获的原始对象不同。
+editor.report.message.originalbaselinemissingforroom: 未为此房间捕获修改前的原始对象基线。
+editor.report.message.originalbaselinenolevelkey: 捕获的原始对象基线没有关卡框架键。
+editor.report.message.originalprovenanceexcluded: 已将来源为 {0} 的对象排除在原始对象目录之外。
+editor.report.message.originalscenepathdifferentobjectshort: 场景/路径解析到另一个对象。
+editor.report.message.originalscenepathclaimed: 另一个基线对象已占用此场景/路径。
+editor.report.message.originalgameobjectclaimed: 另一个基线标识已占用此游戏对象。
+editor.report.message.originalbaselineotherroom: 捕获的原始对象基线属于另一个房间。
+editor.report.message.originalidentitynotincatalog: 可定位基线目录中没有该原始对象标识。
+editor.report.message.originalinactivenooperation: 未激活的原始对象没有指向它的导入或待定操作。
+editor.report.message.originalrownotinoverlap: 当前重叠列表中没有该原始对象行。
+editor.report.message.originalhitsourceunavailable: 原始对象命中来源不可用。
+editor.report.message.originalhitcollectionfailed: 原始对象命中收集失败：{0}
+editor.report.message.originalinactivebaselinenooperation: 未激活的基线对象没有指向它的导入或待定操作。
+editor.report.message.noaddressablevanillaunderpointer: 指针下没有可寻址的原版原始对象；已保留现有选择。
+editor.report.message.noeditableleveleditsession: 没有可用的可编辑关卡编辑会话。
+editor.report.message.livepreviewrollbackaftermodificationfailed: 修改失败后无法回滚实时预览。
+editor.report.message.livepreviewrollbacksessionrejectedmodification: 会话拒绝修改后无法回滚实时预览。
+editor.report.message.selectlocatablebeforeproperties: 应用属性前请选择可定位的原始对象。
+editor.report.message.originalconflictresolvebeforeeditingproperties: 多个导入操作指向同一标识；编辑属性前请解决冲突。
+editor.report.message.applymodifybeforerawproperties: 编辑原始属性前请先应用修改。
+editor.report.message.livepreviewrollbacksessionrejectedproperty: 会话拒绝属性更改后无法回滚实时预览。
+editor.report.message.modifierunavailablerawpropertiescommitted: 修饰器“{0}”不可用；原始属性已提交到会话，但未在本会话中应用。
+editor.report.message.committedpropertycrlflineeditor: 已提交的属性包含嵌入的 CR 或 LF，无法通过行编辑器替换。
+editor.report.message.selectlocatablebeforedelete: 删除前请选择可定位的原始对象。
+editor.report.message.originalconflictresolvebeforedeleting: 多个导入操作指向同一标识；删除前请解决冲突。
+editor.report.message.originalpendingdeletionexists: 该原始对象已有待定删除。
+editor.report.message.livepreviewrollbacksessionrejecteddeletion: 会话拒绝删除后无法回滚实时预览。
+editor.report.message.selectedoperationnolongerpresent: 所选原始对象操作已不在会话中。
+editor.report.message.unlocatableoperationreadonlyconflict: 不可定位的原始对象操作是只读的，无法解决冲突。
+editor.report.message.modifierunavailableconflictpreviewnotapplied: 修饰器“{0}”不可用；冲突已在会话中解决，但未应用其实时预览。
+editor.report.message.selectoperationbeforeremove: 移除前请选择原始对象操作。
+editor.report.message.livepreviewrollbacksessionrejectededitremoval: 会话拒绝移除编辑后无法回滚实时预览。
+editor.report.message.originalliveprojectionunavailableduringteardown: 清理期间原始对象实时投影不可用。
+editor.report.message.originalpreviewcannotreapplyconflict: 操作冲突时无法重新应用原始对象预览。
+editor.report.message.originalpreviewsrestoredrollbackfailed: 失败前已恢复的原始对象预览无法回滚。
+editor.report.message.originalhistorysnapshotmissing: 原始对象历史快照缺失。
+editor.report.message.livepreviewrollbackhistoryrestorefailed: 历史恢复失败后无法回滚实时预览。
+editor.report.message.originalnotinbaselinecatalog: 可定位基线目录中没有该原始对象。
+editor.report.message.pendingoperationnolongerresolves: 待定的原始对象操作不再解析到基线对象。
+editor.report.message.operationinexportnovanilla: 该操作保留在导出中，但未定位到原版基线原始对象。
+editor.report.message.originalconflictreadonlyuntilresolved: 多个导入操作指向同一标识；解决前这些条目保持只读。
+editor.report.message.originalpreviewrestoreafterresetfailed: 全局重置失败后无法恢复原始对象预览。
