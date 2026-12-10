@@ -471,14 +471,14 @@ editor.ui.inspector.readonly: 存储的 CR/LF：只读
 editor.ui.inspector.overlap.additions: 重叠的新增对象
 
 editor.ui.original.title: 原始对象
-editor.ui.original.candidates.header: 重叠的原始对象 — 请选择一行
-editor.ui.original.operations.header: 导入 / 待定操作 — 请选择一行
+editor.ui.original.candidates.header: 重叠的原始对象——请选择一行
+editor.ui.original.operations.header: 已导入 / 待定操作——请选择一行
 editor.ui.original.operations.empty: 没有已导入或待定的修改/删除。
-editor.ui.original.inspector.empty: 未选择原始对象。\n使用 P 或点击房间中的对象。\n存在多个重叠时请点击一行。
-editor.ui.original.inspector.summary: 标识：{0}\n基线时激活：{1}   当前激活：{2}\n运行时键：{3}\n编辑：{4}
+editor.ui.original.inspector.empty: 未选择原始对象。\n按 P 或点击房间中的对象。\n存在多个重叠时请点击一行。
+editor.ui.original.inspector.summary: 标识：{0}\n基线激活：{1}   当前激活：{2}\n运行时键：{3}\n编辑：{4}
 editor.ui.original.active.yes: 是
 editor.ui.original.active.no: 否
-editor.ui.original.active.targeted: 否（定向）
+editor.ui.original.active.targeted: 否（有操作指向）
 editor.ui.original.edit.conflict: 冲突；请解决重复的导入操作
 editor.ui.original.edit.deletion: 删除预览
 editor.ui.original.edit.baseline: 基线；应用修改将创建待定的变换编辑
@@ -508,7 +508,7 @@ editor.status.preview.none: 无
 editor.status.clipboard.empty: 空
 editor.status.dependency.unknown: 未知
 editor.status.dependency.compatible: 兼容
-editor.status.dependency.blocked: 已阻止
+editor.status.dependency.blocked: 受阻
 editor.status.locked.none: —
 editor.status.locked.yes: 是
 editor.status.locked.no: 否
@@ -518,7 +518,7 @@ editor.status.original.last: 最近：{0}
 
 editor.report.recovery.title: 房间导入恢复
 editor.report.recovery.empty: 暂无恢复报告。
-editor.report.summary: {0} {1}：已应用 {2} 个成功项/操作；已跳过 {3} 项；失败 {4} 项；诊断 {5} 项。
+editor.report.summary: {0} {1}：已应用 {2} 项/操作；已跳过 {3} 项；失败 {4} 项；诊断 {5} 项。
 editor.report.status.passed: 已通过
 editor.report.status.partial: 部分完成
 editor.report.status.failed: 失败
@@ -566,8 +566,8 @@ editor.report.message.additionscandidateunavailable: 新增候选不可用。
 editor.report.message.changingcreatorpreviewfailed: 切换所选创建器时无法丢弃上一个预览：{0}
 editor.report.message.creatorcatalognotready: 创建器目录尚未就绪。
 editor.report.message.creatorinventoryempty: 关卡框架创建器注册表可用，但不包含任何创建器。
-editor.report.message.creatorinventoryfailed: 关卡框架创建器清单读取失败：{0}
-editor.report.message.creatorinventorymissingcollection: 关卡框架创建器注册表未公开其 Creators 集合。
+editor.report.message.creatorinventoryfailed: 关卡框架创建器清单读取失败（已安全处理）：{0}
+editor.report.message.creatorinventorymissingcollection: 关卡框架创建器注册表未提供其 Creators 集合。
 editor.report.message.creatorinventorynoentrycollection: 关卡框架创建器注册表未返回条目集合。
 editor.report.message.creatorinventoryreadernotsupplied: 未提供关卡框架创建器注册表读取器。
 editor.report.message.creatorinventorysummary: 关卡框架创建器注册表包含 {0} 个创建器和 {1} 条诊断。
@@ -577,32 +577,32 @@ editor.report.message.creatorpreviewcreationfailed: 预览创建失败：{0}
 editor.report.message.creatorpreviewgameplayaffecting: 预览工厂返回了会影响游戏玩法的实例。
 editor.report.message.creatorpreviewinventorymissing: 创建器“{0}”不在运行时创建器清单中。
 editor.report.message.creatorpreviewnotisolated: 预览工厂未返回隔离预览。
-editor.report.message.creatorpreviewsourcefactoryunavailable: 预览的来源感知工厂不可用。
+editor.report.message.creatorpreviewsourcefactoryunavailable: 能识别来源的预览工厂不可用。
 editor.report.message.creatorregistryentryinvalid: 关卡框架创建器注册表的一个条目没有可用的键，已跳过。
-editor.report.message.creatorsourceloadcouldnotstart: 创建器来源加载无法启动：{0}
+editor.report.message.creatorsourceloadcouldnotstart: 无法启动创建器来源加载：{0}
 editor.report.message.creatorsourceloadfaileddetail: 创建器来源加载失败：{0}
 editor.report.message.creatorsourceloadinterrupted: 创建器来源加载已中断。
 editor.report.message.creatorsourceloadnoenumerator: 创建器来源加载未返回枚举器。
 editor.report.message.creatorsourcenoobject: 创建器来源加载未返回对象。
 editor.report.message.creatorsourcereadfailed: 无法读取创建器来源结果。
-editor.report.message.cursorlookupfailed: 光标处放置对象查找失败：{0}
+editor.report.message.cursorlookupfailed: 查找光标处的放置对象失败：{0}
 editor.report.message.cursornoplacement: 编辑器光标处没有放置对象。
 editor.report.message.flowrecovered: 操作失败；已恢复安全的编辑器状态。
-editor.report.message.flowrecoveryfailed: 恢复失败；编辑器状态已降级到 RoomLoaded。
+editor.report.message.flowrecoveryfailed: 恢复失败；编辑器状态已回退到 RoomLoaded。
 editor.report.message.flowretrying: 操作失败；正在尝试恢复到安全状态。
 editor.report.message.noeditableoverlay: 未加载可编辑的房间覆盖层。
 editor.report.message.originalcandidateunavailable: 原始对象候选不可用。
-editor.report.message.originaloperationtargetunavailable: 原始对象操作目标不可用。
-editor.report.message.pagecommandunavailable: 命令「{0}」在{1}页面不可用。
-editor.report.message.picknoselection: 请先选择或放置一个可编辑覆盖层放置对象，再点击拾取。
-editor.report.message.pickpointerovereditor: 请先将指针移到房间内且避开编辑器控件，再按 P。
+editor.report.message.originaloperationtargetunavailable: 原始对象操作的目标不可用。
+editor.report.message.pagecommandunavailable: 命令“{0}”在{1}页面不可用。
+editor.report.message.picknoselection: 请先选择或放置一个可编辑覆盖层放置对象，再点击“拾取”。
+editor.report.message.pickpointerovereditor: 请先将指针移到房间内并避开编辑器控件，再按 P。
 editor.report.message.placementnotready: 放置编辑尚未就绪。
 editor.report.message.previewdiscardfailed: 无法丢弃隔离预览：{0}
 editor.report.message.previouspreviewnotdiscarded: 无法丢弃上一个预览：{0}
 editor.report.message.redoempty: 没有可重做的编辑命令。
 editor.report.message.roomcontextnoeffectsstore: 当前房间没有 LevelEffectsStore 组件；其上下文未刷新。
 editor.report.message.selectlocatableoriginal: 请先选择一个可定位的原始对象，再应用修改。
-editor.report.message.transformninevalues: 必须提供正好九个变换值。
+editor.report.message.transformninevalues: 必须提供恰好九个变换值。
 editor.report.message.undoempty: 没有可撤销的编辑命令。
 
 editor.history.title: 编辑历史
@@ -629,8 +629,8 @@ editor.history.step.other: 未知编辑
 editor.history.marker.empty: 尚无编辑。
 editor.history.marker.beforefirst: 位于第一个编辑之前。
 editor.history.marker.current: 当前步骤：{0}
-editor.report.message.originalmodificationrequired: 原始对象修改为必填项。
-editor.report.message.originalliveprojectionunavailable: 原始对象实时投影不可用。
+editor.report.message.originalmodificationrequired: 必须提供原始对象修改。
+editor.report.message.originalliveprojectionunavailable: 原始对象的实时投影不可用。
 editor.report.message.originalmodifierunresolved: 无法解析修饰器“{0}”：{1}；未应用原始对象修改。
 editor.report.message.originalmodifierunavailable: 修饰器“{0}”不可用；未应用原始对象修改。
 editor.report.message.originalstatecapturefailed: 无法捕获原始对象状态：{0}
@@ -641,7 +641,7 @@ editor.report.message.placementorcreatorinvalid: 放置对象或创建器无效�
 editor.report.message.creatornopositionediting: 创建器不支持位置编辑。
 editor.report.message.creatornorotationediting: 创建器不支持旋转编辑。
 editor.report.message.creatornoscaleediting: 创建器不支持缩放编辑。
-editor.report.message.transformrequired: 变换为必填项。
+editor.report.message.transformrequired: 必须提供变换。
 editor.report.message.transformfiniterequired: 变换值必须是有限数值。
 editor.report.message.conditionformat: 条件必须使用 flag:<id>、penitence:<id> 或 gamemode:<id>。
 editor.report.message.conditionkindunsupported: 不支持的条件类型：{0}
@@ -649,7 +649,7 @@ editor.report.message.conditionvalueblank: 条件值不能为空。
 editor.report.message.creatorpropertyunsupported: 创建器不支持属性“{0}”：{1}
 editor.report.message.creatorregistryunavailableadditionspreserved: 关卡框架创建器注册表不可用；新增内容保持原样，预览和放置已禁用。
 editor.report.message.creatorunresolvedregistryunavailable: 在关卡框架创建器注册表不可用时，无法解析创建器“{0}”。
-editor.report.message.roundtripsessionsrequired: 往返会话均为必填项。
+editor.report.message.roundtripsessionsrequired: 必须提供两个往返会话。
 editor.report.message.roundtriproomidentitychanged: 往返过程中房间标识发生变化。
 editor.report.message.roundtripplacementcountchanged: 往返过程中放置对象数量发生变化。
 editor.report.message.roundtripplacementidentitylost: 放置对象标识未被保留。
@@ -659,94 +659,94 @@ editor.report.message.snapshotroomkeyrequired: 重新加载关卡框架快照前
 editor.report.message.snapshotdocumentrequired: 重新加载前必须提供导出的关卡框架文档。
 editor.report.message.snapshotcapturefailed: 无法捕获先前的关卡框架快照；未尝试重新加载：{0}
 editor.report.message.snapshotreloadfailed: 无法重新加载关卡框架快照：{0}
-editor.report.message.snapshotrestoredcommitted: 先前的关卡框架快照已恢复；规范关卡导出仍保持已提交状态。
+editor.report.message.snapshotrestoredcommitted: 先前的关卡框架快照已恢复；正式关卡导出仍保持已提交状态。
 editor.report.message.snapshotrestorefailedrestart: 无法恢复先前的关卡框架快照（{0}）。请在编辑或依赖后续房间预加载前重启游戏；后续预加载使用的快照未知。
 editor.report.message.snapshotreloadnosnapshot: 关卡框架重新加载未返回快照。
-editor.report.message.snapshotreloadmatchcount: 重新加载的关卡框架快照包含 {0} 个匹配条目；预期正好一个。
+editor.report.message.snapshotreloadmatchcount: 重新加载的关卡框架快照包含 {0} 个匹配条目；预期恰好一个。
 editor.report.message.snapshotstoreunavailable: 关卡框架快照存储不可用。
 editor.report.message.originalcapturenolevelkey: 没有关卡框架键时无法捕获原始对象。
-editor.report.message.originalcapturefailed: 修改前的原始对象捕获失败：{0}
-editor.report.message.roomidentityrequired: 需要当前房间标识。
-editor.report.message.levelexportfilerequired: 需要关卡导出文件。
+editor.report.message.originalcapturefailed: 捕获修改前的原始对象失败：{0}
+editor.report.message.roomidentityrequired: 必须提供当前房间标识。
+editor.report.message.levelexportfilerequired: 必须提供关卡导出文件。
 editor.report.message.levelexportroommismatch: 关卡导出与当前房间标识不匹配。
-editor.report.message.levelexportnotimportable: 无法导入关卡导出；来源保持不变。
-editor.report.message.creatorsourceunavailableretained: 创建器“{0}”的来源不可用；来源新增内容保持原样。{1}
-editor.report.message.creatorloadermissingretained: 创建器“{0}”没有加载器；来源新增内容保持原样。
-editor.report.message.placementidduplicatedretained: 会话中放置对象标识重复；来源新增内容保持原样。
+editor.report.message.levelexportnotimportable: 无法导入关卡导出；源文件保持不变。
+editor.report.message.creatorsourceunavailableretained: 创建器“{0}”的来源不可用；来源中的新增内容保持原样。{1}
+editor.report.message.creatorloadermissingretained: 创建器“{0}”没有加载器；来源中的新增内容保持原样。
+editor.report.message.placementidduplicatedretained: 会话中放置对象标识重复；来源中的新增内容保持原样。
 editor.report.message.legacyoriginaltypepreserved: 遗留的原始对象修改类型“{0}”保留且不转换；新修改使用“{1}”。
-editor.report.message.placementrequired: 放置对象为必填项。
+editor.report.message.placementrequired: 必须提供放置对象。
 editor.report.message.onlyeditableplacementseditable: 只有可编辑覆盖层放置对象才能编辑。
 editor.report.message.placementidexists: 放置对象标识已存在。
 editor.report.message.placementnoteditable: 放置对象不可编辑。
 editor.report.message.placementnotinsession: 会话中没有该放置对象。
-editor.report.message.originalnotremovable: 无法移除原始对象。
+editor.report.message.originalnotremovable: 原始对象不可移除。
 editor.report.message.originalconflictresolvebeforeedit: 多个导入操作指向同一标识；编辑前请解决冲突。
-editor.report.message.originalidentityrequired: 原始对象标识为必填项。
+editor.report.message.originalidentityrequired: 必须提供原始对象标识。
 editor.report.message.originalconflictcannotrestore: 多个操作指向同一标识，无法作为单个操作恢复。
 editor.report.message.originalconflictcannotrestoreimported: 多个导入操作指向同一标识，无法作为单个操作恢复。
-editor.report.message.originalimportedremainingmissing: 该标识没有剩余的导入原始对象操作。
+editor.report.message.originalimportedremainingmissing: 该标识已没有剩余的导入原始对象操作。
 editor.report.message.originaloperationmissing: 没有原始对象操作指向该标识。
-editor.report.message.originalconflictresolvebeforeremoval: 多个操作指向同一标识，移除前必须解决。
-editor.report.message.originalchosenoperationrequired: 所选原始对象操作为必填项。
+editor.report.message.originalconflictresolvebeforeremoval: 多个操作指向同一标识，移除前必须解决冲突。
+editor.report.message.originalchosenoperationrequired: 必须提供所选的原始对象操作。
 editor.report.message.originalchosenoperationmissing: 会话中没有所选的原始对象操作。
 editor.report.message.originalnounresolvedconflict: 该原始对象标识不存在未解决的冲突。
 editor.report.message.originalnotimportedconflict: 所选原始对象操作不是导入的冲突条目。
 editor.report.message.failedsessioncannotexport: 失败的会话无法导出。
 editor.report.message.exportfailedpreviouskept: 导出失败；先前的有效文件仍然可用。
-editor.report.message.originalmodificationtypeandidrequired: 原始对象修改的类型和标识为必填项。
-editor.report.message.originaldeletionidentityrequired: 原始对象删除标识为必填项。
+editor.report.message.originalmodificationtypeandidrequired: 必须提供原始对象修改的类型和标识。
+editor.report.message.originaldeletionidentityrequired: 必须提供原始对象删除标识。
 editor.report.message.noadditionscandidatesatpointer: 指针处没有重叠的新增候选。
 editor.report.message.selectedadditionscandidategone: 所选新增候选已不可用。
 editor.report.message.creatorunavailableunsupported: 创建器不可用或不受支持。
 editor.report.message.runtimefactorysourceunsupported: 运行时工厂不支持已加载的创建器来源。
-editor.report.message.runtimefactorynoeditableprojection: 运行时工厂未返回可编辑覆盖层放置投影。
-editor.report.message.onlyliveprojectionsselectable: 只有实时可编辑覆盖层放置投影才能选择。
+editor.report.message.runtimefactorynoeditableprojection: 运行时工厂未返回可编辑覆盖层放置对象的投影。
+editor.report.message.onlyliveprojectionsselectable: 只能选择实时的可编辑覆盖层放置对象的投影。
 editor.report.message.originalviaoriginalpage: 原始游戏对象请通过原始对象页面选择和编辑。
 editor.report.message.onlycurrentsessionplacementsprojected: 只能投影当前会话中的可编辑覆盖层放置对象。
 editor.report.message.existingprojectionnotlive: 现有运行时投影不是实时的。
-editor.report.message.adopterinvalidreconciliation: 运行时采用器返回了无效的对账投影。
-editor.report.message.factoryinvalidreconciliation: 运行时工厂返回了无效的对账投影。
+editor.report.message.adopterinvalidreconciliation: 运行时接管器返回的协调投影无效。
+editor.report.message.factoryinvalidreconciliation: 运行时工厂返回的协调投影无效。
 editor.report.message.lockedplacementcannotmove: 锁定的放置对象无法移动。
 editor.report.message.lockedplacementcannotedit: 锁定的放置对象无法编辑。
 editor.report.message.propertykeyunsupported: 不支持属性键“{0}”。
 editor.report.message.onlyeditableplacementsremovable: 只有可编辑覆盖层放置对象才能移除。
 editor.report.message.lockedplacementcannotremove: 锁定的放置对象无法移除。
 editor.report.message.registryunavailablecannotremove: 关卡框架创建器注册表不可用时无法移除放置对象；撤销需要重新创建已移除的对象。
-editor.report.message.projectionnosessionplacement: 投影没有会话放置对象。
+editor.report.message.projectionnosessionplacement: 投影没有对应的会话放置对象。
 editor.report.message.factoryinvalidprojection: 运行时工厂返回了无效的投影。
 editor.report.message.previouslydestroyedprojectionunrestorable: 先前销毁的运行时投影无法恢复。
 editor.report.message.runtimerollbackthrew: 运行时回滚抛出 {0}：{1}
 editor.report.message.committedpropertyembeddedcrlfraw: 已提交的属性包含嵌入的 CR 或 LF，无法作为原始文本替换。
-editor.report.message.originalbaselinetargetrequired: 需要原始对象基线目标。
+editor.report.message.originalbaselinetargetrequired: 必须提供原始对象基线目标。
 editor.report.message.originalmodificationbaselinemismatch: 原始对象修改与基线目标不匹配。
 editor.report.message.originalstatecaptureaftermodificationfailed: 修改后无法捕获原始对象状态：{0}
-editor.report.message.originaldeletionrecoverablestaterequired: 删除原始对象需要可恢复的已创作状态。
+editor.report.message.originaldeletionrecoverablestaterequired: 删除原始对象需要可恢复的创作状态。
 editor.report.message.originaldeletionstateotherobject: 可恢复的删除状态属于另一个原始对象。
 editor.report.message.originaldeletionpreviewfailed: 原始对象删除预览失败：{0}
-editor.report.message.originalidentityandlivestaterequired: 原始对象标识和可恢复的实时状态为必填项。
+editor.report.message.originalidentityandlivestaterequired: 必须提供原始对象标识和可恢复的实时状态。
 editor.report.message.originallivestateotherobject: 可恢复的实时状态属于另一个原始对象。
-editor.report.message.originallivestaterestorefailedgeneric: 无法恢复原始对象实时状态：{0}
+editor.report.message.originallivestaterestorefailedgeneric: 无法恢复原始对象的实时状态：{0}
 editor.report.message.originalscenepathdifferentobject: 场景/路径解析到的对象与基线中捕获的原始对象不同。
 editor.report.message.originalbaselinemissingforroom: 未为此房间捕获修改前的原始对象基线。
 editor.report.message.originalbaselinenolevelkey: 捕获的原始对象基线没有关卡框架键。
-editor.report.message.originalprovenanceexcluded: 已将来源为 {0} 的对象排除在原始对象目录之外。
+editor.report.message.originalprovenanceexcluded: 已将 {0} 对象排除在原始对象目录之外。
 editor.report.message.originalscenepathdifferentobjectshort: 场景/路径解析到另一个对象。
 editor.report.message.originalscenepathclaimed: 另一个基线对象已占用此场景/路径。
 editor.report.message.originalgameobjectclaimed: 另一个基线标识已占用此游戏对象。
 editor.report.message.originalbaselineotherroom: 捕获的原始对象基线属于另一个房间。
 editor.report.message.originalidentitynotincatalog: 可定位基线目录中没有该原始对象标识。
-editor.report.message.originalinactivenooperation: 未激活的原始对象没有指向它的导入或待定操作。
+editor.report.message.originalinactivenooperation: 没有导入或待定操作指向该未激活的原始对象。
 editor.report.message.originalrownotinoverlap: 当前重叠列表中没有该原始对象行。
-editor.report.message.originalhitsourceunavailable: 原始对象命中来源不可用。
-editor.report.message.originalhitcollectionfailed: 原始对象命中收集失败：{0}
-editor.report.message.originalinactivebaselinenooperation: 未激活的基线对象没有指向它的导入或待定操作。
+editor.report.message.originalhitsourceunavailable: 原始对象的命中来源不可用。
+editor.report.message.originalhitcollectionfailed: 收集原始对象命中项失败：{0}
+editor.report.message.originalinactivebaselinenooperation: 没有导入或待定操作指向该未激活的基线对象。
 editor.report.message.noaddressablevanillaunderpointer: 指针下没有可寻址的原版原始对象；已保留现有选择。
-editor.report.message.noeditableleveleditsession: 没有可用的可编辑关卡编辑会话。
+editor.report.message.noeditableleveleditsession: 没有可用的关卡编辑会话。
 editor.report.message.livepreviewrollbackaftermodificationfailed: 修改失败后无法回滚实时预览。
 editor.report.message.livepreviewrollbacksessionrejectedmodification: 会话拒绝修改后无法回滚实时预览。
 editor.report.message.selectlocatablebeforeproperties: 应用属性前请选择可定位的原始对象。
 editor.report.message.originalconflictresolvebeforeeditingproperties: 多个导入操作指向同一标识；编辑属性前请解决冲突。
-editor.report.message.applymodifybeforerawproperties: 编辑原始属性前请先应用修改。
+editor.report.message.applymodifybeforerawproperties: 编辑原始属性前请先执行“应用修改”。
 editor.report.message.livepreviewrollbacksessionrejectedproperty: 会话拒绝属性更改后无法回滚实时预览。
 editor.report.message.modifierunavailablerawpropertiescommitted: 修饰器“{0}”不可用；原始属性已提交到会话，但未在本会话中应用。
 editor.report.message.committedpropertycrlflineeditor: 已提交的属性包含嵌入的 CR 或 LF，无法通过行编辑器替换。
@@ -759,17 +759,17 @@ editor.report.message.unlocatableoperationreadonlyconflict: 不可定位的原�
 editor.report.message.modifierunavailableconflictpreviewnotapplied: 修饰器“{0}”不可用；冲突已在会话中解决，但未应用其实时预览。
 editor.report.message.selectoperationbeforeremove: 移除前请选择原始对象操作。
 editor.report.message.livepreviewrollbacksessionrejectededitremoval: 会话拒绝移除编辑后无法回滚实时预览。
-editor.report.message.originalliveprojectionunavailableduringteardown: 清理期间原始对象实时投影不可用。
+editor.report.message.originalliveprojectionunavailableduringteardown: 清理期间，原始对象的实时投影不可用。
 editor.report.message.originalpreviewcannotreapplyconflict: 操作冲突时无法重新应用原始对象预览。
 editor.report.message.originalpreviewsrestoredrollbackfailed: 失败前已恢复的原始对象预览无法回滚。
 editor.report.message.originalhistorysnapshotmissing: 原始对象历史快照缺失。
 editor.report.message.livepreviewrollbackhistoryrestorefailed: 历史恢复失败后无法回滚实时预览。
 editor.report.message.originalnotinbaselinecatalog: 可定位基线目录中没有该原始对象。
 editor.report.message.pendingoperationnolongerresolves: 待定的原始对象操作不再解析到基线对象。
-editor.report.message.operationinexportnovanilla: 该操作保留在导出中，但未定位到原版基线原始对象。
+editor.report.message.operationinexportnovanilla: 该操作仍保留在导出中，但未能定位到原版基线中的原始对象。
 editor.report.message.originalconflictreadonlyuntilresolved: 多个导入操作指向同一标识；解决前这些条目保持只读。
 editor.report.message.originalpreviewrestoreafterresetfailed: 全局重置失败后无法恢复原始对象预览。
-editor.report.message.p0targetgameevidencepending: 目标游戏冒烟证据待定；P0 尚未达到发布就绪状态。
+editor.report.message.p0targetgameevidencepending: 目标游戏冒烟测试证据仍待提供；P0 尚未达到可发布状态。
 editor.report.message.nocurrentobjectresolves: 此场景/路径没有解析到当前对象。
 editor.report.message.objectnotrepresentablebyscenepath: 该对象无法用关卡框架场景/路径表示。
 editor.report.message.pointerhitdiffersbaseline: 指针命中的对象与修改前基线中捕获的对象不同。
@@ -778,7 +778,7 @@ editor.report.message.identityconflictcannotremove: 该标识存在未解决的�
 editor.report.message.originalmodifierunavailablewithreason: 修饰器“{0}”不可用：{1}；未应用原始对象修改。
 editor.report.message.conditionnotactiveruntime: 放置条件在当前运行时中未激活。
 editor.report.message.inactiveprojectioncleanuprejected: 未激活的投影拒绝了清理。
-editor.report.message.projectionrejectedreconciliation: 投影拒绝了对账。
+editor.report.message.projectionrejectedreconciliation: 投影拒绝协调。
 editor.report.message.projectionrejectedcleanup: 运行时投影拒绝了清理。
 editor.report.message.projectionrejectedremoval: 运行时投影拒绝了移除。
 editor.report.message.projectionrejectedhistoryrestore: 运行时投影拒绝了历史恢复。
@@ -787,7 +787,7 @@ editor.report.message.projectionnotrestored: 无法恢复运行时投影。
 editor.report.message.createdprojectionnotremoved: 无法移除已创建的运行时投影。
 editor.report.message.invalidrestoredprojectionnotremoved: 无法移除无效的已恢复投影。
 editor.report.message.originaltargetnotresolved: 无法解析原始对象目标。
-editor.report.message.p0checknopassingevidence: {0} 没有通过证据。
+editor.report.message.p0checknopassingevidence: {0} 尚无通过的验证证据。
 editor.report.message.runtimeprojectionrejectedtransform: 运行时投影拒绝了变换。
 editor.report.message.runtimeprojectionrejectedproperty: 运行时投影拒绝了属性。
 editor.report.message.runtimeprojectionrejectedproperties: 运行时投影拒绝了这些属性。
