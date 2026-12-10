@@ -12,13 +12,15 @@
 # entry), so this list cannot silently rot; a scanned file with literals but no group is a
 # failure too, which means a new GUI surface cannot quietly reintroduce hard-coded English.
 #
-# Two structural rules cover every production source, not just the files scanned above. A literal
+# Three structural rules cover every production source, not just the files scanned above. A literal
 # operation id passed to a report publish sink must already be in the ApplyReportUiTextComposer.cs
 # group below, because an id with no display key is drawn as its own text; that group is
 # therefore the operation-name registry and must not gain an entry unless the switch maps it. A
 # literal message body passed to ApplyReport.Error or ApplyReport.Warning is a violation and must
-# use the keyed helper instead. Those rules take no entries here, so this list stays a list of
-# non-drawn text rather than a home for editor prose.
+# use the keyed helper instead. A template argument passed to WarningKey, ErrorKey, or InfoKey may
+# not be a domain enum, an enum or operation-id string conversion, or a stable operation id; such
+# a value must be drawn through ReportTextArgument. Those rules take no entries here, so this list
+# stays a list of non-drawn text rather than a home for editor prose.
 #
 # Format:
 #   - lines starting with '#' are comments; empty lines are ignored;

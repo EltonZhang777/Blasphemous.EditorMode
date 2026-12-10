@@ -33,6 +33,13 @@ namespace Blasphemous.EditorMode.Tests;
 /// excluded because no surface reads them; see <see cref="EvaluateReportAuthoring"/>.
 /// </para>
 /// <para>
+/// A third, structural pass covers the same production sources. A keyed report call may not pass
+/// a domain enum value, an enum or operation-id string conversion, or a stable operation id as a
+/// template argument, because that argument is drawn inside a translated sentence. The accepted
+/// shape for a value that must be drawn in the player's language is <c>ReportTextArgument</c> or a
+/// helper that returns it; see <see cref="EvaluateReportArguments"/>.
+/// </para>
+/// <para>
 /// The allow-list lives at <see cref="AllowListRelativePath"/> and records its own expiry rule:
 /// every literal must be a registered key reference or an entry in its file's group, a stale
 /// entry is a failure, and a new scanned file with literals but no group is a failure. That rule
@@ -86,6 +93,22 @@ internal static class GuiEnglishScanner
             { "ReportPageCommandUnavailable", 0 },
             { "PublishCatalogActionUnavailable", 0 },
             { "TryPickPlacement", 1 },
+        };
+
+    /// <summary>
+    /// Methods that author a keyed report entry whose template draws its positional arguments.
+    /// </summary>
+    /// <remarks>
+    /// Each helper takes the stable message key after the log-only identity arguments and then a
+    /// <c>params object[]</c> the translated template formats. Those trailing arguments are the
+    /// slots the player reads, so they are checked by <see cref="EvaluateReportArguments"/>.
+    /// </remarks>
+    private static readonly HashSet<string> KeyedReportMethods =
+        new HashSet<string>(StringComparer.Ordinal)
+        {
+            { "ErrorKey" },
+            { "InfoKey" },
+            { "WarningKey" },
         };
 
     /// <summary>
@@ -261,6 +284,1411 @@ internal static class GuiEnglishScanner
         }
 
         return violations;
+    }
+
+    /// <summary>
+    /// Finds untranslated values passed as the template arguments of a keyed report call.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A keyed report body is a translated sentence with positional slots, so a slot must be text
+    /// that is already in the player's language or authored data read as itself. Three shapes that
+    /// reached a slot as raw identity in review are rejected: a domain enum value or a cast of
+    /// one, a string conversion of an enum (<c>ToString()</c>, string concatenation, or an
+    /// interpolation hole), and a string literal or literal concatenation that is a stable
+    /// operation id. A value that must be drawn in the player's language is passed as a
+    /// <see cref="ReportTextArgument"/>, or through a helper whose return type is that struct, so
+    /// the composer resolves the drawn name when it composes the sentence.
+    /// </para>
+    /// <para>
+    /// The rule derives its type facts from the same sources it inspects: every <c>enum</c>
+    /// declaration is a domain enum, a name declared with an enum type is an enum-typed value, and
+    /// a method whose return type is <c>ReportTextArgument</c> produces drawn text. A plain string
+    /// variable that is authored data - a location, a runtime hit-test detail, a framework
+    /// diagnostic - stays accepted. Only the arguments after the message key are inspected,
+    /// because those are the slots the translated template draws.
+    /// </para>
+    /// <para>
+    /// The check is structural rather than semantic. It does not follow a value through a local
+    /// alias, an inferred <c>var</c>, a method that returns an enum, or a framework type, and it
+    /// compares operation ids as literals or literal concatenations, so an id held in a string
+    /// variable is outside it. What it does cover is the shape the review rounds missed: a direct
+    /// enum, cast, conversion, or id literal written into a drawn slot.
+    /// </para>
+    /// </remarks>
+    internal static IReadOnlyList<GuiEnglishViolation> EvaluateReportArguments(
+        IEnumerable<KeyValuePair<string, string>> sources,
+        GuiEnglishAllowList allowList)
+    {
+        List<KeyValuePair<string, string>> sourceList = sources.ToList();
+        HashSet<string> operations = MappedOperationIds(allowList);
+        ReportArgumentFacts facts = ReportArgumentFacts.Collect(sourceList);
+        List<GuiEnglishViolation> violations = [];
+        foreach (KeyValuePair<string, string> source in sourceList)
+        {
+            HashSet<string> enumTypedNames = facts.EnumTypedNamesIn(source.Key);
+            foreach (SourceInvocation invocation in ScanInvocations(source.Value))
+            {
+                if (!KeyedReportMethods.Contains(invocation.MethodName))
+                {
+                    continue;
+                }
+
+                foreach (ReportTemplateArgument argument in TemplateArguments(invocation))
+                {
+                    GuiEnglishViolation violation = EvaluateTemplateArgument(
+                        source.Key,
+                        invocation.MethodName,
+                        argument,
+                        operations,
+                        facts,
+                        enumTypedNames);
+                    if (violation != null)
+                    {
+                        violations.Add(violation);
+                    }
+                }
+            }
+        }
+
+        return violations;
+    }
+
+    /// <summary>
+    /// Returns the drawn template arguments of one keyed report call, in source order.
+    /// </summary>
+    /// <remarks>
+    /// The message key is the named <c>messageKey</c> argument or, positionally, the fourth
+    /// argument, or the fifth when the fourth is the explicit <c>skipped</c> flag. A named
+    /// <c>messageArguments</c> argument and an initializer array passed for <c>params</c> are
+    /// expanded into their elements, because each element is one drawn slot.
+    /// </remarks>
+    private static IReadOnlyList<ReportTemplateArgument> TemplateArguments(SourceInvocation invocation)
+    {
+        IReadOnlyList<InvocationArgument> arguments = invocation.Arguments;
+        for (int index = 0; index < arguments.Count; index++)
+        {
+            if (HasNamedArgument(arguments[index], "messageArguments"))
+            {
+                return ExpandInitializerArguments(
+                    NamedArgumentValue(arguments[index], "messageArguments"));
+            }
+        }
+
+        int messageKeyIndex = -1;
+        for (int index = 0; index < arguments.Count; index++)
+        {
+            if (HasNamedArgument(arguments[index], "messageKey"))
+            {
+                messageKeyIndex = index;
+                break;
+            }
+        }
+
+        if (messageKeyIndex < 0)
+        {
+            if (arguments.Count >= 5 && IsSkippedArgument(arguments[3]))
+            {
+                messageKeyIndex = 4;
+            }
+            else if (arguments.Count >= 4)
+            {
+                messageKeyIndex = 3;
+            }
+            else
+            {
+                return [];
+            }
+        }
+
+        List<ReportTemplateArgument> templateArguments = [];
+        for (int index = messageKeyIndex + 1; index < arguments.Count; index++)
+        {
+            templateArguments.AddRange(ExpandInitializerArguments(
+                new ReportTemplateArgument(arguments[index].Text, arguments[index].Line)));
+        }
+
+        return templateArguments;
+    }
+
+    private static bool HasNamedArgument(InvocationArgument argument, string name)
+    {
+        string text = argument.Text;
+        if (!text.StartsWith(name, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        int index = name.Length;
+        while (index < text.Length && char.IsWhiteSpace(text[index]))
+        {
+            index++;
+        }
+
+        return index < text.Length && text[index] == ':';
+    }
+
+    private static ReportTemplateArgument NamedArgumentValue(InvocationArgument argument, string name)
+    {
+        int colon = argument.Text.IndexOf(':', name.Length);
+        if (colon < 0)
+        {
+            return new ReportTemplateArgument(string.Empty, argument.Line);
+        }
+
+        string value = argument.Text.Substring(colon + 1);
+        return new ReportTemplateArgument(
+            value,
+            argument.Line + CountNewlines(argument.Text, 0, colon + 1));
+    }
+
+    private static bool IsSkippedArgument(InvocationArgument argument)
+    {
+        string text = argument.Text;
+        return string.Equals(text, "true", StringComparison.Ordinal)
+            || string.Equals(text, "false", StringComparison.Ordinal)
+            || string.Equals(text, "skipped", StringComparison.Ordinal)
+            || HasNamedArgument(argument, "skipped");
+    }
+
+    private static IReadOnlyList<ReportTemplateArgument> ExpandInitializerArguments(
+        ReportTemplateArgument argument)
+    {
+        ReportTemplateArgument trimmed = TrimArgument(argument);
+        if (trimmed.Text.Length == 0)
+        {
+            return [];
+        }
+
+        int openBrace = FindInitializerOpenBrace(trimmed.Text);
+        if (openBrace < 0)
+        {
+            return [trimmed];
+        }
+
+        return SplitInitializerElements(trimmed, openBrace);
+    }
+
+    private static ReportTemplateArgument TrimArgument(ReportTemplateArgument argument)
+    {
+        string text = argument.Text;
+        int start = 0;
+        while (start < text.Length && char.IsWhiteSpace(text[start]))
+        {
+            start++;
+        }
+
+        int end = text.Length;
+        while (end > start && char.IsWhiteSpace(text[end - 1]))
+        {
+            end--;
+        }
+
+        if (start == 0 && end == text.Length)
+        {
+            return argument;
+        }
+
+        return new ReportTemplateArgument(
+            text.Substring(start, end - start),
+            argument.Line + CountNewlines(text, 0, start));
+    }
+
+    /// <summary>
+    /// Returns the brace that opens an array initializer passed for <c>params</c>, or -1.
+    /// </summary>
+    private static int FindInitializerOpenBrace(string text)
+    {
+        int index = 0;
+        while (index < text.Length && char.IsWhiteSpace(text[index]))
+        {
+            index++;
+        }
+
+        if (index >= text.Length || !IsIdentifierStart(text[index]))
+        {
+            return -1;
+        }
+
+        int wordEnd = ReadIdentifierEnd(text, index);
+        if (!string.Equals(text.Substring(index, wordEnd - index), "new", StringComparison.Ordinal))
+        {
+            return -1;
+        }
+
+        for (int cursor = wordEnd; cursor < text.Length; cursor++)
+        {
+            char current = text[cursor];
+            if (current == '{')
+            {
+                return cursor;
+            }
+
+            if (char.IsWhiteSpace(current)
+                || IsIdentifierPart(current)
+                || current == '['
+                || current == ']'
+                || current == '.'
+                || current == '<'
+                || current == '>'
+                || current == '?'
+                || current == ',')
+            {
+                continue;
+            }
+
+            return -1;
+        }
+
+        return -1;
+    }
+
+    private static IReadOnlyList<ReportTemplateArgument> SplitInitializerElements(
+        ReportTemplateArgument argument,
+        int openBrace)
+    {
+        string text = argument.Text;
+        List<ReportTemplateArgument> elements = [];
+        int elementStart = openBrace + 1;
+        int parentheses = 0;
+        int brackets = 0;
+        int braces = 0;
+        int index = elementStart;
+        while (index < text.Length)
+        {
+            char current = text[index];
+            if (current == '/' && Peek(text, index + 1) == '/')
+            {
+                index = SkipLineComment(text, index);
+                continue;
+            }
+
+            if (current == '/' && Peek(text, index + 1) == '*')
+            {
+                int commentLine = 0;
+                index = SkipBlockComment(text, index, ref commentLine);
+                continue;
+            }
+
+            if (current == '\'')
+            {
+                int characterLine = 0;
+                index = SkipCharacterLiteral(text, index, ref characterLine);
+                continue;
+            }
+
+            if (TryReadStringStart(text, index, out int quoteIndex, out bool verbatim))
+            {
+                int stringLine = 0;
+                _ = ReadStringLiteral(text, quoteIndex, verbatim, ref stringLine, out int endIndex);
+                index = endIndex;
+                continue;
+            }
+
+            switch (current)
+            {
+                case '(':
+                    {
+                        parentheses++;
+                        break;
+                    }
+
+                case ')':
+                    {
+                        if (parentheses > 0)
+                        {
+                            parentheses--;
+                        }
+
+                        break;
+                    }
+
+                case '[':
+                    {
+                        brackets++;
+                        break;
+                    }
+
+                case ']':
+                    {
+                        if (brackets > 0)
+                        {
+                            brackets--;
+                        }
+
+                        break;
+                    }
+
+                case '{':
+                    {
+                        braces++;
+                        break;
+                    }
+
+                case '}':
+                    {
+                        if (braces == 0 && parentheses == 0 && brackets == 0)
+                        {
+                            AddInitializerElement(argument, elementStart, index, elements);
+                            return elements;
+                        }
+
+                        if (braces > 0)
+                        {
+                            braces--;
+                        }
+
+                        break;
+                    }
+
+                case ',':
+                    {
+                        if (braces == 0 && parentheses == 0 && brackets == 0)
+                        {
+                            AddInitializerElement(argument, elementStart, index, elements);
+                            elementStart = index + 1;
+                        }
+
+                        break;
+                    }
+            }
+
+            index++;
+        }
+
+        AddInitializerElement(argument, elementStart, text.Length, elements);
+        return elements;
+    }
+
+    private static void AddInitializerElement(
+        ReportTemplateArgument argument,
+        int start,
+        int end,
+        List<ReportTemplateArgument> elements)
+    {
+        string text = argument.Text;
+        int first = start;
+        while (first < end && char.IsWhiteSpace(text[first]))
+        {
+            first++;
+        }
+
+        int last = end;
+        while (last > first && char.IsWhiteSpace(text[last - 1]))
+        {
+            last--;
+        }
+
+        if (first >= last)
+        {
+            return;
+        }
+
+        elements.Add(new ReportTemplateArgument(
+            text.Substring(first, last - first),
+            argument.Line + CountNewlines(text, 0, first)));
+    }
+
+    private static GuiEnglishViolation EvaluateTemplateArgument(
+        string file,
+        string method,
+        ReportTemplateArgument argument,
+        HashSet<string> operations,
+        ReportArgumentFacts facts,
+        HashSet<string> enumTypedNames)
+    {
+        ArgumentScan scan = ScanArgument(argument.Text, argument.Line);
+        if (IsDrawnTextArgument(scan.MaskedText, facts.DrawnTextProducers))
+        {
+            return null;
+        }
+
+        List<TextRange> drawnRanges = [];
+        string masked = BlankDrawnTextCalls(scan.MaskedText, facts.DrawnTextProducers, drawnRanges);
+
+        EnumArgumentReference reference = FindEnumArgument(
+            masked,
+            facts.EnumNames,
+            enumTypedNames,
+            facts.EnumTypedMemberNames);
+        if (reference != null)
+        {
+            return GuiEnglishViolation.UntranslatedEnumArgument(
+                file,
+                argument.Line,
+                reference.Text,
+                method,
+                reference.IsTextConversion);
+        }
+
+        foreach (ArgumentLiteral literal in scan.Literals)
+        {
+            if (!literal.IsInterpolated || IsInsideAny(literal.Start, drawnRanges))
+            {
+                continue;
+            }
+
+            EnumArgumentReference hole = FindInterpolationEnumArgument(
+                literal.Value,
+                facts,
+                enumTypedNames);
+            if (hole != null)
+            {
+                return GuiEnglishViolation.UntranslatedEnumArgument(
+                    file,
+                    literal.Line,
+                    hole.Text,
+                    method,
+                    true);
+            }
+        }
+
+        string operation = FindOperationLiteral(
+            scan.MaskedText,
+            scan.Literals,
+            drawnRanges,
+            operations);
+        if (operation != null)
+        {
+            return GuiEnglishViolation.UntranslatedOperationArgument(
+                file,
+                argument.Line,
+                operation,
+                method);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// True when the argument expression is a <c>ReportTextArgument</c> call or a helper that
+    /// returns the struct, which is the one accepted way to draw a name in the player's language.
+    /// </summary>
+    private static bool IsDrawnTextArgument(string maskedText, HashSet<string> producers)
+    {
+        int start = 0;
+        while (start < maskedText.Length && char.IsWhiteSpace(maskedText[start]))
+        {
+            start++;
+        }
+
+        if (start >= maskedText.Length || !IsIdentifierStart(maskedText[start]))
+        {
+            return false;
+        }
+
+        int openParen = -1;
+        for (int index = start; index < maskedText.Length; index++)
+        {
+            char current = maskedText[index];
+            if (char.IsWhiteSpace(current) || current == '.')
+            {
+                continue;
+            }
+
+            if (current == '(')
+            {
+                openParen = index;
+                break;
+            }
+
+            if (!IsIdentifierPart(current))
+            {
+                return false;
+            }
+        }
+
+        if (openParen < 0)
+        {
+            return false;
+        }
+
+        int nameEnd = PreviousSignificantIndex(maskedText, openParen);
+        if (nameEnd < start || !IsIdentifierPart(maskedText[nameEnd]))
+        {
+            return false;
+        }
+
+        int nameStart = nameEnd;
+        while (nameStart > start && IsIdentifierPart(maskedText[nameStart - 1]))
+        {
+            nameStart--;
+        }
+
+        string name = maskedText.Substring(nameStart, nameEnd - nameStart + 1);
+        string root = maskedText.Substring(start, ReadIdentifierEnd(maskedText, start) - start);
+        return string.Equals(root, "ReportTextArgument", StringComparison.Ordinal)
+            || producers.Contains(name);
+    }
+
+    private static EnumArgumentReference FindEnumArgument(
+        string masked,
+        HashSet<string> enumNames,
+        HashSet<string> enumTypedNames,
+        HashSet<string> enumTypedMemberNames)
+    {
+        int index = 0;
+        while (index < masked.Length)
+        {
+            if (!IsIdentifierStart(masked[index]))
+            {
+                index++;
+                continue;
+            }
+
+            int start = index;
+            index = ReadIdentifierEnd(masked, index);
+            string token = masked.Substring(start, index - start);
+            if (enumNames.Contains(token))
+            {
+                int dot = SkipWhitespace(masked, index);
+                if (dot < masked.Length && masked[dot] == '.')
+                {
+                    int memberStart = SkipWhitespace(masked, dot + 1);
+                    if (memberStart < masked.Length && IsIdentifierStart(masked[memberStart]))
+                    {
+                        int memberEnd = ReadIdentifierEnd(masked, memberStart);
+                        string member = masked.Substring(memberStart, memberEnd - memberStart);
+                        return new EnumArgumentReference(
+                            token + "." + member,
+                            IsTextConversion(masked, memberEnd));
+                    }
+
+                    continue;
+                }
+
+                int previous = PreviousSignificantIndex(masked, start);
+                int next = SkipWhitespace(masked, index);
+                if (previous >= 0
+                    && masked[previous] == '('
+                    && next < masked.Length
+                    && masked[next] == ')')
+                {
+                    return new EnumArgumentReference(
+                        "(" + token + ")",
+                        IsTextConversion(masked, next));
+                }
+
+                continue;
+            }
+
+            int before = PreviousSignificantIndex(masked, start);
+            bool isMemberAccess = before >= 0 && masked[before] == '.';
+            if (!enumTypedNames.Contains(token)
+                && !(isMemberAccess && enumTypedMemberNames.Contains(token)))
+            {
+                continue;
+            }
+
+            string display = isMemberAccess
+                ? MemberDisplayText(masked, start, token)
+                : token;
+            return new EnumArgumentReference(display, IsTextConversion(masked, index));
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// True when the reference is converted to text before it reaches the template slot:
+    /// <c>ToString()</c>, a concatenation operand, or an interpolation hole.
+    /// </summary>
+    private static bool IsTextConversion(string masked, int position)
+    {
+        int index = position;
+        while (index < masked.Length)
+        {
+            if (masked[index] != '.')
+            {
+                index++;
+                continue;
+            }
+
+            int nameStart = SkipWhitespace(masked, index + 1);
+            if (nameStart + "ToString".Length <= masked.Length
+                && string.CompareOrdinal(
+                    masked,
+                    nameStart,
+                    "ToString",
+                    0,
+                    "ToString".Length) == 0
+                && (nameStart + "ToString".Length == masked.Length
+                    || !IsIdentifierPart(masked[nameStart + "ToString".Length])))
+            {
+                int openParen = SkipWhitespace(masked, nameStart + "ToString".Length);
+                if (openParen < masked.Length && masked[openParen] == '(')
+                {
+                    return true;
+                }
+            }
+
+            index++;
+        }
+
+        return HasConcatenationOperator(masked);
+    }
+
+    private static bool HasConcatenationOperator(string masked)
+    {
+        for (int index = 0; index < masked.Length; index++)
+        {
+            if (masked[index] != '+')
+            {
+                continue;
+            }
+
+            char previous = index > 0 ? masked[index - 1] : '\0';
+            char next = index + 1 < masked.Length ? masked[index + 1] : '\0';
+            if (previous == '+' || next == '+' || next == '=')
+            {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string MemberDisplayText(string masked, int start, string token)
+    {
+        int dot = PreviousSignificantIndex(masked, start);
+        if (dot < 0 || masked[dot] != '.')
+        {
+            return token;
+        }
+
+        int receiverEnd = PreviousSignificantIndex(masked, dot);
+        if (receiverEnd < 0 || !IsIdentifierPart(masked[receiverEnd]))
+        {
+            return token;
+        }
+
+        int receiverStart = receiverEnd;
+        while (receiverStart > 0 && IsIdentifierPart(masked[receiverStart - 1]))
+        {
+            receiverStart--;
+        }
+
+        return masked.Substring(receiverStart, receiverEnd - receiverStart + 1) + "." + token;
+    }
+
+    private static EnumArgumentReference FindInterpolationEnumArgument(
+        string value,
+        ReportArgumentFacts facts,
+        HashSet<string> enumTypedNames)
+    {
+        int index = 0;
+        while (index < value.Length)
+        {
+            char current = value[index];
+            if (current == '{' && Peek(value, index + 1) == '{')
+            {
+                index += 2;
+                continue;
+            }
+
+            if (current == '}' && Peek(value, index + 1) == '}')
+            {
+                index += 2;
+                continue;
+            }
+
+            if (current != '{')
+            {
+                index++;
+                continue;
+            }
+
+            int end = index;
+            int depth = 0;
+            while (end < value.Length)
+            {
+                if (value[end] == '{')
+                {
+                    depth++;
+                }
+                else if (value[end] == '}')
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        break;
+                    }
+                }
+
+                end++;
+            }
+
+            if (end >= value.Length)
+            {
+                return null;
+            }
+
+            string hole = value.Substring(index + 1, end - index - 1);
+            int separator = HoleExpressionEnd(hole);
+            if (separator >= 0)
+            {
+                hole = hole.Substring(0, separator);
+            }
+
+            hole = hole.Trim();
+            if (hole.Length > 0)
+            {
+                EnumArgumentReference reference = FindEnumArgument(
+                    MaskText(hole),
+                    facts.EnumNames,
+                    enumTypedNames,
+                    facts.EnumTypedMemberNames);
+                if (reference != null)
+                {
+                    return reference;
+                }
+            }
+
+            index = end + 1;
+        }
+
+        return null;
+    }
+
+    private static int HoleExpressionEnd(string hole)
+    {
+        int parentheses = 0;
+        int brackets = 0;
+        for (int index = 0; index < hole.Length; index++)
+        {
+            char current = hole[index];
+            if (current == '(')
+            {
+                parentheses++;
+            }
+            else if (current == ')' && parentheses > 0)
+            {
+                parentheses--;
+            }
+            else if (current == '[')
+            {
+                brackets++;
+            }
+            else if (current == ']' && brackets > 0)
+            {
+                brackets--;
+            }
+            else if (parentheses == 0
+                && brackets == 0
+                && (current == ':' || current == ','))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static string FindOperationLiteral(
+        string masked,
+        IReadOnlyList<ArgumentLiteral> literals,
+        IReadOnlyList<TextRange> drawnRanges,
+        HashSet<string> operations)
+    {
+        List<ArgumentLiteral> visible = [];
+        foreach (ArgumentLiteral literal in literals)
+        {
+            if (!IsInsideAny(literal.Start, drawnRanges))
+            {
+                visible.Add(literal);
+            }
+        }
+
+        foreach (ArgumentLiteral literal in visible)
+        {
+            if (operations.Contains(literal.Value))
+            {
+                return literal.Value;
+            }
+        }
+
+        int index = 0;
+        while (index < visible.Count)
+        {
+            StringBuilder builder = new StringBuilder(visible[index].Value);
+            int end = index;
+            while (end + 1 < visible.Count
+                && IsConcatenationGap(masked, visible[end], visible[end + 1]))
+            {
+                end++;
+                builder.Append(visible[end].Value);
+            }
+
+            if (end > index)
+            {
+                string concatenated = builder.ToString();
+                if (operations.Contains(concatenated))
+                {
+                    return concatenated;
+                }
+            }
+
+            index = end + 1;
+        }
+
+        return null;
+    }
+
+    private static bool IsConcatenationGap(
+        string masked,
+        ArgumentLiteral left,
+        ArgumentLiteral right)
+    {
+        if (right.Start < left.End)
+        {
+            return false;
+        }
+
+        int plus = 0;
+        for (int index = left.End; index < right.Start; index++)
+        {
+            char current = masked[index];
+            if (char.IsWhiteSpace(current))
+            {
+                continue;
+            }
+
+            if (current == '+')
+            {
+                plus++;
+                continue;
+            }
+
+            if (current == '(' || current == ')')
+            {
+                continue;
+            }
+
+            return false;
+        }
+
+        return plus == 1;
+    }
+
+    private static bool IsInsideAny(int position, IReadOnlyList<TextRange> ranges)
+    {
+        foreach (TextRange range in ranges)
+        {
+            if (position >= range.Start && position < range.End)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Scans one argument expression into masked source plus string literals.</summary>
+    private static ArgumentScan ScanArgument(string text, int firstLine)
+    {
+        char[] masked = text.ToCharArray();
+        List<ArgumentLiteral> literals = [];
+        int index = 0;
+        int line = firstLine;
+        while (index < text.Length)
+        {
+            char current = text[index];
+            if (current == '\n')
+            {
+                line++;
+                index++;
+                continue;
+            }
+
+            if (current == '/' && Peek(text, index + 1) == '/')
+            {
+                int end = SkipLineComment(text, index);
+                MaskRange(masked, index, end);
+                index = end;
+                continue;
+            }
+
+            if (current == '/' && Peek(text, index + 1) == '*')
+            {
+                int commentLine = 0;
+                int end = SkipBlockComment(text, index, ref commentLine);
+                line += CountNewlines(text, index, end);
+                MaskRange(masked, index, end);
+                index = end;
+                continue;
+            }
+
+            if (current == '\'')
+            {
+                int characterLine = 0;
+                int end = SkipCharacterLiteral(text, index, ref characterLine);
+                line += CountNewlines(text, index, end);
+                MaskRange(masked, index, end);
+                index = end;
+                continue;
+            }
+
+            if (TryReadStringStart(text, index, out int quoteIndex, out bool verbatim))
+            {
+                int stringLine = 0;
+                string value = ReadStringLiteral(
+                    text,
+                    quoteIndex,
+                    verbatim,
+                    ref stringLine,
+                    out int endIndex);
+                bool interpolated = HasInterpolationPrefix(text, index, quoteIndex);
+                literals.Add(new ArgumentLiteral(value, line, index, endIndex, interpolated));
+                line += stringLine;
+                MaskRange(masked, index, endIndex);
+                index = endIndex;
+                continue;
+            }
+
+            index++;
+        }
+
+        return new ArgumentScan(new string(masked), literals);
+    }
+
+    private static bool HasInterpolationPrefix(string text, int start, int quoteIndex)
+    {
+        for (int index = start; index < quoteIndex; index++)
+        {
+            if (text[index] == '$')
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Blanks every <c>ReportTextArgument</c> producer call so its arguments are not mistaken for
+    /// raw identity, and records the blanked ranges so their string literals are skipped too.
+    /// </summary>
+    private static string BlankDrawnTextCalls(
+        string masked,
+        HashSet<string> producers,
+        List<TextRange> ranges)
+    {
+        char[] blanked = masked.ToCharArray();
+        int index = 0;
+        while (index < masked.Length)
+        {
+            if (!IsIdentifierStart(masked[index]))
+            {
+                index++;
+                continue;
+            }
+
+            int start = index;
+            index = ReadIdentifierEnd(masked, index);
+            string token = masked.Substring(start, index - start);
+            int callStart = -1;
+            if (string.Equals(token, "ReportTextArgument", StringComparison.Ordinal))
+            {
+                int dot = SkipWhitespace(masked, index);
+                if (dot < masked.Length && masked[dot] == '.')
+                {
+                    int nameStart = SkipWhitespace(masked, dot + 1);
+                    if (nameStart < masked.Length && IsIdentifierStart(masked[nameStart]))
+                    {
+                        int nameEnd = ReadIdentifierEnd(masked, nameStart);
+                        string name = masked.Substring(nameStart, nameEnd - nameStart);
+                        int openParen = SkipWhitespace(masked, nameEnd);
+                        if (producers.Contains(name)
+                            && openParen < masked.Length
+                            && masked[openParen] == '(')
+                        {
+                            callStart = start;
+                        }
+                    }
+                }
+            }
+            else if (producers.Contains(token))
+            {
+                int openParen = SkipWhitespace(masked, index);
+                if (openParen < masked.Length && masked[openParen] == '(')
+                {
+                    callStart = start;
+                }
+            }
+
+            if (callStart < 0)
+            {
+                continue;
+            }
+
+            int open = masked.IndexOf('(', callStart);
+            int close = open < 0 ? -1 : FindMatchingParenthesis(masked, open);
+            if (close < 0)
+            {
+                continue;
+            }
+
+            MaskRange(blanked, callStart, close + 1);
+            ranges.Add(new TextRange(callStart, close + 1));
+            index = close + 1;
+        }
+
+        return new string(blanked);
+    }
+
+    private static int FindMatchingParenthesis(string text, int openIndex)
+    {
+        int depth = 0;
+        for (int index = openIndex; index < text.Length; index++)
+        {
+            if (text[index] == '(')
+            {
+                depth++;
+            }
+            else if (text[index] == ')')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return index;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Masks comments, character literals, and string literals in one source text.</summary>
+    private static string MaskText(string source)
+    {
+        char[] masked = source.ToCharArray();
+        int index = 0;
+        while (index < source.Length)
+        {
+            char current = source[index];
+            if (current == '/' && Peek(source, index + 1) == '/')
+            {
+                int end = SkipLineComment(source, index);
+                MaskRange(masked, index, end);
+                index = end;
+                continue;
+            }
+
+            if (current == '/' && Peek(source, index + 1) == '*')
+            {
+                int commentLine = 0;
+                int end = SkipBlockComment(source, index, ref commentLine);
+                MaskRange(masked, index, end);
+                index = end;
+                continue;
+            }
+
+            if (current == '\'')
+            {
+                int characterLine = 0;
+                int end = SkipCharacterLiteral(source, index, ref characterLine);
+                MaskRange(masked, index, end);
+                index = end;
+                continue;
+            }
+
+            if (TryReadStringStart(source, index, out int quoteIndex, out bool verbatim))
+            {
+                int stringLine = 0;
+                _ = ReadStringLiteral(source, quoteIndex, verbatim, ref stringLine, out int endIndex);
+                MaskRange(masked, index, endIndex);
+                index = endIndex;
+                continue;
+            }
+
+            index++;
+        }
+
+        return new string(masked);
+    }
+
+    private static void MaskRange(char[] masked, int start, int end)
+    {
+        for (int index = start; index < end && index < masked.Length; index++)
+        {
+            if (masked[index] != '\n')
+            {
+                masked[index] = ' ';
+            }
+        }
+    }
+
+    private static void CollectEnumDeclarations(string masked, HashSet<string> enumNames)
+    {
+        int index = 0;
+        while (index < masked.Length)
+        {
+            if (!IsIdentifierStart(masked[index]))
+            {
+                index++;
+                continue;
+            }
+
+            int start = index;
+            index = ReadIdentifierEnd(masked, index);
+            string token = masked.Substring(start, index - start);
+            if (!string.Equals(token, "enum", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            int nameStart = SkipWhitespace(masked, index);
+            if (nameStart >= masked.Length || !IsIdentifierStart(masked[nameStart]))
+            {
+                continue;
+            }
+
+            int nameEnd = ReadIdentifierEnd(masked, nameStart);
+            enumNames.Add(masked.Substring(nameStart, nameEnd - nameStart));
+            index = nameEnd;
+        }
+    }
+
+    private static void CollectEnumTypedNames(
+        string masked,
+        HashSet<string> enumNames,
+        HashSet<string> names)
+    {
+        int index = 0;
+        while (index < masked.Length)
+        {
+            if (!IsIdentifierStart(masked[index]))
+            {
+                index++;
+                continue;
+            }
+
+            int start = index;
+            index = ReadIdentifierEnd(masked, index);
+            string token = masked.Substring(start, index - start);
+            if (!enumNames.Contains(token))
+            {
+                continue;
+            }
+
+            int previous = PreviousSignificantIndex(masked, start);
+            if (previous >= 0 && (masked[previous] == '.' || masked[previous] == '<'))
+            {
+                continue;
+            }
+
+            string previousWord = ReadIdentifierBefore(masked, start);
+            if (string.Equals(previousWord, "enum", StringComparison.Ordinal)
+                || string.Equals(previousWord, "typeof", StringComparison.Ordinal)
+                || string.Equals(previousWord, "default", StringComparison.Ordinal)
+                || string.Equals(previousWord, "sizeof", StringComparison.Ordinal)
+                || string.Equals(previousWord, "nameof", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            int cursor = SkipWhitespace(masked, index);
+            if (cursor < masked.Length && masked[cursor] == '?')
+            {
+                cursor = SkipWhitespace(masked, cursor + 1);
+            }
+
+            while (cursor < masked.Length && masked[cursor] == '[')
+            {
+                int close = masked.IndexOf(']', cursor);
+                if (close < 0)
+                {
+                    break;
+                }
+
+                cursor = SkipWhitespace(masked, close + 1);
+            }
+
+            if (cursor >= masked.Length || !IsIdentifierStart(masked[cursor]))
+            {
+                continue;
+            }
+
+            int nameEnd = ReadIdentifierEnd(masked, cursor);
+            string name = masked.Substring(cursor, nameEnd - cursor);
+            if (!IsDeclarationName(masked, nameEnd))
+            {
+                continue;
+            }
+
+            names.Add(name);
+            index = nameEnd;
+        }
+    }
+
+    /// <summary>
+    /// Records every identifier that is declared with an identifier-typed first token, so a member
+    /// name shared by an enum and a string (for example <c>Type</c>) can be excluded from the
+    /// member-access check instead of matching the wrong declaration.
+    /// </summary>
+    private static void CollectDeclaredTypes(
+        string masked,
+        Dictionary<string, HashSet<string>> typeTokensByMemberName)
+    {
+        int index = 0;
+        while (index < masked.Length)
+        {
+            if (!IsIdentifierStart(masked[index]))
+            {
+                index++;
+                continue;
+            }
+
+            int typeStart = index;
+            int typeEnd = ReadIdentifierEnd(masked, index);
+            int nameStart = SkipWhitespace(masked, typeEnd);
+            if (nameStart >= masked.Length || !IsIdentifierStart(masked[nameStart]))
+            {
+                index = typeEnd;
+                continue;
+            }
+
+            int nameEnd = ReadIdentifierEnd(masked, nameStart);
+            string name = masked.Substring(nameStart, nameEnd - nameStart);
+            if (IsDeclarationName(masked, nameEnd))
+            {
+                if (!typeTokensByMemberName.TryGetValue(name, out HashSet<string> tokens))
+                {
+                    tokens = new HashSet<string>(StringComparer.Ordinal);
+                    typeTokensByMemberName.Add(name, tokens);
+                }
+
+                tokens.Add(masked.Substring(typeStart, typeEnd - typeStart));
+            }
+
+            index = nameEnd;
+        }
+    }
+
+    private static bool IsDeclarationName(string masked, int nameEnd)
+    {
+        int next = SkipWhitespace(masked, nameEnd);
+        if (next >= masked.Length)
+        {
+            return true;
+        }
+
+        char current = masked[next];
+        if (current == ';' || current == ',' || current == ')' || current == '('
+            || current == '=' || current == '{' || current == '}' || current == ':')
+        {
+            return true;
+        }
+
+        if (!IsIdentifierStart(current))
+        {
+            return false;
+        }
+
+        int wordEnd = ReadIdentifierEnd(masked, next);
+        string word = masked.Substring(next, wordEnd - next);
+        return string.Equals(word, "in", StringComparison.Ordinal)
+            || string.Equals(word, "when", StringComparison.Ordinal);
+    }
+
+    private static void CollectDrawnTextProducers(string masked, HashSet<string> producers)
+    {
+        int index = 0;
+        while (index < masked.Length)
+        {
+            if (!IsIdentifierStart(masked[index]))
+            {
+                index++;
+                continue;
+            }
+
+            int start = index;
+            index = ReadIdentifierEnd(masked, index);
+            string token = masked.Substring(start, index - start);
+            if (!string.Equals(token, "ReportTextArgument", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            int nameStart = SkipWhitespace(masked, index);
+            if (nameStart >= masked.Length || !IsIdentifierStart(masked[nameStart]))
+            {
+                continue;
+            }
+
+            int nameEnd = ReadIdentifierEnd(masked, nameStart);
+            int openParen = SkipWhitespace(masked, nameEnd);
+            if (openParen < masked.Length && masked[openParen] == '(')
+            {
+                producers.Add(masked.Substring(nameStart, nameEnd - nameStart));
+            }
+
+            index = nameEnd;
+        }
+    }
+
+    private static int ReadIdentifierEnd(string text, int index)
+    {
+        while (index < text.Length && IsIdentifierPart(text[index]))
+        {
+            index++;
+        }
+
+        return index;
+    }
+
+    private static string ReadIdentifierBefore(string text, int index)
+    {
+        int end = PreviousSignificantIndex(text, index);
+        if (end < 0 || !IsIdentifierPart(text[end]))
+        {
+            return null;
+        }
+
+        int start = end;
+        while (start > 0 && IsIdentifierPart(text[start - 1]))
+        {
+            start--;
+        }
+
+        return text.Substring(start, end - start + 1);
+    }
+
+    private static int SkipWhitespace(string text, int index)
+    {
+        while (index < text.Length && char.IsWhiteSpace(text[index]))
+        {
+            index++;
+        }
+
+        return index;
+    }
+
+    private static int PreviousSignificantIndex(string text, int index)
+    {
+        int cursor = index - 1;
+        while (cursor >= 0 && char.IsWhiteSpace(text[cursor]))
+        {
+            cursor--;
+        }
+
+        return cursor;
+    }
+
+    private static int CountNewlines(string text, int start, int end)
+    {
+        int count = 0;
+        for (int index = start; index < end && index < text.Length; index++)
+        {
+            if (text[index] == '\n')
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 
     /// <summary>Collects the stable operation ids that have a display key.</summary>
@@ -1188,6 +2616,208 @@ internal static class GuiEnglishScanner
 
         return fullPath.Substring(root.Length).Replace('\\', '/');
     }
+
+    /// <summary>One drawn template argument of a keyed report call and its first-token line.</summary>
+    private sealed class ReportTemplateArgument
+    {
+        internal ReportTemplateArgument(string text, int line)
+        {
+            Text = text;
+            Line = line;
+        }
+
+        /// <summary>Argument source text, or one element of a <c>params</c> array initializer.</summary>
+        internal string Text { get; }
+
+        /// <summary>One-based line of the argument's first non-whitespace character.</summary>
+        internal int Line { get; }
+    }
+
+    /// <summary>One argument expression with its comments and literals masked out.</summary>
+    private sealed class ArgumentScan
+    {
+        internal ArgumentScan(string maskedText, IReadOnlyList<ArgumentLiteral> literals)
+        {
+            MaskedText = maskedText;
+            Literals = literals;
+        }
+
+        /// <summary>Argument source with comments and character/string literal text blanked.</summary>
+        internal string MaskedText { get; }
+
+        /// <summary>String literals found in the argument, with their offsets and lines.</summary>
+        internal IReadOnlyList<ArgumentLiteral> Literals { get; }
+    }
+
+    /// <summary>One string literal of an argument expression.</summary>
+    private sealed class ArgumentLiteral
+    {
+        internal ArgumentLiteral(string value, int line, int start, int end, bool interpolated)
+        {
+            Value = value;
+            Line = line;
+            Start = start;
+            End = end;
+            IsInterpolated = interpolated;
+        }
+
+        /// <summary>Runtime literal value, or the literal text when it is interpolated.</summary>
+        internal string Value { get; }
+
+        /// <summary>One-based line of the literal's opening quote.</summary>
+        internal int Line { get; }
+
+        /// <summary>Offset of the literal's first prefix character.</summary>
+        internal int Start { get; }
+
+        /// <summary>Offset just past the literal's closing quote.</summary>
+        internal int End { get; }
+
+        /// <summary>True when the literal carries interpolation holes.</summary>
+        internal bool IsInterpolated { get; }
+    }
+
+    /// <summary>A half-open character range inside one argument expression.</summary>
+    private readonly struct TextRange
+    {
+        internal TextRange(int start, int end)
+        {
+            Start = start;
+            End = end;
+        }
+
+        internal int Start { get; }
+
+        internal int End { get; }
+    }
+
+    /// <summary>One enum identity found in a report template argument.</summary>
+    private sealed class EnumArgumentReference
+    {
+        internal EnumArgumentReference(string text, bool isTextConversion)
+        {
+            Text = text;
+            IsTextConversion = isTextConversion;
+        }
+
+        /// <summary>Enum value spelling, such as <c>ActivePage</c> or <c>EditorPage.Additions</c>.</summary>
+        internal string Text { get; }
+
+        /// <summary>True when the value is converted to text before it reaches the slot.</summary>
+        internal bool IsTextConversion { get; }
+    }
+
+    /// <summary>
+    /// Type facts the report-argument rule derives from the production sources: enum names,
+    /// enum-typed names per source, enum-typed member names, and drawn-text producer methods.
+    /// </summary>
+    private sealed class ReportArgumentFacts
+    {
+        private static readonly HashSet<string> EmptyNames = new HashSet<string>(StringComparer.Ordinal);
+
+        private readonly Dictionary<string, HashSet<string>> _enumTypedNamesByFile;
+
+        private ReportArgumentFacts(
+            HashSet<string> enumNames,
+            HashSet<string> enumTypedMemberNames,
+            HashSet<string> drawnTextProducers,
+            Dictionary<string, HashSet<string>> enumTypedNamesByFile)
+        {
+            EnumNames = enumNames;
+            EnumTypedMemberNames = enumTypedMemberNames;
+            DrawnTextProducers = drawnTextProducers;
+            _enumTypedNamesByFile = enumTypedNamesByFile;
+        }
+
+        /// <summary>Every enum type declared by the scanned sources.</summary>
+        internal HashSet<string> EnumNames { get; }
+
+        /// <summary>Every enum-typed name whose casing marks it as a member.</summary>
+        internal HashSet<string> EnumTypedMemberNames { get; }
+
+        /// <summary>Methods whose return type is <c>ReportTextArgument</c>.</summary>
+        internal HashSet<string> DrawnTextProducers { get; }
+
+        internal static ReportArgumentFacts Collect(IEnumerable<KeyValuePair<string, string>> sources)
+        {
+            List<KeyValuePair<string, string>> sourceList = sources.ToList();
+            List<KeyValuePair<string, string>> maskedSources = [];
+            foreach (KeyValuePair<string, string> source in sourceList)
+            {
+                maskedSources.Add(new KeyValuePair<string, string>(
+                    source.Key,
+                    MaskText(source.Value)));
+            }
+
+            HashSet<string> enumNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> source in maskedSources)
+            {
+                CollectEnumDeclarations(source.Value, enumNames);
+            }
+
+            Dictionary<string, HashSet<string>> byFile =
+                new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            Dictionary<string, HashSet<string>> declaredTypesByMemberName =
+                new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            HashSet<string> producers = new HashSet<string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, string> source in maskedSources)
+            {
+                HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+                CollectEnumTypedNames(source.Value, enumNames, names);
+                CollectDeclaredTypes(source.Value, declaredTypesByMemberName);
+                CollectDrawnTextProducers(source.Value, producers);
+                byFile.Add(source.Key, names);
+            }
+
+            HashSet<string> memberNames = UnambiguousEnumTypedMemberNames(
+                declaredTypesByMemberName,
+                enumNames);
+            return new ReportArgumentFacts(enumNames, memberNames, producers, byFile);
+        }
+
+        /// <summary>
+        /// Keeps the member-looking names whose every recorded declaration is typed by an enum, so
+        /// a shared name such as <c>Type</c> is never matched for the wrong member.
+        /// </summary>
+        private static HashSet<string> UnambiguousEnumTypedMemberNames(
+            Dictionary<string, HashSet<string>> declaredTypesByMemberName,
+            HashSet<string> enumNames)
+        {
+            HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (KeyValuePair<string, HashSet<string>> pair in declaredTypesByMemberName)
+            {
+                string name = pair.Key;
+                if (!char.IsUpper(name[0]) && name[0] != '_')
+                {
+                    continue;
+                }
+
+                bool allEnumTyped = true;
+                foreach (string typeToken in pair.Value)
+                {
+                    if (!enumNames.Contains(typeToken))
+                    {
+                        allEnumTyped = false;
+                        break;
+                    }
+                }
+
+                if (allEnumTyped)
+                {
+                    names.Add(name);
+                }
+            }
+
+            return names;
+        }
+
+        internal HashSet<string> EnumTypedNamesIn(string file)
+        {
+            return _enumTypedNamesByFile.TryGetValue(file, out HashSet<string> names)
+                ? names
+                : EmptyNames;
+        }
+    }
 }
 
 /// <summary>One quoted literal found in a scanned source, with its one-based opening line.</summary>
@@ -1322,6 +2952,7 @@ internal enum GuiEnglishViolationKind
     MalformedAllowList,
     UnkeyedOperationLiteral,
     UnkeyedReportMessage,
+    UntranslatedReportArgument,
 }
 
 /// <summary>One gate finding, with the file and line a CI log needs to name the fix.</summary>
@@ -1470,6 +3101,40 @@ internal sealed class GuiEnglishViolation
             + " is passed to ApplyReport." + method + " without a key. Use the keyed "
             + method + "Key helper with an editor.report.message.* key; a variable is accepted "
             + "only for framework or pure-logic text that stays untranslated.");
+    }
+
+    internal static GuiEnglishViolation UntranslatedEnumArgument(
+        string file,
+        int line,
+        string value,
+        string method,
+        bool isTextConversion)
+    {
+        string subject = isTextConversion ? "Enum text argument" : "Enum argument";
+        return new GuiEnglishViolation(
+            GuiEnglishViolationKind.UntranslatedReportArgument,
+            file,
+            line,
+            value,
+            subject + " '" + value + "' at " + file + ":" + line
+            + " is passed to " + method + " as a template argument. Pass the drawn name as a "
+            + "ReportTextArgument so the translated sentence never formats the enum spelling.");
+    }
+
+    internal static GuiEnglishViolation UntranslatedOperationArgument(
+        string file,
+        int line,
+        string value,
+        string method)
+    {
+        return new GuiEnglishViolation(
+            GuiEnglishViolationKind.UntranslatedReportArgument,
+            file,
+            line,
+            value,
+            "Operation literal '" + value + "' at " + file + ":" + line
+            + " is passed to " + method + " as a template argument. Pass its display name as "
+            + "ReportTextArgument.Operation so the translated sentence never formats the id.");
     }
 
     private const string AllowListLabel = GuiEnglishScanner.AllowListRelativePath;
