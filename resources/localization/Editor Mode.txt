@@ -168,6 +168,7 @@ editor.report.message.additionscandidateunavailable: The Additions candidate is 
 editor.report.message.changingcreatorpreviewfailed: Changing the selected creator could not discard the previous Preview: {0}
 editor.report.message.creatoractionunavailable: The selected creator is not available for {0}.
 editor.report.message.creatorcatalognotready: The creator catalog is not ready.
+editor.report.message.cursorlookupfailed: The cursor Placement lookup failed: {0}
 editor.report.message.cursornoplacement: The editor cursor has no Placement.
 editor.report.message.flowrecovered: Operation failed; safe editor state was restored.
 editor.report.message.flowrecoveryfailed: Recovery failed; editor state was reduced to RoomLoaded.
@@ -547,6 +548,7 @@ editor.report.message.additionscandidateunavailable: 新增候选不可用。
 editor.report.message.changingcreatorpreviewfailed: 切换所选创建器时无法丢弃上一个预览：{0}
 editor.report.message.creatoractionunavailable: 所选创建器不可用于{0}。
 editor.report.message.creatorcatalognotready: 创建器目录尚未就绪。
+editor.report.message.cursorlookupfailed: 光标处放置对象查找失败：{0}
 editor.report.message.cursornoplacement: 编辑器光标处没有放置对象。
 editor.report.message.flowrecovered: 操作失败；已恢复安全的编辑器状态。
 editor.report.message.flowrecoveryfailed: 恢复失败；编辑器状态已降级到 RoomLoaded。

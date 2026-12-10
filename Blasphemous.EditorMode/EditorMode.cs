@@ -717,22 +717,13 @@ internal class EditorMode : BlasMod
             return false;
 
         _pickAfterCandidateChoice = false;
-        bool found = TryFindAllAtCursor(out IList<IRuntimePlacementHandle> handles, out string error);
-        if (!found && error != null)
+        bool found = TryFindAllAtCursor(
+            out IList<IRuntimePlacementHandle> handles,
+            out CursorLookupFailure lookupFailure);
+        if (!found && lookupFailure.HasDetail)
         {
             ApplyReport failure = new();
-            if (error == null)
-            {
-                failure.WarningKey(
-                    ReportCodes.PickNoTarget,
-                    "cursor",
-                    "Point to an Editable Overlay Placement before pressing P.",
-                    LocalizationKeys.ReportMessagePickPointToPlacement);
-            }
-            else
-            {
-                failure.Error(ReportCodes.PickFailed, "cursor", error);
-            }
+            lookupFailure.AddTo(failure, ReportCodes.PickFailed, "cursor");
             PublishReport("Pick at cursor", failure);
             return false;
         }
@@ -1135,13 +1126,15 @@ internal class EditorMode : BlasMod
             return false;
 
         _pickAfterCandidateChoice = false;
-        bool found = TryFindAllAtCursor(out IList<IRuntimePlacementHandle> handles, out string error);
+        bool found = TryFindAllAtCursor(
+            out IList<IRuntimePlacementHandle> handles,
+            out CursorLookupFailure lookupFailure);
         if (!found)
         {
-            if (error != null)
+            if (lookupFailure.HasDetail)
             {
                 ApplyReport failure = new();
-                failure.Error(ReportCodes.SelectionFailed, "cursor", error);
+                lookupFailure.AddTo(failure, ReportCodes.SelectionFailed, "cursor");
                 PublishReport("Select", failure, true);
             }
             return false;
@@ -1887,17 +1880,26 @@ internal class EditorMode : BlasMod
 
     private bool TryFindAllAtCursor(
         out IList<IRuntimePlacementHandle> handles,
-        out string error)
+        out CursorLookupFailure failure)
     {
         handles = new IRuntimePlacementHandle[0];
-        error = null;
+        failure = default;
         if (_runtimeFactory == null || PlacementManager == null)
         {
-            error = "Placement editing is not ready.";
+            failure = CursorLookupFailure.NotReady();
             return false;
         }
 
-        return _runtimeFactory.TryFindAllAtScreenPoint(Input.mousePosition, out handles, out error);
+        bool found = _runtimeFactory.TryFindAllAtScreenPoint(
+            Input.mousePosition,
+            out handles,
+            out string error);
+        if (!found && !string.IsNullOrEmpty(error))
+        {
+            failure = CursorLookupFailure.Runtime(error);
+        }
+
+        return found;
     }
 
     private static IRuntimePlacementHandle FindCandidateHandle(

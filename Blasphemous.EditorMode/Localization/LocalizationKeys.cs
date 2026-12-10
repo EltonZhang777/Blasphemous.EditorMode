@@ -197,6 +197,7 @@ internal static class LocalizationKeys
     internal const string ReportMessageChangingCreatorPreviewFailed = "editor.report.message.changingcreatorpreviewfailed";
     internal const string ReportMessageCreatorActionUnavailable = "editor.report.message.creatoractionunavailable";
     internal const string ReportMessageCreatorCatalogNotReady = "editor.report.message.creatorcatalognotready";
+    internal const string ReportMessageCursorLookupFailed = "editor.report.message.cursorlookupfailed";
     internal const string ReportMessageCursorNoPlacement = "editor.report.message.cursornoplacement";
     internal const string ReportMessageFlowRecovered = "editor.report.message.flowrecovered";
     internal const string ReportMessageFlowRecoveryFailed = "editor.report.message.flowrecoveryfailed";
