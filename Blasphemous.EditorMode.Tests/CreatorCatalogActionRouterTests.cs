@@ -200,18 +200,29 @@ public sealed class CreatorCatalogActionRouterTests
         Assert.Equal(0, previewCreations);
         Assert.Equal(CreatorCatalogSourceState.Failed, controller.GetSourceState("broken"));
         Assert.Equal(CreatorCatalogSourceState.Ready, controller.GetSourceState("healthy"));
+        ApplyReportEntry entry = Assert.Single(report.Entries);
+        Assert.Equal(ReportCodes.PreviewFailed, entry.Code);
+        Assert.Equal(ApplySeverity.Error, entry.Severity);
+        Assert.Equal(LocalizationKeys.CatalogReasonReadFailure, entry.MessageKey);
         Assert.Contains(
-            report.Entries,
-            entry => entry.Message.IndexOf(
-                "Creator source getter failed.",
-                StringComparison.Ordinal) >= 0);
-        ApplyReportSurface surface = new();
+            "Creator source getter failed.",
+            entry.Message,
+            StringComparison.Ordinal);
+
+        LocalizationDocument document = LocalizationFileFixture.ParseShipped();
+        ApplyReportSurface surface = new(
+            LocalizationFileFixture.Seam(LocalizationFileFixture.ChineseLanguage));
         new ApplyReportPublisher(surface, null).Publish("Preview", report);
+        string drawnFrame = string.Format(
+            document.Text(
+                LocalizationFileFixture.ChineseLanguage,
+                LocalizationKeys.CatalogReasonReadFailure),
+            "Creator source getter failed.");
         Assert.Contains(ReportCodes.PreviewFailed, surface.ActionableMessage);
-        Assert.Contains("Creator source getter failed.", surface.ActionableMessage);
+        Assert.Contains(drawnFrame, surface.ActionableMessage);
         Assert.DoesNotContain(
             report.Entries,
-            entry => entry.Code == ReportCodes.PreviewCreated);
+            item => item.Code == ReportCodes.PreviewCreated);
         CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
         Assert.Contains("Creator source getter failed.", snapshot.DetailsText);
         Assert.Contains(LocalizationKeys.CatalogDetailsRetry, snapshot.DetailsText);

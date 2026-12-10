@@ -167,6 +167,17 @@ editor.report.operation.undo: Undo
 editor.report.message.additionscandidateunavailable: The Additions candidate is unavailable.
 editor.report.message.changingcreatorpreviewfailed: Changing the selected creator could not discard the previous Preview: {0}
 editor.report.message.creatorcatalognotready: The creator catalog is not ready.
+editor.report.message.creatorpreviewcreationfailed: Preview creation failed: {0}
+editor.report.message.creatorpreviewgameplayaffecting: Preview factory returned a gameplay-affecting instance.
+editor.report.message.creatorpreviewinventorymissing: Creator '{0}' is not present in the runtime creator inventory.
+editor.report.message.creatorpreviewnotisolated: Preview factory returned no isolated preview.
+editor.report.message.creatorpreviewsourcefactoryunavailable: Preview source-aware factory is unavailable.
+editor.report.message.creatorsourceloadcouldnotstart: Creator source load could not start: {0}
+editor.report.message.creatorsourceloadfaileddetail: Creator source load failed: {0}
+editor.report.message.creatorsourceloadinterrupted: Creator source load was interrupted.
+editor.report.message.creatorsourceloadnoenumerator: Creator source load returned no enumerator.
+editor.report.message.creatorsourcenoobject: Creator source load returned no object.
+editor.report.message.creatorsourcereadfailed: Creator source result could not be read.
 editor.report.message.cursorlookupfailed: The cursor Placement lookup failed: {0}
 editor.report.message.cursornoplacement: The editor cursor has no Placement.
 editor.report.message.flowrecovered: Operation failed; safe editor state was restored.
@@ -545,6 +556,17 @@ editor.report.operation.undo: 撤销
 editor.report.message.additionscandidateunavailable: 新增候选不可用。
 editor.report.message.changingcreatorpreviewfailed: 切换所选创建器时无法丢弃上一个预览：{0}
 editor.report.message.creatorcatalognotready: 创建器目录尚未就绪。
+editor.report.message.creatorpreviewcreationfailed: 预览创建失败：{0}
+editor.report.message.creatorpreviewgameplayaffecting: 预览工厂返回了会影响游戏玩法的实例。
+editor.report.message.creatorpreviewinventorymissing: 创建器“{0}”不在运行时创建器清单中。
+editor.report.message.creatorpreviewnotisolated: 预览工厂未返回隔离预览。
+editor.report.message.creatorpreviewsourcefactoryunavailable: 预览的来源感知工厂不可用。
+editor.report.message.creatorsourceloadcouldnotstart: 创建器来源加载无法启动：{0}
+editor.report.message.creatorsourceloadfaileddetail: 创建器来源加载失败：{0}
+editor.report.message.creatorsourceloadinterrupted: 创建器来源加载已中断。
+editor.report.message.creatorsourceloadnoenumerator: 创建器来源加载未返回枚举器。
+editor.report.message.creatorsourcenoobject: 创建器来源加载未返回对象。
+editor.report.message.creatorsourcereadfailed: 无法读取创建器来源结果。
 editor.report.message.cursorlookupfailed: 光标处放置对象查找失败：{0}
 editor.report.message.cursornoplacement: 编辑器光标处没有放置对象。
 editor.report.message.flowrecovered: 操作失败；已恢复安全的编辑器状态。

@@ -1487,19 +1487,20 @@ internal class EditorMode : BlasMod
 
     private void PublishCreatorSourceFailure(
         string type,
-        string reason,
-        bool registryFailure)
+        CreatorFailure failure)
     {
         try
         {
-            ApplyReport failure = new();
-            failure.Error(
-                registryFailure
+            ApplyReport report = new();
+            // A registry failure is another mod's diagnostic, so AddTo draws it as text; every
+            // editor-authored outcome is published through the keyed helper instead.
+            failure.AddTo(
+                report,
+                failure.RegistryFailure
                     ? ReportCodes.CreatorUnsupported
                     : ReportCodes.RuntimeCreateFailed,
-                type,
-                reason);
-            PublishReport("Creator source", failure);
+                type);
+            PublishReport("Creator source", report);
         }
         catch (System.Exception exception)
         {
@@ -1512,6 +1513,7 @@ internal class EditorMode : BlasMod
         if (string.IsNullOrEmpty(type))
             return;
 
+        // The runtime factory supplies this reason, so it is external text and stays as written.
         CreatorCatalog?.TrySetSourceState(
             type,
             CreatorCatalogSourceState.Failed,
@@ -1547,14 +1549,14 @@ internal class EditorMode : BlasMod
         catch (System.Exception exception)
         {
             _creatorSourceLoadRunning = false;
-            string reason = "Creator source load could not start: " + exception.Message;
-            ModLog.Error(reason);
+            CreatorFailure failure = CreatorFailure.LoadCouldNotStart(exception.Message);
+            ModLog.Error(failure.Message);
             try
             {
                 if (CreatorCatalog != null
-                    && CreatorCatalog.TryFailNextSourceLoad(reason, out string failedType))
+                    && CreatorCatalog.TryFailNextSourceLoad(failure, out string failedType))
                 {
-                    PublishCreatorSourceFailure(failedType, reason, false);
+                    PublishCreatorSourceFailure(failedType, failure);
                 }
 
                 PublishCreatorSourceProbeFailures(CreatorCatalog);
@@ -1596,20 +1598,21 @@ internal class EditorMode : BlasMod
                             + "; Preview disabled: " + catalog.PreviewUnavailableReason
                             + "; Place disabled: " + catalog.PlaceUnavailableReason
                         : "Creator source loading: " + type);
-                string reason = null;
-                bool registryFailure = false;
+                CreatorFailure failure = default;
                 bool succeeded = false;
 
                 if (!RuntimeCreatorRegistry.TryGet(
                     type,
                     out Blasphemous.Framework.Levels.ObjectCreator creator,
-                    out reason))
+                    out string reason))
                 {
-                    registryFailure = true;
+                    // The registry's reason comes from the Level Framework or another mod, so it
+                    // is an external diagnostic and stays text in both the report and the catalog.
+                    failure = CreatorFailure.External(reason, true);
                 }
                 else if (creator.Loader == null)
                 {
-                    reason = "Creator has no runtime loader.";
+                    failure = CreatorFailure.NoRuntimeLoader();
                 }
                 else
                 {
@@ -1620,12 +1623,13 @@ internal class EditorMode : BlasMod
                     }
                     catch (System.Exception exception)
                     {
-                        reason = "Creator source load could not start: " + exception.Message;
+                        failure = CreatorFailure.LoadCouldNotStart(exception.Message);
                     }
 
                     if (load == null)
                     {
-                        reason ??= "Creator source load returned no enumerator.";
+                        if (!failure.HasFailure)
+                            failure = CreatorFailure.LoadReturnedNoEnumerator();
                     }
                     else
                     {
@@ -1646,7 +1650,7 @@ internal class EditorMode : BlasMod
                             catch (System.Exception exception)
                             {
                                 failed = true;
-                                reason = "Creator source load failed: " + exception.Message;
+                                failure = CreatorFailure.LoadFailed(exception.Message);
                                 break;
                             }
 
@@ -1658,31 +1662,35 @@ internal class EditorMode : BlasMod
 
                         if (failed)
                         {
-                            reason ??= "Creator source load failed.";
+                            if (!failure.HasFailure)
+                                failure = CreatorFailure.LoadFailed(null);
                         }
                         else
                         {
                             if (CreatorSourceProbe.TryConfirmLoadedSource(
                                 () => creator.Loader.Result,
-                                out string sourceFailure,
+                                out CreatorFailure sourceFailure,
                                 IsUnavailableUnityObject))
                                 succeeded = true;
                             else
-                                reason = sourceFailure;
+                                failure = sourceFailure;
                         }
                     }
                 }
+
+                if (!succeeded && !failure.HasFailure)
+                    failure = CreatorFailure.LoadFailed(null);
 
                 bool currentCompletion = catalog.CompleteSourceLoad(
                     type,
                     generation,
                     succeeded,
-                    reason);
+                    failure);
                 completionRecorded = true;
                 activeType = null;
                 if (currentCompletion && !succeeded)
                 {
-                    PublishCreatorSourceFailure(type, reason, registryFailure);
+                    PublishCreatorSourceFailure(type, failure);
                 }
                 else if (currentCompletion)
                 {
@@ -1701,16 +1709,14 @@ internal class EditorMode : BlasMod
             {
                 try
                 {
+                    CreatorFailure interruptedFailure = CreatorFailure.LoadInterrupted();
                     if (catalog.CompleteSourceLoad(
                         activeType,
                         activeGeneration,
                         false,
-                        "Creator source load was interrupted."))
+                        interruptedFailure))
                     {
-                        PublishCreatorSourceFailure(
-                            activeType,
-                            "Creator source load was interrupted.",
-                            false);
+                        PublishCreatorSourceFailure(activeType, interruptedFailure);
                     }
                 }
                 catch (System.Exception exception)
@@ -1749,10 +1755,12 @@ internal class EditorMode : BlasMod
                 out Blasphemous.Framework.Levels.ObjectCreator creator,
                 out string error))
         {
-            return CreatorSourceProbeResult.Failed(error, true);
+            // The registry's failure text is another component's diagnostic, so it stays text.
+            return CreatorSourceProbeResult.Failed(
+                CreatorFailure.External(error, true));
         }
         if (creator.Loader == null)
-            return CreatorSourceProbeResult.Failed("Creator has no runtime loader.");
+            return CreatorSourceProbeResult.Failed(CreatorFailure.NoRuntimeLoader());
 
         return CreatorSourceProbe.Inspect(
             () => creator.Loader.Result,
@@ -1773,8 +1781,7 @@ internal class EditorMode : BlasMod
         {
             PublishCreatorSourceFailure(
                 failure.Type,
-                failure.Reason,
-                failure.RegistryFailure);
+                failure.Failure);
         }
     }
 

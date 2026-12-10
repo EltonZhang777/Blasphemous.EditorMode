@@ -170,19 +170,21 @@ internal sealed class CreatorCatalogSnapshot
 /// <summary>A creator source probe failure waiting for the report boundary.</summary>
 internal readonly struct CreatorSourceProbeFailure
 {
-    internal CreatorSourceProbeFailure(
-        string type,
-        string reason,
-        bool registryFailure)
+    internal CreatorSourceProbeFailure(string type, CreatorFailure failure)
     {
         Type = type;
-        Reason = reason;
-        RegistryFailure = registryFailure;
+        Failure = failure;
     }
 
     internal string Type { get; }
-    internal string Reason { get; }
-    internal bool RegistryFailure { get; }
+
+    /// <summary>Keyed-or-external description the report draws and the catalog stores.</summary>
+    internal CreatorFailure Failure { get; }
+
+    /// <summary>English identity text kept for diagnostics that read a plain reason.</summary>
+    internal string Reason { get { return Failure.Message; } }
+
+    internal bool RegistryFailure { get { return Failure.RegistryFailure; } }
 }
 
 /// <summary>Unity-independent state boundary for browsing and selecting creators.</summary>
@@ -341,7 +343,7 @@ internal sealed class CreatorCatalogController
                     TrySetSourceState(
                         metadata.Type,
                         CreatorCatalogSourceState.Failed,
-                        probe.FailureReason);
+                        probe.Failure);
                     continue;
                 }
                 if (probe.State == CreatorSourceProbeState.Ready)
@@ -372,6 +374,14 @@ internal sealed class CreatorCatalogController
         return CompleteSourceLoad(type, generation, false, CatalogReason.FromText(reason));
     }
 
+    internal bool TryFailNextSourceLoad(CreatorFailure failure, out string type)
+    {
+        if (!TryBeginNextSourceLoad(out type, out int generation))
+            return false;
+
+        return CompleteSourceLoad(type, generation, false, failure);
+    }
+
     internal bool CompleteSourceLoad(
         string type,
         int generation,
@@ -379,6 +389,15 @@ internal sealed class CreatorCatalogController
         string reason)
     {
         return CompleteSourceLoad(type, generation, succeeded, CatalogReason.FromText(reason));
+    }
+
+    internal bool CompleteSourceLoad(
+        string type,
+        int generation,
+        bool succeeded,
+        CreatorFailure failure)
+    {
+        return CompleteSourceLoad(type, generation, succeeded, failure.ToCatalogReason());
     }
 
     internal bool CompleteSourceLoad(
@@ -472,6 +491,14 @@ internal sealed class CreatorCatalogController
     internal bool TrySetSourceState(
         string type,
         CreatorCatalogSourceState state,
+        CreatorFailure reason)
+    {
+        return TrySetSourceState(type, state, reason.ToCatalogReason());
+    }
+
+    internal bool TrySetSourceState(
+        string type,
+        CreatorCatalogSourceState state,
         CatalogReason reason)
     {
         CreatorMetadata metadata;
@@ -518,10 +545,15 @@ internal sealed class CreatorCatalogController
 
     internal string GetSourceReason(string type)
     {
+        return ResolveReason(GetSourceReasonValue(type));
+    }
+
+    internal CatalogReason GetSourceReasonValue(string type)
+    {
         SourceState sourceState;
         return _sourceStates.TryGetValue(type ?? string.Empty, out sourceState)
-            ? ResolveReason(sourceState.Reason)
-            : ResolveKey(LocalizationKeys.CatalogReasonInventory);
+            ? sourceState.Reason
+            : CatalogReason.FromKey(LocalizationKeys.CatalogReasonInventory);
     }
 
     internal string GetFailedSourceReason(string type)
@@ -535,18 +567,51 @@ internal sealed class CreatorCatalogController
     {
         CreatorMetadata selected = SelectedEntry;
         if (!_inventory.IsRegistryAvailable)
-            return CreatorSourceProbeResult.Failed(RegistryFailureReason(), true);
+        {
+            return CreatorSourceProbeResult.Failed(
+                CreatorFailure.External(RegistryFailureReason(), true));
+        }
         if (selected == null)
-            return CreatorSourceProbeResult.Failed(ResolveKey(LocalizationKeys.CatalogReasonSelect));
+        {
+            return CreatorSourceProbeResult.Failed(DescribeSourceFailure(
+                CatalogReason.FromKey(LocalizationKeys.CatalogReasonSelect)));
+        }
         if (!selected.HasLoader)
-            return CreatorSourceProbeResult.Failed(GetSourceReason(selected.Type));
+        {
+            return CreatorSourceProbeResult.Failed(
+                DescribeSourceFailure(GetSourceReasonValue(selected.Type)));
+        }
 
         return ProbeLoadedSource(selected.Type, false);
+    }
+
+    /// <summary>
+    /// Turns one stored catalog reason into the report form without resolving away its key.
+    /// </summary>
+    /// <remarks>
+    /// An editor-authored reason keeps its key and detail so the report re-resolves on a language
+    /// change; the resolved text is the log identity the call site already produced. A text reason
+    /// is another component's diagnostic and stays as written.
+    /// </remarks>
+    private CreatorFailure DescribeSourceFailure(CatalogReason reason)
+    {
+        if (string.IsNullOrEmpty(reason.Key))
+            return CreatorFailure.External(reason.Text ?? string.Empty);
+
+        return CreatorFailure.Keyed(
+            reason.Key,
+            ResolveReason(reason),
+            reason.Detail);
     }
 
     internal bool FailSelectedSource(string reason)
     {
         return FailSelectedSource(CatalogReason.FromText(reason));
+    }
+
+    internal bool FailSelectedSource(CreatorFailure failure)
+    {
+        return FailSelectedSource(failure.ToCatalogReason());
     }
 
     internal bool FailSelectedSource(CatalogReason reason)
@@ -576,21 +641,27 @@ internal sealed class CreatorCatalogController
 
     internal string PreviewUnavailableReason
     {
+        get { return ResolveReason(PreviewUnavailableReasonValue); }
+    }
+
+    /// <summary>Keyed-or-external preview reason the report can re-resolve at render time.</summary>
+    internal CatalogReason PreviewUnavailableReasonValue
+    {
         get
         {
             if (!_inventory.IsRegistryAvailable)
-                return RegistryFailureReason();
+                return CatalogReason.FromText(RegistryFailureReason());
 
             CreatorMetadata selected = SelectedEntry;
             if (selected == null)
-                return ResolveKey(LocalizationKeys.CatalogReasonSelect);
+                return CatalogReason.FromKey(LocalizationKeys.CatalogReasonSelect);
             if (!selected.HasLoader)
-                return GetSourceReason(selected.Type);
+                return GetSourceReasonValue(selected.Type);
 
             CreatorCatalogSourceState state = GetSourceState(selected.Type);
             return state == CreatorCatalogSourceState.Ready
-                ? null
-                : GetSourceReason(selected.Type);
+                ? default
+                : GetSourceReasonValue(selected.Type);
         }
     }
 
@@ -601,19 +672,25 @@ internal sealed class CreatorCatalogController
 
     internal string PlaceUnavailableReason
     {
+        get { return ResolveReason(PlaceUnavailableReasonValue); }
+    }
+
+    /// <summary>Keyed-or-external place reason the report can re-resolve at render time.</summary>
+    internal CatalogReason PlaceUnavailableReasonValue
+    {
         get
         {
-            string previewReason = PreviewUnavailableReason;
-            if (!string.IsNullOrEmpty(previewReason))
-                return previewReason;
+            CatalogReason preview = PreviewUnavailableReasonValue;
+            if (!preview.IsEmpty)
+                return preview;
 
             CreatorMetadata selected = SelectedEntry;
             if (!selected.HasModifier)
-                return ResolveKey(LocalizationKeys.CatalogReasonModifier);
+                return CatalogReason.FromKey(LocalizationKeys.CatalogReasonModifier);
             if (!_placementReady)
-                return ResolveKey(_placementUnavailableReasonKey);
+                return CatalogReason.FromKey(_placementUnavailableReasonKey);
 
-            return null;
+            return default;
         }
     }
 
@@ -901,7 +978,7 @@ internal sealed class CreatorCatalogController
         {
             return new SourceState(
                 CreatorCatalogSourceState.Failed,
-                CatalogReason.FromText(probe.FailureReason));
+                probe.Failure.ToCatalogReason());
         }
         if (probe.State == CreatorSourceProbeState.Ready)
         {
@@ -930,17 +1007,12 @@ internal sealed class CreatorCatalogController
         catch (Exception exception)
         {
             result = CreatorSourceProbeResult.Failed(
-                ResolveReason(CatalogReason.FromKeyWithDetail(
-                    LocalizationKeys.CatalogReasonReadFailure,
-                    exception.Message)));
+                CreatorFailure.ResultUnreadable(exception.Message));
         }
 
         if (recordFailure && result.State == CreatorSourceProbeState.Failed)
         {
-            _probeFailures.Add(new CreatorSourceProbeFailure(
-                type,
-                result.FailureReason,
-                result.RegistryFailure));
+            _probeFailures.Add(new CreatorSourceProbeFailure(type, result.Failure));
         }
         return result;
     }

@@ -1,4 +1,5 @@
 using Blasphemous.EditorMode.Content;
+using Blasphemous.EditorMode.Localization;
 using System;
 using Xunit;
 
@@ -103,10 +104,13 @@ public sealed class ContentCatalogTests
             CreatorFixtures.BellIronType,
             source,
             out PreviewInstance preview,
-            out string error));
+            out CreatorFailure failure));
 
         Assert.Null(preview);
-        Assert.Contains("source-aware", error);
+        Assert.Equal(
+            LocalizationKeys.ReportMessageCreatorPreviewSourceFactoryUnavailable,
+            failure.Key);
+        Assert.Contains("source-aware", failure.Message);
     }
 
 }

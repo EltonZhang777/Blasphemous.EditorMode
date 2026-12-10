@@ -196,6 +196,17 @@ internal static class LocalizationKeys
     internal const string ReportMessageAdditionsCandidateUnavailable = "editor.report.message.additionscandidateunavailable";
     internal const string ReportMessageChangingCreatorPreviewFailed = "editor.report.message.changingcreatorpreviewfailed";
     internal const string ReportMessageCreatorCatalogNotReady = "editor.report.message.creatorcatalognotready";
+    internal const string ReportMessageCreatorPreviewCreationFailed = "editor.report.message.creatorpreviewcreationfailed";
+    internal const string ReportMessageCreatorPreviewGameplayAffecting = "editor.report.message.creatorpreviewgameplayaffecting";
+    internal const string ReportMessageCreatorPreviewInventoryMissing = "editor.report.message.creatorpreviewinventorymissing";
+    internal const string ReportMessageCreatorPreviewNotIsolated = "editor.report.message.creatorpreviewnotisolated";
+    internal const string ReportMessageCreatorPreviewSourceFactoryUnavailable = "editor.report.message.creatorpreviewsourcefactoryunavailable";
+    internal const string ReportMessageCreatorSourceLoadCouldNotStart = "editor.report.message.creatorsourceloadcouldnotstart";
+    internal const string ReportMessageCreatorSourceLoadFailedDetail = "editor.report.message.creatorsourceloadfaileddetail";
+    internal const string ReportMessageCreatorSourceLoadInterrupted = "editor.report.message.creatorsourceloadinterrupted";
+    internal const string ReportMessageCreatorSourceLoadNoEnumerator = "editor.report.message.creatorsourceloadnoenumerator";
+    internal const string ReportMessageCreatorSourceNoObject = "editor.report.message.creatorsourcenoobject";
+    internal const string ReportMessageCreatorSourceReadFailed = "editor.report.message.creatorsourcereadfailed";
     internal const string ReportMessageCursorLookupFailed = "editor.report.message.cursorlookupfailed";
     internal const string ReportMessageCursorNoPlacement = "editor.report.message.cursornoplacement";
     internal const string ReportMessageFlowRecovered = "editor.report.message.flowrecovered";

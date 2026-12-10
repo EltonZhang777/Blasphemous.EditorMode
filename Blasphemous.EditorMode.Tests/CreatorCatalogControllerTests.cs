@@ -455,7 +455,8 @@ public sealed class CreatorCatalogControllerTests
                 {
                     new RuntimeCreatorRegistryEntry("broken", true, true)
                 }),
-            _ => throw new InvalidOperationException("Result getter failed"));
+            _ => throw new InvalidOperationException("Result getter failed"),
+            localization: LocalizationFileFixture.Seam(LocalizationFileFixture.EnglishLanguage));
 
         Assert.True(controller.TrySelect("broken"));
         CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
@@ -475,21 +476,25 @@ public sealed class CreatorCatalogControllerTests
     [Fact]
     public void PostLoadResultExceptionIsIsolatedAndVisible()
     {
-        CreatorCatalogController controller = CreateController(1);
+        CreatorCatalogController controller = new(
+            RuntimeCreatorInventory.FromRegistryEntries(
+                new[] { new RuntimeCreatorRegistryEntry("creator-00", true, true) }),
+            localization: LocalizationFileFixture.Seam(LocalizationFileFixture.EnglishLanguage));
         Assert.True(controller.TrySelect("creator-00"));
         Assert.True(controller.TryBeginNextSourceLoad(out string type, out int generation));
 
         bool succeeded = CreatorSourceProbe.TryConfirmLoadedSource(
             () => throw new InvalidOperationException("Result getter failed"),
-            out string failureReason);
+            out CreatorFailure failure);
 
         Assert.False(succeeded);
-        Assert.Contains("Result getter failed", failureReason);
+        Assert.Contains("Result getter failed", failure.Message);
+        Assert.Equal(LocalizationKeys.CatalogReasonReadFailure, failure.Key);
         Assert.True(controller.CompleteSourceLoad(
             type,
             generation,
             false,
-            failureReason));
+            failure));
 
         CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
         Assert.Equal(CreatorCatalogSourceState.Failed, snapshot.SelectedSourceState);

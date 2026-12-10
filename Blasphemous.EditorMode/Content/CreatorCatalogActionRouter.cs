@@ -91,6 +91,7 @@ internal sealed class CreatorCatalogActionRouter
             report = Unavailable(
                 ReportCodes.PreviewFailed,
                 "preview",
+                _controller.PreviewUnavailableReasonValue,
                 _controller.PreviewUnavailableReason);
             return false;
         }
@@ -108,14 +109,14 @@ internal sealed class CreatorCatalogActionRouter
             return false;
         }
 
-        if (!TryReadSelectedSource(out object source, out string sourceFailure))
+        if (!TryReadSelectedSource(out object source, out CreatorFailure sourceFailure))
         {
             _controller.FailSelectedSource(sourceFailure);
             report = new ApplyReport();
-            report.Error(
+            sourceFailure.AddTo(
+                report,
                 ReportCodes.PreviewFailed,
-                _controller.SelectedType,
-                sourceFailure);
+                _controller.SelectedType);
             return false;
         }
 
@@ -123,13 +124,13 @@ internal sealed class CreatorCatalogActionRouter
             _controller.SelectedType,
             source,
             out PreviewInstance preview,
-            out string previewError))
+            out CreatorFailure previewFailure))
         {
             report = new ApplyReport();
-            report.Error(
+            previewFailure.AddTo(
+                report,
                 ReportCodes.PreviewFailed,
-                _controller.SelectedType ?? "$",
-                previewError);
+                _controller.SelectedType ?? "$");
             return false;
         }
 
@@ -142,20 +143,22 @@ internal sealed class CreatorCatalogActionRouter
         return true;
     }
 
-    private bool TryReadSelectedSource(out object source, out string failureReason)
+    private bool TryReadSelectedSource(out object source, out CreatorFailure failure)
     {
         CreatorSourceProbeResult result = _controller.ReadSelectedSource();
         if (result.State == CreatorSourceProbeState.Ready && result.Source != null)
         {
             source = result.Source;
-            failureReason = null;
+            failure = default;
             return true;
         }
 
         source = null;
-        failureReason = result.State == CreatorSourceProbeState.Failed
-            ? result.FailureReason
-            : ResolveKey(LocalizationKeys.CatalogReasonSourceRetry);
+        failure = result.State == CreatorSourceProbeState.Failed
+            ? result.Failure
+            : CreatorFailure.Keyed(
+                LocalizationKeys.CatalogReasonSourceRetry,
+                ResolveKey(LocalizationKeys.CatalogReasonSourceRetry));
         return false;
     }
 
@@ -167,18 +170,19 @@ internal sealed class CreatorCatalogActionRouter
             report = Unavailable(
                 ReportCodes.PlaceNotReady,
                 "place",
+                _controller.PlaceUnavailableReasonValue,
                 _controller.PlaceUnavailableReason);
             return false;
         }
 
-        if (!TryReadSelectedSource(out object source, out string sourceFailure))
+        if (!TryReadSelectedSource(out object source, out CreatorFailure sourceFailure))
         {
             _controller.FailSelectedSource(sourceFailure);
             report = new ApplyReport();
-            report.Error(
+            sourceFailure.AddTo(
+                report,
                 ReportCodes.RuntimeCreateFailed,
-                _controller.SelectedType,
-                sourceFailure);
+                _controller.SelectedType);
             return false;
         }
 
@@ -209,15 +213,35 @@ internal sealed class CreatorCatalogActionRouter
         }
     }
 
-    private ApplyReport Unavailable(string code, string location, string reason)
+    private ApplyReport Unavailable(
+        string code,
+        string location,
+        CatalogReason reason,
+        string message)
     {
         ApplyReport report = new();
-        report.Warning(
-            code,
-            location,
-            string.IsNullOrEmpty(reason)
-                ? ResolveKey(LocalizationKeys.CatalogActionUnavailable)
-                : reason);
+        if (reason.IsEmpty)
+        {
+            report.WarningKey(
+                code,
+                location,
+                ResolveKey(LocalizationKeys.CatalogActionUnavailable),
+                LocalizationKeys.CatalogActionUnavailable);
+            return report;
+        }
+
+        if (string.IsNullOrEmpty(reason.Key))
+        {
+            // The controller had no editor-authored sentence for this state, so the reason is data
+            // from the Level Framework registry or the runtime catalog and stays as written.
+            report.Warning(code, location, message);
+            return report;
+        }
+
+        if (string.IsNullOrEmpty(reason.Detail))
+            report.WarningKey(code, location, message, reason.Key);
+        else
+            report.WarningKey(code, location, message, reason.Key, reason.Detail);
         return report;
     }
 

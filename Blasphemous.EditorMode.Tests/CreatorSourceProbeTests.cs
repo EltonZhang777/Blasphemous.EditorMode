@@ -1,4 +1,5 @@
 using Blasphemous.EditorMode.Content;
+using Blasphemous.EditorMode.Localization;
 using Xunit;
 
 namespace Blasphemous.EditorMode.Tests;
@@ -36,10 +37,11 @@ public sealed class CreatorSourceProbeTests
 
         bool confirmed = CreatorSourceProbe.TryConfirmLoadedSource(
             () => result,
-            out string failureReason,
+            out CreatorFailure failure,
             value => ReferenceEquals(value, result));
 
         Assert.False(confirmed);
-        Assert.Equal("Creator source load returned no object.", failureReason);
+        Assert.Equal("Creator source load returned no object.", failure.Message);
+        Assert.Equal(LocalizationKeys.ReportMessageCreatorSourceNoObject, failure.Key);
     }
 }
