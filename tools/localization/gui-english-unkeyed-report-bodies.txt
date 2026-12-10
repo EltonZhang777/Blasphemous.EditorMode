@@ -201,12 +201,12 @@ file: Blasphemous.EditorMode/EditorMode.cs
 member: PublishCreatorInventoryDiagnostics
 body: diagnostic.Message
 occurrence: 1
-reason: runtime text: this CreatorInventoryDiagnostic.Message is composed by the editor's RuntimeCreatorInventory for a malformed Level Framework creator registry entry; it is a developer diagnostic for a broken or mismatched installation and is kept untranslated on purpose. #219 deferred this path.
+reason: runtime text: this error-severity CreatorInventoryDiagnostic.Message is composed by the editor's RuntimeCreatorInventory when the Level Framework creator registry cannot be read; it is a developer diagnostic for a broken or mismatched installation and is kept untranslated on purpose. #219 deferred this path.
 
 member: PublishCreatorInventoryDiagnostics
 body: diagnostic.Message
 occurrence: 2
-reason: runtime text: this second CreatorInventoryDiagnostic.Message is composed by the editor's RuntimeCreatorInventory for a creator without a loader or modifier; it is a developer diagnostic for a broken or mismatched installation and is kept untranslated on purpose. #219 deferred this path.
+reason: runtime text: this warning-severity CreatorInventoryDiagnostic.Message is composed by the editor's RuntimeCreatorInventory for a malformed registry entry or a creator without a loader or modifier; it is a developer diagnostic for a broken or mismatched installation and is kept untranslated on purpose. #219 deferred this path.
 
 file: Blasphemous.EditorMode/Framework/LevelFrameworkReflectionSnapshotStore.cs
 
