@@ -770,6 +770,393 @@ public sealed class GuiEnglishGateTests
         Assert.True(violations.Count == 0, FormatViolations(violations));
     }
 
+    [Fact]
+    public void AnEnumValuePassedAsAReportArgumentIsAViolationNamingFileLineAndValue()
+    {
+        string source =
+            "internal enum EditorPage\n{\n    Additions\n}\n\n"
+            + "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, EditorPage.Additions);\n"
+            + "    }\n}\n";
+
+        IReadOnlyList<GuiEnglishViolation> violations = EvaluateReportArguments(
+            ParseAllowList([]),
+            ("Blasphemous.EditorMode/EditorMode.cs", source));
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UntranslatedReportArgument);
+        Assert.Equal("Blasphemous.EditorMode/EditorMode.cs", violation.File);
+        Assert.Equal(10, violation.Line);
+        Assert.Equal("EditorPage.Additions", violation.Literal);
+        Assert.Contains("EditorPage.Additions", violation.Message);
+        Assert.Contains("WarningKey", violation.Message);
+        Assert.Contains(":10", violation.Message);
+    }
+
+    [Fact]
+    public void AnEnumValueDeclaredInAnotherSourceIsStillAViolation()
+    {
+        string enumSource =
+            "internal enum OriginalObjectProvenance\n{\n    LevelFramework\n}\n";
+        string callSource =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, "
+            + "OriginalObjectProvenance.LevelFramework);\n"
+            + "    }\n}\n";
+
+        GuiEnglishViolation violation = Assert.Single(EvaluateReportArguments(
+            ParseAllowList([]),
+            ("Blasphemous.EditorMode/Editing/OriginalObjectCatalog.cs", enumSource),
+            ("Blasphemous.EditorMode/EditorMode.cs", callSource)));
+
+        Assert.Equal("Blasphemous.EditorMode/EditorMode.cs", violation.File);
+        Assert.Equal(5, violation.Line);
+        Assert.Equal("OriginalObjectProvenance.LevelFramework", violation.Literal);
+    }
+
+    [Fact]
+    public void AnEnumCastPassedAsAReportArgumentIsAViolation()
+    {
+        string source =
+            "internal enum EditorPage\n{\n    Additions\n}\n\n"
+            + "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, object value)\n    {\n"
+            + "        report.ErrorKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, (EditorPage)value);\n"
+            + "    }\n}\n";
+
+        GuiEnglishViolation violation = Assert.Single(EvaluateReportArguments(
+            ParseAllowList([]),
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+
+        Assert.Equal(GuiEnglishViolationKind.UntranslatedReportArgument, violation.Kind);
+        Assert.Equal(10, violation.Line);
+        Assert.Equal("(EditorPage)", violation.Literal);
+        Assert.Contains("ErrorKey", violation.Message);
+    }
+
+    [Fact]
+    public void AnEnumTypedMemberPassedAsAReportArgumentIsAViolation()
+    {
+        string source =
+            "internal enum OriginalObjectProvenance\n{\n    Baseline\n}\n\n"
+            + "internal sealed class Entry\n{\n"
+            + "    internal OriginalObjectProvenance Provenance { get; }\n}\n\n"
+            + "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, Entry entry)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, entry.Provenance);\n"
+            + "    }\n}\n";
+
+        GuiEnglishViolation violation = Assert.Single(EvaluateReportArguments(
+            ParseAllowList([]),
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+
+        Assert.Equal(15, violation.Line);
+        Assert.Equal("entry.Provenance", violation.Literal);
+        Assert.Contains("entry.Provenance", violation.Message);
+    }
+
+    [Fact]
+    public void AnEnumToStringPassedAsAReportArgumentIsAViolation()
+    {
+        string source =
+            "internal enum EditorPage\n{\n    Additions\n}\n\n"
+            + "internal sealed class Mode\n{\n"
+            + "    private EditorPage ActivePage { get; }\n\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, ActivePage.ToString());\n"
+            + "    }\n}\n";
+
+        GuiEnglishViolation violation = Assert.Single(EvaluateReportArguments(
+            ParseAllowList([]),
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+
+        Assert.Equal(12, violation.Line);
+        Assert.Equal("ActivePage", violation.Literal);
+        Assert.Contains("Enum text argument 'ActivePage'", violation.Message);
+    }
+
+    [Fact]
+    public void AConcatenatedEnumPassedAsAReportArgumentIsAViolation()
+    {
+        string source =
+            "internal enum EditorPage\n{\n    Additions\n}\n\n"
+            + "internal sealed class Mode\n{\n"
+            + "    private EditorPage ActivePage { get; }\n\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, \"Page: \" + ActivePage);\n"
+            + "    }\n}\n";
+
+        GuiEnglishViolation violation = Assert.Single(EvaluateReportArguments(
+            ParseAllowList([]),
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+
+        Assert.Equal(12, violation.Line);
+        Assert.Equal("ActivePage", violation.Literal);
+        Assert.Contains("Enum text argument 'ActivePage'", violation.Message);
+    }
+
+    [Fact]
+    public void AnInterpolatedEnumPassedAsAReportArgumentIsAViolation()
+    {
+        string source =
+            "internal enum EditorPage\n{\n    Additions\n}\n\n"
+            + "internal sealed class Mode\n{\n"
+            + "    private EditorPage ActivePage { get; }\n\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, $\"{ActivePage}\");\n"
+            + "    }\n}\n";
+
+        GuiEnglishViolation violation = Assert.Single(EvaluateReportArguments(
+            ParseAllowList([]),
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+
+        Assert.Equal(12, violation.Line);
+        Assert.Equal("ActivePage", violation.Literal);
+        Assert.Contains("Enum text argument 'ActivePage'", violation.Message);
+    }
+
+    [Fact]
+    public void AStableOperationLiteralPassedAsAReportArgumentIsAViolation()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, \"Delete Original Object\");\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Delete Original Object");
+
+        GuiEnglishViolation violation = Assert.Single(EvaluateReportArguments(
+            allowList,
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+
+        Assert.Equal(GuiEnglishViolationKind.UntranslatedReportArgument, violation.Kind);
+        Assert.Equal(5, violation.Line);
+        Assert.Equal("Delete Original Object", violation.Literal);
+        Assert.Equal(
+            "Operation literal 'Delete Original Object' at Blasphemous.EditorMode/EditorMode.cs:5"
+            + " is passed to WarningKey as a template argument. Pass its display name as "
+            + "ReportTextArgument.Operation so the translated sentence never formats the id.",
+            violation.Message);
+    }
+
+    [Fact]
+    public void AConcatenatedStableOperationIdPassedAsAReportArgumentIsAViolation()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, "
+            + "\"Delete Original \" + \"Object\");\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Delete Original Object");
+
+        GuiEnglishViolation violation = Assert.Single(EvaluateReportArguments(
+            allowList,
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+
+        Assert.Equal(5, violation.Line);
+        Assert.Equal("Delete Original Object", violation.Literal);
+        Assert.Contains("Operation literal 'Delete Original Object'", violation.Message);
+    }
+
+    [Fact]
+    public void AReportTextArgumentIsAcceptedAsADrawnArgument()
+    {
+        string source =
+            "internal enum EditorPage\n{\n    Additions\n}\n\n"
+            + "internal static class Names\n{\n"
+            + "    internal static ReportTextArgument DrawnName(EditorPage page)\n    {\n"
+            + "        return ReportTextArgument.Keyed(null);\n    }\n}\n\n"
+            + "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(\n"
+            + "            ReportCodes.PageCommand,\n"
+            + "            \"page\",\n"
+            + "            \"body\",\n"
+            + "            LocalizationKeys.ReportMessagePageCommandUnavailable,\n"
+            + "            ReportTextArgument.Operation(\"Undo\"),\n"
+            + "            ReportTextArgument.Page(EditorPage.Additions),\n"
+            + "            ReportTextArgument.Keyed(LocalizationKeys.ReportMessagePageCommandUnavailable),\n"
+            + "            Names.DrawnName(EditorPage.Additions));\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Undo");
+
+        Assert.Empty(EvaluateReportArguments(
+            allowList,
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+    }
+
+    [Fact]
+    public void AuthoredDataArgumentsAreAccepted()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(\n"
+            + "        ApplyReport report,\n"
+            + "        string key,\n"
+            + "        string kind,\n"
+            + "        System.Exception error,\n"
+            + "        int count)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, kind, error.Message, "
+            + "count, key);\n"
+            + "    }\n}\n";
+
+        Assert.Empty(EvaluateReportArguments(
+            ParseAllowList([]),
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+    }
+
+    [Fact]
+    public void AKeyedReportCallWithNoTemplateArgumentsIsAccepted()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable);\n"
+            + "        report.ErrorKey(ReportCodes.PageCommand, \"page\", \"body\", false, "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable);\n"
+            + "        report.InfoKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable);\n"
+            + "    }\n}\n";
+
+        Assert.Empty(EvaluateReportArguments(
+            ParseAllowList([]),
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+    }
+
+    [Fact]
+    public void AParamsArrayPassedPositionallyIsCheckedElementByElement()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(\n"
+            + "            ReportCodes.PageCommand,\n"
+            + "            \"page\",\n"
+            + "            \"body\",\n"
+            + "            LocalizationKeys.ReportMessagePageCommandUnavailable,\n"
+            + "            new object[] { \"Delete Original Object\", 3 });\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Delete Original Object");
+
+        GuiEnglishViolation violation = Assert.Single(EvaluateReportArguments(
+            allowList,
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+
+        Assert.Equal(10, violation.Line);
+        Assert.Equal("Delete Original Object", violation.Literal);
+        Assert.Contains("Operation literal 'Delete Original Object'", violation.Message);
+    }
+
+    [Fact]
+    public void ANamedMessageArgumentsArrayIsCheckedElementByElement()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(\n"
+            + "            ReportCodes.PageCommand,\n"
+            + "            \"page\",\n"
+            + "            \"body\",\n"
+            + "            LocalizationKeys.ReportMessagePageCommandUnavailable,\n"
+            + "            messageArguments: new object[] { \"Delete Original Object\", 3 });\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Delete Original Object");
+
+        GuiEnglishViolation violation = Assert.Single(EvaluateReportArguments(
+            allowList,
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+
+        Assert.Equal(10, violation.Line);
+        Assert.Equal("Delete Original Object", violation.Literal);
+    }
+
+    [Fact]
+    public void CommentsAndStringBodiesInsideAReportCallDoNotConfuseTheRule()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, string key, string sample)\n    {\n"
+            + "        // report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, \"Delete Original Object\");\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, \"page\", \"body\", "
+            + "LocalizationKeys.ReportMessagePageCommandUnavailable, key, sample, "
+            + "\"EditorPage.Additions is text, not code\");\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Delete Original Object");
+
+        Assert.Empty(EvaluateReportArguments(
+            allowList,
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+    }
+
+    [Fact]
+    public void OnlyArgumentsAfterTheMessageKeyAreInspected()
+    {
+        string source =
+            "internal enum EditorPage\n{\n    Additions\n}\n\n"
+            + "internal sealed class Mode\n{\n"
+            + "    private EditorPage ActivePage { get; }\n\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.WarningKey(ReportCodes.PageCommand, ActivePage.ToString(), "
+            + "\"body\", LocalizationKeys.ReportMessagePageCommandUnavailable);\n"
+            + "    }\n}\n";
+
+        Assert.Empty(EvaluateReportArguments(
+            ParseAllowList([]),
+            ("Blasphemous.EditorMode/EditorMode.cs", source)));
+    }
+
+    [Fact]
+    public void TheCurrentProductionTreeHasNoUntranslatedReportArguments()
+    {
+        string root = RepositoryRoot();
+        List<KeyValuePair<string, string>> sources = [];
+        foreach (string file in GuiEnglishScanner.DiscoverProductionFiles(root))
+        {
+            string path = Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar));
+            sources.Add(new KeyValuePair<string, string>(file, File.ReadAllText(path)));
+        }
+
+        IReadOnlyList<GuiEnglishViolation> violations =
+            GuiEnglishScanner.EvaluateReportArguments(sources, ReadAllowList());
+
+        Assert.True(violations.Count == 0, FormatViolations(violations));
+    }
+
+    private static IReadOnlyList<GuiEnglishViolation> EvaluateReportArguments(
+        GuiEnglishAllowList allowList,
+        params (string Path, string Text)[] sources)
+    {
+        return GuiEnglishScanner.EvaluateReportArguments(Sources(sources), allowList);
+    }
+
     private static IEnumerable<KeyValuePair<string, string>> Sources(
         params (string Path, string Text)[] sources)
     {
