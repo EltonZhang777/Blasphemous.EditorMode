@@ -56,6 +56,12 @@ internal sealed class ApplyReportEntry
     internal string MessageKey { get; }
 
     /// <summary>Positional arguments the message template supplies, in placeholder order.</summary>
+    /// <remarks>
+    /// An argument is either authored data drawn as its own text (a count, a room key, a framework
+    /// diagnostic) or a <see cref="ReportTextArgument"/> slot that resolves through the
+    /// localization seam when the sentence is drawn, so an identity value never reaches the player
+    /// as its enum or stable-id spelling.
+    /// </remarks>
     internal object[] MessageArguments { get; }
 
     internal bool Skipped { get; }

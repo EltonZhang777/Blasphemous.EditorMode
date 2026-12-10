@@ -430,7 +430,7 @@ internal sealed class OriginalObjectCatalog
                     snapshot.Location,
                     "Excluded " + snapshot.Provenance + " object from the Original Object catalog.",
                     LocalizationKeys.ReportMessageOriginalProvenanceExcluded,
-                    snapshot.Provenance);
+                    OriginalObjectProvenanceText.DrawnName(snapshot.Provenance));
                 continue;
             }
             string identityError = null;

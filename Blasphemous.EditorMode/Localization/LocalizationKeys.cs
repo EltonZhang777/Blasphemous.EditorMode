@@ -179,6 +179,18 @@ internal static class LocalizationKeys
     internal const string ReportOperationTransform = "editor.report.operation.transform";
     internal const string ReportOperationUndo = "editor.report.operation.undo";
 
+    // editor.report.provenance.* - drawn names of the provenance classes an Original Object
+    // snapshot can carry. The enum keeps its identity in diagnostics; only the sentence the player
+    // reads resolves a name, at render time, through the seam.
+    internal const string ReportProvenanceBaseline = "editor.report.provenance.baseline";
+    internal const string ReportProvenanceLevelFramework = "editor.report.provenance.levelframework";
+    internal const string ReportProvenanceEditorMode = "editor.report.provenance.editormode";
+    internal const string ReportProvenanceLevelFrameworkExtended = "editor.report.provenance.levelframeworkextended";
+    internal const string ReportProvenanceThirdParty = "editor.report.provenance.thirdparty";
+    internal const string ReportProvenancePostBaseline = "editor.report.provenance.postbaseline";
+    internal const string ReportProvenanceClone = "editor.report.provenance.clone";
+    internal const string ReportProvenanceUnknown = "editor.report.provenance.unknown";
+
     // editor.report.message.* - drawn bodies of editor-authored report entries. Framework,
     // dependency, and pure-logic text carries no key and stays in the author's language.
     internal const string ReportMessageAdditionsCandidateUnavailable = "editor.report.message.additionscandidateunavailable";

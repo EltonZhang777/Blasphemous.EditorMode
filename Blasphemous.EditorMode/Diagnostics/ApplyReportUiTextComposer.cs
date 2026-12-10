@@ -73,10 +73,12 @@ internal static class ApplyReportUiTextComposer
     /// Only an entry carrying a message key is localized. Framework diagnostics merged into the
     /// report, dependency text, and pure-logic <c>out string error</c> results carry no key and
     /// keep the language their author produced. A slot named through
-    /// <see cref="ReportTextArgument"/> resolves here, when the body is composed, rather than being
-    /// captured in the current language when the entry was recorded. A key that cannot resolve, a
-    /// lookup that throws, and a template whose placeholders do not match its arguments degrade to
-    /// <see cref="EditorLocalizationFallback.MissingText"/> through
+    /// <see cref="ReportTextArgument"/> resolves here, when the body is composed, rather than
+    /// being captured in the current language when the entry was recorded, so a domain name such
+    /// as an operation, a page, or a provenance draws the language selected now. Every other
+    /// argument is authored data and is drawn as its own text. A key that cannot resolve, a slot
+    /// with no drawn name, a lookup that throws, and a template whose placeholders do not match
+    /// its arguments degrade to <see cref="EditorLocalizationFallback.MissingText"/> through
     /// <see cref="StatusParagraphComposer"/>; a raw key is never drawn.
     /// </remarks>
     internal static string MessageBody(IEditorLocalization localization, ApplyReportEntry entry)

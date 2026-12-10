@@ -124,6 +124,14 @@ editor.report.summary: {0} {1}: Applied={2} successful items/operations; Skipped
 editor.report.status.passed: passed
 editor.report.status.partial: partial
 editor.report.status.failed: failed
+editor.report.provenance.baseline: baseline
+editor.report.provenance.levelframework: Level Framework
+editor.report.provenance.editormode: Editor Mode
+editor.report.provenance.levelframeworkextended: Level Framework extension
+editor.report.provenance.thirdparty: third-party
+editor.report.provenance.postbaseline: post-baseline
+editor.report.provenance.clone: clone
+editor.report.provenance.unknown: unknown
 editor.report.operation.clearpreview: Clear preview
 editor.report.operation.copy: Copy
 editor.report.operation.creatorinventory: Creator inventory
@@ -495,6 +503,14 @@ editor.report.summary: {0} {1}：已应用 {2} 个成功项/操作；已跳过 {
 editor.report.status.passed: 已通过
 editor.report.status.partial: 部分完成
 editor.report.status.failed: 失败
+editor.report.provenance.baseline: 基线
+editor.report.provenance.levelframework: 关卡框架
+editor.report.provenance.editormode: 编辑模式
+editor.report.provenance.levelframeworkextended: 关卡框架扩展
+editor.report.provenance.thirdparty: 第三方
+editor.report.provenance.postbaseline: 基线后
+editor.report.provenance.clone: 克隆
+editor.report.provenance.unknown: 未知
 editor.report.operation.clearpreview: 清除预览
 editor.report.operation.copy: 复制
 editor.report.operation.creatorinventory: 创建器清单

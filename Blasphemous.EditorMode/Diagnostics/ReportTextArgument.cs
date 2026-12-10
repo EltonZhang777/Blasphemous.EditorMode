@@ -44,6 +44,12 @@ internal readonly struct ReportTextArgument
             operation);
     }
 
+    /// <summary>Drawn name of a value whose name is a shipped key and nothing else.</summary>
+    /// <param name="key">Name key, or null when the value has no drawn name.</param>
+    internal static ReportTextArgument Keyed(string key)
+    {
+        return new ReportTextArgument(key, null);
+    }
     /// <summary>Drawn name of an editor page; the enum name is never used as text.</summary>
     /// <param name="page">Page whose shipped caption names it.</param>
     internal static ReportTextArgument Page(EditorPage page)

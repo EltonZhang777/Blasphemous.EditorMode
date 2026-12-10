@@ -576,6 +576,24 @@ public sealed class ApplyReportUiTextComposerTests
             surface.ActionableMessage);
     }
 
+    [Fact]
+    public void AKeyedArgumentResolvesThroughTheSeamBeforeTheSentenceIsFormatted()
+    {
+        ApplyReport report = new();
+        report.WarningKey(
+            "WARNING_CODE",
+            "location",
+            "English log text",
+            LocalizationKeys.ReportMessageOriginalProvenanceExcluded,
+            ReportTextArgument.Keyed(LocalizationKeys.ReportMessageUndoEmpty));
+
+        string text = ApplyReportUiTextComposer.MessageBody(
+            new DrawnSlotTemplateLocalization(),
+            report.Entries[0]);
+
+        Assert.Equal("[<" + LocalizationKeys.ReportMessageUndoEmpty + ">]", text);
+    }
+
     private static void AssertStatusKey(string expectedKey, Action<ApplyReport> populate)
     {
         ApplyReport report = new();
@@ -647,6 +665,20 @@ public sealed class ApplyReportUiTextComposerTests
             return string.Equals(key, LocalizationKeys.ReportSummary, StringComparison.Ordinal)
                 ? "{0} {1}"
                 : "{9}";
+        }
+    }
+
+    /// <summary>Seam that keeps the exclusion sentence's slot and echoes every other key.</summary>
+    private sealed class DrawnSlotTemplateLocalization : IEditorLocalization
+    {
+        public string Localize(string key)
+        {
+            return string.Equals(
+                key,
+                LocalizationKeys.ReportMessageOriginalProvenanceExcluded,
+                StringComparison.Ordinal)
+                ? "[{0}]"
+                : "<" + key + ">";
         }
     }
 
