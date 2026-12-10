@@ -208,7 +208,6 @@ internal static class LocalizationKeys
     internal const string ReportMessagePageCommandUnavailable = "editor.report.message.pagecommandunavailable";
     internal const string ReportMessagePickNoSelection = "editor.report.message.picknoselection";
     internal const string ReportMessagePickPointerOverEditor = "editor.report.message.pickpointerovereditor";
-    internal const string ReportMessagePickPointToPlacement = "editor.report.message.pickpointtoplacement";
     internal const string ReportMessagePlacementNotReady = "editor.report.message.placementnotready";
     internal const string ReportMessagePreviewDiscardFailed = "editor.report.message.previewdiscardfailed";
     internal const string ReportMessagePreviousPreviewNotDiscarded = "editor.report.message.previouspreviewnotdiscarded";
