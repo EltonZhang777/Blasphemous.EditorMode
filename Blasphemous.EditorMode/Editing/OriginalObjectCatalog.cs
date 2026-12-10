@@ -2017,10 +2017,11 @@ internal sealed class OriginalObjectPage
             return true;
         }
 
-        report.Error(
+        report.ErrorKey(
             ReportCodes.HistoryRollbackFailed,
             identity.DisplayText,
-            rollbackFailure);
+            rollbackFailure,
+            LocalizationKeys.ReportMessageOriginalPreviewsRestoredRollbackFailed);
         return false;
     }
 

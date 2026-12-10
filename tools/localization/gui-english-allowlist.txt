@@ -10,17 +10,24 @@
 # keys in resources/localization/Editor Mode.txt and resolve them through the seam, or add the
 # literal to this list. An entry whose literal no longer occurs in its file is a failure (a stale
 # entry), so this list cannot silently rot; a scanned file with literals but no group is a
-# failure too, which means a new GUI surface cannot quietly reintroduce hard-coded English.
+# failure too, which means a new GUI surface cannot quietly reintroduce hard-coded English. The
+# unkeyed report-body inventory expires the same way: an entry that no longer matches its call
+# site is a failure, and a new variable body with no entry is a failure.
 #
 # Three structural rules cover every production source, not just the files scanned above. A literal
 # operation id passed to a report publish sink must already be in the ApplyReportUiTextComposer.cs
 # group below, because an id with no display key is drawn as its own text; that group is
-# therefore the operation-name registry and must not gain an entry unless the switch maps it. A
-# literal message body passed to ApplyReport.Error or ApplyReport.Warning is a violation and must
-# use the keyed helper instead. A template argument passed to WarningKey, ErrorKey, or InfoKey may
-# not be a domain enum, an enum or operation-id string conversion, or a stable operation id; such
-# a value must be drawn through ReportTextArgument. Those rules take no entries here, so this list
-# stays a list of non-drawn text rather than a home for editor prose.
+# therefore the operation-name registry and must not gain an entry unless the switch maps it. An
+# unkeyed message body passed to ApplyReport.Error or ApplyReport.Warning is a violation: a body
+# containing a string literal always, and a variable body unless its call site is classified in
+# tools/localization/gui-english-unkeyed-report-bodies.txt as a framework diagnostic, a
+# pure-logic out string error, or copied runtime text. The inventory is checked by file, enclosing
+# member, normalized message expression, and occurrence, and a stale entry fails. A literal body
+# can never be justified there, because editor prose is never a framework, pure-logic, or runtime
+# diagnostic. A template argument passed to WarningKey, ErrorKey, or InfoKey may not be a domain
+# enum, an enum or operation-id string conversion, or a stable operation id; such a value must be
+# drawn through ReportTextArgument. Those rules take no entries here, so this list stays a list of
+# non-drawn text rather than a home for editor prose.
 #
 # Format:
 #   - lines starting with '#' are comments; empty lines are ignored;

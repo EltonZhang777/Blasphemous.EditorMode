@@ -712,7 +712,32 @@ public sealed class GuiEnglishGateTests
     }
 
     [Fact]
-    public void AVariableReportMessageBodyIsAccepted()
+    public void AVariableReportMessageBodyMustBeInventoried()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, string error)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", error);\n"
+            + "    }\n}\n";
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([]),
+            ParseInventory([]));
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UninventoriedReportBody);
+        Assert.Equal("Blasphemous.EditorMode/EditorMode.cs", violation.File);
+        Assert.Equal(5, violation.Line);
+        Assert.Equal("error", violation.Literal);
+        Assert.Contains("Run", violation.Message);
+        Assert.Contains("error", violation.Message);
+        Assert.Contains("gui-english-unkeyed-report-bodies.txt", violation.Message);
+    }
+
+    [Fact]
+    public void AnInventoriedVariableReportMessageBodyIsAccepted()
     {
         string source =
             "internal sealed class Mode\n{\n"
@@ -722,7 +747,282 @@ public sealed class GuiEnglishGateTests
 
         Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(
             Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
-            ParseAllowList([])));
+            ParseAllowList([]),
+            ParseInventory(
+                "file: Blasphemous.EditorMode/EditorMode.cs",
+                "member: Run",
+                "body: error",
+                "reason: pure-logic error: the variable carries a validation result.")));
+    }
+
+    [Fact]
+    public void AStaleUnkeyedReportBodyEntryIsAViolation()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, string error)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", error);\n"
+            + "    }\n}\n";
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([]),
+            ParseInventory(
+                "file: Blasphemous.EditorMode/EditorMode.cs",
+                "member: Run",
+                "body: failure",
+                "reason: pure-logic error: the variable carries a validation result."));
+
+        GuiEnglishViolation stale = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.StaleUnkeyedReportEntry);
+        Assert.Equal("Blasphemous.EditorMode/EditorMode.cs", stale.File);
+        Assert.Equal(2, stale.Line);
+        Assert.Contains("failure", stale.Message);
+        Assert.Contains("no longer matches", stale.Message);
+        Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UninventoriedReportBody);
+    }
+
+    [Fact]
+    public void AChangedReportBodyMakesTheOldEntryStaleAndTheNewBodyUninventoried()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, string error)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", error);\n"
+            + "    }\n}\n";
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([]),
+            ParseInventory(
+                "file: Blasphemous.EditorMode/EditorMode.cs",
+                "member: Run",
+                "body: cause",
+                "reason: runtime text: the variable carries a runtime diagnostic."));
+
+        Assert.Contains(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.StaleUnkeyedReportEntry);
+        GuiEnglishViolation unkeyed = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UninventoriedReportBody);
+        Assert.Equal("error", unkeyed.Literal);
+    }
+
+    [Fact]
+    public void ALineShiftAndReformattedMessageDoNotMakeAReportBodyEntryStale()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, string error)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", error);\n"
+            + "    }\n}\n";
+        string shifted = source
+            .Replace(
+                "    private void Run",
+                "    // This comment and the blank line shift every line number.\n\n"
+                + "    private void Run")
+            .Replace(
+                "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", error);",
+                "        report.Error(\n"
+                + "            ReportCodes.RuntimeCreateFailed,\n"
+                + "            \"cursor\",\n"
+                + "            /* detail */ error);");
+
+        Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", shifted)),
+            ParseAllowList([]),
+            ParseInventory(
+                "file: Blasphemous.EditorMode/EditorMode.cs",
+                "member: Run",
+                "body: error",
+                "reason: pure-logic error: the variable carries a validation result.")));
+    }
+
+    [Fact]
+    public void AMemberNameIsPartOfTheReportBodyIdentity()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, string error)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", error);\n"
+            + "    }\n\n"
+            + "    private void Reset(ApplyReport report, string error)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", error);\n"
+            + "    }\n}\n";
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([]),
+            ParseInventory(
+                "file: Blasphemous.EditorMode/EditorMode.cs",
+                "member: Run",
+                "body: error",
+                "reason: pure-logic error: the variable carries a validation result."));
+
+        GuiEnglishViolation unkeyed = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UninventoriedReportBody);
+        Assert.Contains("Reset", unkeyed.Message);
+        Assert.DoesNotContain(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.StaleUnkeyedReportEntry);
+    }
+
+    [Fact]
+    public void ARepeatedBodyInOneMemberRequiresItsOwnOccurrenceEntry()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, string error)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", error);\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"other\", error);\n"
+            + "    }\n}\n";
+
+        IReadOnlyList<GuiEnglishViolation> firstOnly = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([]),
+            ParseInventory(
+                "file: Blasphemous.EditorMode/EditorMode.cs",
+                "member: Run",
+                "body: error",
+                "reason: pure-logic error: the variable carries a validation result."));
+        GuiEnglishViolation unkeyed = Assert.Single(
+            firstOnly,
+            item => item.Kind == GuiEnglishViolationKind.UninventoriedReportBody);
+        Assert.Contains("occurrence 2", unkeyed.Message);
+
+        Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([]),
+            ParseInventory(
+                "file: Blasphemous.EditorMode/EditorMode.cs",
+                "member: Run",
+                "body: error",
+                "occurrence: 1",
+                "reason: pure-logic error: the first site carries a validation result.",
+                "member: Run",
+                "body: error",
+                "occurrence: 2",
+                "reason: pure-logic error: the second site carries the same validation result.")));
+    }
+
+    [Fact]
+    public void AReportBodyInventoryEntryCannotCoverALiteralBody()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", \"English body\");\n"
+            + "    }\n}\n";
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([]),
+            ParseInventory(
+                "file: Blasphemous.EditorMode/EditorMode.cs",
+                "member: Run",
+                "body: \"English body\"",
+                "reason: pure-logic error: this tries to justify editor prose."));
+
+        Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnkeyedReportMessage);
+        Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.StaleUnkeyedReportEntry);
+    }
+
+    [Fact]
+    public void AnUnkeyedReportInventoryReasonMustNameItsCategory()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, string error)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", error);\n"
+            + "    }\n}\n";
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([]),
+            ParseInventory(
+                "file: Blasphemous.EditorMode/EditorMode.cs",
+                "member: Run",
+                "body: error",
+                "reason: editor prose: this is not one of the three categories."));
+
+        GuiEnglishViolation malformed = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.MalformedUnkeyedReportInventory);
+        Assert.Contains("framework diagnostic", malformed.Message);
+        Assert.Contains("pure-logic error", malformed.Message);
+        Assert.Contains("runtime text", malformed.Message);
+    }
+
+    [Fact]
+    public void ANamedMessageArgumentUsesTheSameInventoryIdentity()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(ApplyReport report, string error)\n    {\n"
+            + "        report.Error(ReportCodes.RuntimeCreateFailed, \"cursor\", message: error);\n"
+            + "    }\n}\n";
+
+        Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            ParseAllowList([]),
+            ParseInventory(
+                "file: Blasphemous.EditorMode/EditorMode.cs",
+                "member: Run",
+                "body: error",
+                "reason: pure-logic error: the variable carries a validation result.")));
+    }
+
+    [Fact]
+    public void ARequireAdditionsPageLiteralWithoutADisplayKeyIsAViolation()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run()\n    {\n"
+            + "        RequireAdditionsPage(\"Frobnicate\");\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Place");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            allowList,
+            ParseInventory([]));
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnkeyedOperationLiteral);
+        Assert.Equal("Blasphemous.EditorMode/EditorMode.cs", violation.File);
+        Assert.Equal(5, violation.Line);
+        Assert.Equal("Frobnicate", violation.Literal);
+        Assert.Contains("RequireAdditionsPage", violation.Message);
+    }
+
+    [Fact]
+    public void ARequireAdditionsPageLiteralWithADisplayKeyIsAccepted()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run()\n    {\n"
+            + "        RequireAdditionsPage(\"Place\");\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Place");
+
+        Assert.Empty(GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            allowList,
+            ParseInventory([])));
     }
 
     [Fact]
@@ -764,10 +1064,32 @@ public sealed class GuiEnglishGateTests
             sources.Add(new KeyValuePair<string, string>(file, File.ReadAllText(path)));
         }
 
+        UnkeyedReportInventory inventory = ReadInventory();
         IReadOnlyList<GuiEnglishViolation> violations =
-            GuiEnglishScanner.EvaluateReportAuthoring(sources, ReadAllowList());
+            GuiEnglishScanner.EvaluateReportAuthoring(sources, ReadAllowList(), inventory);
 
         Assert.True(violations.Count == 0, FormatViolations(violations));
+        Assert.NotEmpty(inventory.Entries);
+    }
+
+    [Fact]
+    public void TheCheckedInUnkeyedReportInventoryHasNoParseViolations()
+    {
+        UnkeyedReportInventory inventory = ReadInventory();
+
+        Assert.True(
+            inventory.Violations.Count == 0,
+            FormatViolations(inventory.Violations));
+        Assert.NotEmpty(inventory.Entries);
+        Assert.Contains(
+            inventory.Entries,
+            entry => entry.ReasonKind == UnkeyedReportReasonKind.FrameworkDiagnostic);
+        Assert.Contains(
+            inventory.Entries,
+            entry => entry.ReasonKind == UnkeyedReportReasonKind.PureLogicError);
+        Assert.Contains(
+            inventory.Entries,
+            entry => entry.ReasonKind == UnkeyedReportReasonKind.RuntimeText);
     }
 
     [Fact]
@@ -1173,6 +1495,26 @@ public sealed class GuiEnglishGateTests
         return Path.Combine(
             RepositoryRoot(),
             GuiEnglishScanner.AllowListRelativePath.Replace('/', Path.DirectorySeparatorChar));
+    }
+
+    private static UnkeyedReportInventory ReadInventory()
+    {
+        return GuiEnglishScanner.ParseUnkeyedReportInventory(
+            File.ReadAllLines(InventoryPath()));
+    }
+
+    private static string InventoryPath()
+    {
+        return Path.Combine(
+            RepositoryRoot(),
+            GuiEnglishScanner.UnkeyedReportInventoryRelativePath.Replace(
+                '/',
+                Path.DirectorySeparatorChar));
+    }
+
+    private static UnkeyedReportInventory ParseInventory(params string[] lines)
+    {
+        return GuiEnglishScanner.ParseUnkeyedReportInventory(lines);
     }
 
     private static string[] Values(IReadOnlyList<ScannedLiteral> literals)

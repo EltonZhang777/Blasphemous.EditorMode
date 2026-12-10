@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -28,9 +29,15 @@ namespace Blasphemous.EditorMode.Tests;
 /// <para>
 /// A second, structural pass covers every production source without an allow-list group. It
 /// inspects report authoring calls: a literal operation id must already have a display key, and a
-/// literal body passed to <c>ApplyReport.Error</c> or <c>ApplyReport.Warning</c> is a violation
-/// because that entry can become the actionable message the widget draws. <c>Info</c> bodies are
-/// excluded because no surface reads them; see <see cref="EvaluateReportAuthoring"/>.
+/// body passed to <c>ApplyReport.Error</c> or <c>ApplyReport.Warning</c> must not be a literal or
+/// an unclassified variable, because that entry can become the actionable message the widget
+/// draws. Variable bodies are accepted only when their call site is classified in the checked-in
+/// inventory at <see cref="UnkeyedReportInventoryRelativePath"/> as a framework diagnostic, a
+/// pure-logic <c>out string error</c>, or copied runtime text; a literal body is never accepted,
+/// and a stale inventory entry is a violation. The identity is the source path, enclosing member,
+/// normalized message argument, and occurrence, so line edits do not invalidate an entry.
+/// <c>Info</c> bodies are excluded because no surface reads them; see
+/// <see cref="EvaluateReportAuthoring"/>.
 /// </para>
 /// <para>
 /// A third, structural pass covers the same production sources. A keyed report call may not pass
@@ -43,13 +50,24 @@ namespace Blasphemous.EditorMode.Tests;
 /// The allow-list lives at <see cref="AllowListRelativePath"/> and records its own expiry rule:
 /// every literal must be a registered key reference or an entry in its file's group, a stale
 /// entry is a failure, and a new scanned file with literals but no group is a failure. That rule
-/// is repeated in the file header so an author editing the list sees it where the list lives.
+/// is repeated in the file header so an author editing the list sees it where the list lives. The
+/// unkeyed report-body inventory at <see cref="UnkeyedReportInventoryRelativePath"/> carries the
+/// same expiry rule for call sites: an entry whose file, member, normalized body, or occurrence no
+/// longer matches an <c>ApplyReport.Error</c>/<c>Warning</c> call is a failure, so the inventory
+/// cannot silently keep a justification for a call site that no longer exists.
 /// </para>
 /// </remarks>
 internal static class GuiEnglishScanner
 {
     /// <summary>Repository-relative path of the checked-in allow-list.</summary>
     internal const string AllowListRelativePath = "tools/localization/gui-english-allowlist.txt";
+
+    /// <summary>
+    /// Repository-relative path of the checked-in inventory that classifies every unkeyed report
+    /// body the production tree still authors.
+    /// </summary>
+    internal const string UnkeyedReportInventoryRelativePath =
+        "tools/localization/gui-english-unkeyed-report-bodies.txt";
 
     /// <summary>
     /// Source that maps every stable operation id to the key its display name resolves through.
@@ -82,7 +100,8 @@ internal static class GuiEnglishScanner
     /// A literal operation id is drawn by <c>ApplyReportUiTextComposer</c> when the id has no
     /// display key, so each of these arguments is checked against the operation registry. Direct
     /// <c>PublishReport</c> calls are the common case; the other entries are the local helpers that
-    /// forward an operation id into it.
+    /// forward an operation id into it. <c>RequireAdditionsPage</c> is the Additions-page gate every
+    /// Additions-only command routes through before its own publish sink.
     /// </remarks>
     private static readonly Dictionary<string, int> OperationSinkArguments =
         new Dictionary<string, int>(StringComparer.Ordinal)
@@ -93,6 +112,7 @@ internal static class GuiEnglishScanner
             { "ReportPageCommandUnavailable", 0 },
             { "PublishCatalogActionUnavailable", 0 },
             { "TryPickPlacement", 1 },
+            { "RequireAdditionsPage", 0 },
         };
 
     /// <summary>
@@ -136,6 +156,8 @@ internal static class GuiEnglishScanner
     private static readonly Regex KeyPattern = new Regex(
         "^editor\\.(ui|status|report|history)\\.[a-z0-9]+(\\.[a-z0-9]+)*$",
         RegexOptions.CultureInvariant);
+
+    private const string UnknownMember = "<unknown>";
 
     /// <summary>Every source the gate scans, as repository-relative forward-slash paths.</summary>
     internal static IReadOnlyList<string> DiscoverScannedFiles(string repositoryRoot)
@@ -219,9 +241,20 @@ internal static class GuiEnglishScanner
     /// Two rules apply to every production source. A literal passed as a stable operation id to a
     /// publish sink must have a display key, because an unmapped id is drawn as its own text in
     /// the last-report line. The message argument of a non-keyed <c>Error</c> or <c>Warning</c>
-    /// helper must not contain a string literal, because that entry can become the actionable
-    /// message the widget draws; framework diagnostics, dependency text, and pure-logic
-    /// <c>out string error</c> values arrive through variables and stay untranslated by contract.
+    /// helper is the second rule: a body containing a string literal is always a violation,
+    /// because editor prose can never be justified. A body passed through a variable is a
+    /// violation unless its call site is classified in the checked-in inventory at
+    /// <see cref="UnkeyedReportInventoryRelativePath"/> as a framework diagnostic, a pure-logic
+    /// <c>out string error</c>, or copied runtime text. An inventory entry that no longer matches
+    /// a call site is stale.
+    /// </para>
+    /// <para>
+    /// The inventory identity is the source path, the enclosing member, the normalized message
+    /// argument, and a one-based occurrence number among identical sites in that member. Line
+    /// numbers are deliberately absent, so inserting a blank line or a comment does not invalidate
+    /// an entry, while changing the member, the body expression, or removing a call site does.
+    /// Normalization removes comments, collapses whitespace, drops a leading <c>message:</c>
+    /// label, and trims the result.
     /// </para>
     /// <para>
     /// <c>Info</c> bodies are deliberately outside the second rule. <c>ApplyReportSurface</c>
@@ -235,10 +268,18 @@ internal static class GuiEnglishScanner
     /// </remarks>
     internal static IReadOnlyList<GuiEnglishViolation> EvaluateReportAuthoring(
         IEnumerable<KeyValuePair<string, string>> sources,
-        GuiEnglishAllowList allowList)
+        GuiEnglishAllowList allowList,
+        UnkeyedReportInventory inventory)
     {
+        if (inventory == null)
+        {
+            throw new ArgumentNullException(nameof(inventory));
+        }
+
         HashSet<string> operations = MappedOperationIds(allowList);
-        List<GuiEnglishViolation> violations = [];
+        List<GuiEnglishViolation> violations = new List<GuiEnglishViolation>(inventory.Violations);
+        Dictionary<string, int> occurrencesBySite = new Dictionary<string, int>(StringComparer.Ordinal);
+        HashSet<string> matchedEntries = new HashSet<string>(StringComparer.Ordinal);
         foreach (KeyValuePair<string, string> source in sources)
         {
             foreach (SourceInvocation invocation in ScanInvocations(source.Value))
@@ -271,19 +312,69 @@ internal static class GuiEnglishScanner
                         continue;
                     }
 
-                    foreach (ScannedLiteral literal in message.Literals)
+                    if (message.Literals.Count > 0)
                     {
-                        violations.Add(GuiEnglishViolation.UnkeyedReportMessage(
+                        foreach (ScannedLiteral literal in message.Literals)
+                        {
+                            violations.Add(GuiEnglishViolation.UnkeyedReportMessage(
+                                source.Key,
+                                literal.Line,
+                                literal.Value,
+                                invocation.MethodName));
+                        }
+
+                        continue;
+                    }
+
+                    string member = FindEnclosingMember(source.Value, invocation.Offset)
+                        ?? UnknownMember;
+                    string body = NormalizeReportBody(message.Text);
+                    string site = UnkeyedReportInventory.SiteIdentity(
+                        source.Key,
+                        member,
+                        body);
+                    occurrencesBySite.TryGetValue(site, out int occurrence);
+                    occurrence++;
+                    occurrencesBySite[site] = occurrence;
+                    string identity = UnkeyedReportInventory.SiteIdentity(site, occurrence);
+                    if (inventory.Contains(identity))
+                    {
+                        matchedEntries.Add(identity);
+                    }
+                    else
+                    {
+                        violations.Add(GuiEnglishViolation.UninventoriedReportBody(
                             source.Key,
-                            literal.Line,
-                            literal.Value,
-                            invocation.MethodName));
+                            message.Line,
+                            invocation.MethodName,
+                            member,
+                            body,
+                            occurrence));
                     }
                 }
             }
         }
 
+        foreach (UnkeyedReportInventoryEntry entry in inventory.Entries)
+        {
+            if (!matchedEntries.Contains(entry.Identity))
+            {
+                violations.Add(GuiEnglishViolation.StaleUnkeyedReportEntry(entry));
+            }
+        }
+
         return violations;
+    }
+
+    /// <summary>
+    /// Evaluates report authoring against an empty inventory, so every variable body is
+    /// unclassified.
+    /// </summary>
+    internal static IReadOnlyList<GuiEnglishViolation> EvaluateReportAuthoring(
+        IEnumerable<KeyValuePair<string, string>> sources,
+        GuiEnglishAllowList allowList)
+    {
+        return EvaluateReportAuthoring(sources, allowList, UnkeyedReportInventory.Empty);
     }
 
     /// <summary>
@@ -1831,6 +1922,263 @@ internal static class GuiEnglishScanner
         return new GuiEnglishAllowList(entriesByFile, violations);
     }
 
+    /// <summary>Parses the checked-in unkeyed report-body inventory.</summary>
+    /// <remarks>
+    /// Each entry is a <c>member:</c>, <c>body:</c>, optional <c>occurrence:</c>, and
+    /// <c>reason:</c> block under a <c>file:</c> group. The reason must start with one of the
+    /// three classification prefixes, so an entry cannot record editor prose as "accepted" without
+    /// claiming a framework, pure-logic, or runtime origin. A duplicate identity, a missing field,
+    /// an unknown line, and an invalid occurrence are parser violations.
+    /// </remarks>
+    internal static UnkeyedReportInventory ParseUnkeyedReportInventory(
+        IEnumerable<string> lines)
+    {
+        List<UnkeyedReportInventoryEntry> entries = [];
+        List<GuiEnglishViolation> violations = [];
+        Dictionary<string, UnkeyedReportInventoryEntry> identities =
+            new Dictionary<string, UnkeyedReportInventoryEntry>(StringComparer.Ordinal);
+        string file = null;
+        string member = null;
+        string body = null;
+        string reason = null;
+        UnkeyedReportReasonKind reasonKind = default;
+        int occurrence = 1;
+        bool hasOccurrence = false;
+        int entryLine = 0;
+        bool entryStarted = false;
+        bool entryInvalid = false;
+        int lineNumber = 0;
+
+        void ResetEntry()
+        {
+            member = null;
+            body = null;
+            reason = null;
+            reasonKind = default;
+            occurrence = 1;
+            hasOccurrence = false;
+            entryLine = 0;
+            entryStarted = false;
+            entryInvalid = false;
+        }
+
+        void FinishEntry()
+        {
+            if (!entryStarted)
+            {
+                return;
+            }
+
+            if (entryInvalid)
+            {
+                ResetEntry();
+                return;
+            }
+
+            if (body == null)
+            {
+                violations.Add(GuiEnglishViolation.MalformedUnkeyedReportInventory(
+                    entryLine,
+                    "The entry for member '" + member + "' has no 'body:' line."));
+                ResetEntry();
+                return;
+            }
+
+            if (reason == null)
+            {
+                violations.Add(GuiEnglishViolation.MalformedUnkeyedReportInventory(
+                    entryLine,
+                    "The entry for member '" + member + "' and body '" + body + "' has no 'reason:' line."));
+                ResetEntry();
+                return;
+            }
+
+            UnkeyedReportInventoryEntry entry = new UnkeyedReportInventoryEntry(
+                file,
+                member,
+                body,
+                occurrence,
+                reasonKind,
+                reason,
+                entryLine);
+            if (identities.TryGetValue(entry.Identity, out UnkeyedReportInventoryEntry existing))
+            {
+                violations.Add(GuiEnglishViolation.DuplicateUnkeyedReportEntry(
+                    entryLine,
+                    existing.Line,
+                    file,
+                    member,
+                    body,
+                    occurrence));
+                ResetEntry();
+                return;
+            }
+
+            identities.Add(entry.Identity, entry);
+            entries.Add(entry);
+            ResetEntry();
+        }
+
+        foreach (string line in lines)
+        {
+            lineNumber++;
+            string trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed[0] == '#')
+            {
+                continue;
+            }
+
+            if (trimmed.StartsWith("file:", StringComparison.Ordinal))
+            {
+                FinishEntry();
+                string path = trimmed.Substring("file:".Length).Trim();
+                if (path.Length == 0)
+                {
+                    violations.Add(GuiEnglishViolation.MalformedUnkeyedReportInventory(
+                        lineNumber,
+                        "A 'file:' group has no path."));
+                    file = null;
+                    continue;
+                }
+
+                file = path;
+                continue;
+            }
+
+            if (trimmed.StartsWith("member:", StringComparison.Ordinal))
+            {
+                FinishEntry();
+                string value = trimmed.Substring("member:".Length).Trim();
+                if (file == null)
+                {
+                    violations.Add(GuiEnglishViolation.MalformedUnkeyedReportInventory(
+                        lineNumber,
+                        "A 'member:' entry appears before the first 'file:' group."));
+                    continue;
+                }
+
+                if (value.Length == 0)
+                {
+                    violations.Add(GuiEnglishViolation.MalformedUnkeyedReportInventory(
+                        lineNumber,
+                        "A 'member:' entry has no name."));
+                    continue;
+                }
+
+                member = value;
+                entryLine = lineNumber;
+                entryStarted = true;
+                continue;
+            }
+
+            if (!entryStarted)
+            {
+                violations.Add(GuiEnglishViolation.MalformedUnkeyedReportInventory(
+                    lineNumber,
+                    "A field appears before the first 'member:' entry."));
+                continue;
+            }
+
+            if (trimmed.StartsWith("body:", StringComparison.Ordinal))
+            {
+                string value = trimmed.Substring("body:".Length).Trim();
+                if (body != null || value.Length == 0)
+                {
+                    violations.Add(GuiEnglishViolation.MalformedUnkeyedReportInventory(
+                        lineNumber,
+                        "An entry must have exactly one non-empty 'body:' line."));
+                    entryInvalid = true;
+                    continue;
+                }
+
+                body = value;
+                continue;
+            }
+
+            if (trimmed.StartsWith("occurrence:", StringComparison.Ordinal))
+            {
+                string value = trimmed.Substring("occurrence:".Length).Trim();
+                if (hasOccurrence
+                    || !int.TryParse(
+                        value,
+                        NumberStyles.None,
+                        CultureInfo.InvariantCulture,
+                        out occurrence)
+                    || occurrence < 1)
+                {
+                    violations.Add(GuiEnglishViolation.MalformedUnkeyedReportInventory(
+                        lineNumber,
+                        "An 'occurrence:' line must appear once and be a positive integer."));
+                    entryInvalid = true;
+                    continue;
+                }
+
+                hasOccurrence = true;
+                continue;
+            }
+
+            if (trimmed.StartsWith("reason:", StringComparison.Ordinal))
+            {
+                string value = trimmed.Substring("reason:".Length).Trim();
+                if (reason != null
+                    || !TryParseUnkeyedReportReason(value, out reasonKind, out string detail))
+                {
+                    violations.Add(GuiEnglishViolation.MalformedUnkeyedReportInventory(
+                        lineNumber,
+                        "A 'reason:' line must appear once and start with 'framework diagnostic:', "
+                        + "'pure-logic error:', or 'runtime text:'."));
+                    entryInvalid = true;
+                    continue;
+                }
+
+                reason = detail;
+                continue;
+            }
+
+            violations.Add(GuiEnglishViolation.MalformedUnkeyedReportInventory(
+                lineNumber,
+                "Unrecognized inventory line '" + trimmed + "'."));
+            entryInvalid = true;
+        }
+
+        FinishEntry();
+        return new UnkeyedReportInventory(entries, violations);
+    }
+
+    private static bool TryParseUnkeyedReportReason(
+        string value,
+        out UnkeyedReportReasonKind kind,
+        out string detail)
+    {
+        const string FrameworkPrefix = "framework diagnostic:";
+        const string PureLogicPrefix = "pure-logic error:";
+        const string RuntimePrefix = "runtime text:";
+        if (value.StartsWith(FrameworkPrefix, StringComparison.Ordinal))
+        {
+            kind = UnkeyedReportReasonKind.FrameworkDiagnostic;
+            detail = value.Substring(FrameworkPrefix.Length).Trim();
+            return detail.Length > 0;
+        }
+
+        if (value.StartsWith(PureLogicPrefix, StringComparison.Ordinal))
+        {
+            kind = UnkeyedReportReasonKind.PureLogicError;
+            detail = value.Substring(PureLogicPrefix.Length).Trim();
+            return detail.Length > 0;
+        }
+
+        if (value.StartsWith(RuntimePrefix, StringComparison.Ordinal))
+        {
+            kind = UnkeyedReportReasonKind.RuntimeText;
+            detail = value.Substring(RuntimePrefix.Length).Trim();
+            return detail.Length > 0;
+        }
+
+        kind = default;
+        detail = null;
+        return false;
+    }
+
     /// <summary>
     /// Evaluates scanned sources against the allow-list and the shipped English key set.
     /// </summary>
@@ -2012,11 +2360,18 @@ internal static class GuiEnglishScanner
                 cursor,
                 lineStarts,
                 out int closeIndex);
+            if (IsMethodDeclaration(source, identifierStart, closeIndex))
+            {
+                index = closeIndex + 1;
+                continue;
+            }
+
             invocations.Add(new SourceInvocation(
                 methodName,
                 ReadReceiver(source, identifierStart),
                 LineAt(lineStarts, identifierStart),
-                arguments));
+                arguments,
+                identifierStart));
             index = closeIndex + 1;
         }
 
@@ -2162,6 +2517,314 @@ internal static class GuiEnglishScanner
         }
 
         return invocation.Arguments.Count > 2 ? invocation.Arguments[2] : null;
+    }
+
+    /// <summary>
+    /// Finds the member whose brace range encloses a call site, for the inventory identity.
+    /// </summary>
+    /// <remarks>
+    /// The innermost brace pair containing the call names the member. A method body is preceded by
+    /// its parameter list, so the identifier before that list is the method name. Property,
+    /// accessor, and nested block braces are handled by skipping accessor and control keywords and
+    /// walking outward. A lambda body has no name of its own and is attributed to the member that
+    /// contains it.
+    /// </remarks>
+    private static string FindEnclosingMember(string source, int offset)
+    {
+        string masked = MaskText(source);
+        Stack<int> openBraces = new Stack<int>();
+        string innermost = null;
+        int innermostOpen = -1;
+        for (int index = 0; index < masked.Length; index++)
+        {
+            if (masked[index] == '{')
+            {
+                openBraces.Push(index);
+                continue;
+            }
+
+            if (masked[index] != '}' || openBraces.Count == 0)
+            {
+                continue;
+            }
+
+            int open = openBraces.Pop();
+            if (open >= offset || index <= offset || open <= innermostOpen)
+            {
+                continue;
+            }
+
+            string name = MemberNameBefore(masked, open);
+            if (name != null)
+            {
+                innermost = name;
+                innermostOpen = open;
+            }
+        }
+
+        return innermost;
+    }
+
+    /// <summary>
+    /// True when an identifier plus argument list is a method declaration rather than a call.
+    /// </summary>
+    /// <remarks>
+    /// The report-authoring rules inspect calls, so the method declarations of
+    /// <c>ApplyReport.Error</c> and <c>ApplyReport.Warning</c> must not be mistaken for unkeyed
+    /// bodies. A declaration is followed by a body, an expression body, or a semicolon, and is
+    /// preceded by a return type or modifier keyword; an expression prefix such as
+    /// <c>return</c> marks a call instead.
+    /// </remarks>
+    private static bool IsMethodDeclaration(string source, int identifierStart, int closeIndex)
+    {
+        int after = SkipWhitespace(source, closeIndex + 1);
+        if (after >= source.Length
+            || (source[after] != '{' && source[after] != '=' && source[after] != ';'))
+        {
+            return false;
+        }
+
+        int before = PreviousSignificantIndex(source, identifierStart);
+        if (before < 0)
+        {
+            return false;
+        }
+
+        if (source[before] == '>')
+        {
+            return true;
+        }
+
+        if (!IsIdentifierPart(source[before]))
+        {
+            return false;
+        }
+
+        string token = ReadIdentifierBefore(source, identifierStart);
+        if (token == null)
+        {
+            return false;
+        }
+
+        if (IsDeclarationKeyword(token))
+        {
+            return true;
+        }
+
+        return !IsExpressionPrefixKeyword(token);
+    }
+
+    private static bool IsDeclarationKeyword(string name)
+    {
+        switch (name)
+        {
+            case "public":
+            case "private":
+            case "protected":
+            case "internal":
+            case "static":
+            case "abstract":
+            case "virtual":
+            case "sealed":
+            case "override":
+            case "extern":
+            case "unsafe":
+            case "async":
+            case "partial":
+            case "readonly":
+            case "void":
+            case "string":
+            case "bool":
+            case "byte":
+            case "sbyte":
+            case "short":
+            case "ushort":
+            case "int":
+            case "uint":
+            case "long":
+            case "ulong":
+            case "float":
+            case "double":
+            case "decimal":
+            case "char":
+            case "object":
+            case "dynamic":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool IsExpressionPrefixKeyword(string name)
+    {
+        switch (name)
+        {
+            case "return":
+            case "await":
+            case "throw":
+            case "yield":
+            case "case":
+            case "else":
+            case "in":
+            case "out":
+            case "ref":
+            case "is":
+            case "as":
+            case "new":
+            case "typeof":
+            case "sizeof":
+            case "default":
+            case "nameof":
+            case "when":
+            case "and":
+            case "or":
+            case "not":
+            case "with":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static string MemberNameBefore(string masked, int openBrace)
+    {
+        int previous = PreviousSignificantIndex(masked, openBrace);
+        if (previous < 0)
+        {
+            return null;
+        }
+
+        if (masked[previous] == ')')
+        {
+            int openParenthesis = FindMatchingOpenParenthesis(masked, previous);
+            if (openParenthesis < 0)
+            {
+                return null;
+            }
+
+            string methodName = ReadIdentifierBefore(masked, openParenthesis);
+            return methodName != null && !IsControlKeyword(methodName) ? methodName : null;
+        }
+
+        if (!IsIdentifierPart(masked[previous]))
+        {
+            return null;
+        }
+
+        string name = ReadIdentifierBefore(masked, openBrace);
+        return name != null && !IsBlockKeyword(name) ? name : null;
+    }
+
+    private static int FindMatchingOpenParenthesis(string masked, int closeParenthesis)
+    {
+        int depth = 0;
+        for (int index = closeParenthesis; index >= 0; index--)
+        {
+            if (masked[index] == ')')
+            {
+                depth++;
+            }
+            else if (masked[index] == '(')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return index;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool IsControlKeyword(string name)
+    {
+        switch (name)
+        {
+            case "if":
+            case "for":
+            case "foreach":
+            case "while":
+            case "switch":
+            case "catch":
+            case "using":
+            case "lock":
+            case "fixed":
+            case "checked":
+            case "unchecked":
+            case "when":
+            case "nameof":
+            case "typeof":
+            case "sizeof":
+            case "default":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool IsBlockKeyword(string name)
+    {
+        switch (name)
+        {
+            case "try":
+            case "else":
+            case "do":
+            case "finally":
+            case "unsafe":
+            case "checked":
+            case "unchecked":
+            case "switch":
+            case "get":
+            case "set":
+            case "init":
+            case "add":
+            case "remove":
+            case "new":
+            case "where":
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Normalizes a message-argument expression into the stable text the inventory matches.
+    /// </summary>
+    /// <remarks>
+    /// Comments are removed, whitespace runs collapse to one space, a leading <c>message:</c>
+    /// argument label is dropped, and the ends are trimmed. A literal body is excluded before this
+    /// point, so masking its text never hides editor prose.
+    /// </remarks>
+    private static string NormalizeReportBody(string text)
+    {
+        string value = text.Trim();
+        if (value.StartsWith("message:", StringComparison.Ordinal))
+        {
+            value = value.Substring("message:".Length).Trim();
+        }
+
+        string masked = MaskText(value);
+        StringBuilder builder = new StringBuilder(masked.Length);
+        bool pendingSpace = false;
+        foreach (char character in masked)
+        {
+            if (char.IsWhiteSpace(character))
+            {
+                pendingSpace = builder.Length > 0;
+                continue;
+            }
+
+            if (pendingSpace)
+            {
+                builder.Append(' ');
+            }
+
+            builder.Append(character);
+            pendingSpace = false;
+        }
+
+        return builder.ToString();
     }
 
     private static bool IsLoggerReceiver(string receiver)
@@ -2859,12 +3522,14 @@ internal sealed class SourceInvocation
         string methodName,
         string receiver,
         int line,
-        IReadOnlyList<InvocationArgument> arguments)
+        IReadOnlyList<InvocationArgument> arguments,
+        int offset)
     {
         MethodName = methodName;
         Receiver = receiver;
         Line = line;
         Arguments = arguments;
+        Offset = offset;
     }
 
     internal string MethodName { get; }
@@ -2874,6 +3539,9 @@ internal sealed class SourceInvocation
 
     /// <summary>One-based line of the method identifier.</summary>
     internal int Line { get; }
+
+    /// <summary>Zero-based offset of the method identifier in the scanned source.</summary>
+    internal int Offset { get; }
 
     internal IReadOnlyList<InvocationArgument> Arguments { get; }
 }
@@ -2939,6 +3607,106 @@ internal sealed class GuiEnglishAllowList
     internal IReadOnlyList<GuiEnglishViolation> Violations { get; }
 }
 
+/// <summary>Why an unkeyed report body is allowed to stay untranslated.</summary>
+internal enum UnkeyedReportReasonKind
+{
+    /// <summary>Text authored by the Level Framework, a dependency, or the engine.</summary>
+    FrameworkDiagnostic,
+
+    /// <summary>A validation, identity, or serialization result returned through an out parameter.</summary>
+    PureLogicError,
+
+    /// <summary>Text authored by a runtime component and copied unchanged.</summary>
+    RuntimeText,
+}
+
+/// <summary>One classified unkeyed report-body call site.</summary>
+internal sealed class UnkeyedReportInventoryEntry
+{
+    internal UnkeyedReportInventoryEntry(
+        string file,
+        string member,
+        string body,
+        int occurrence,
+        UnkeyedReportReasonKind reasonKind,
+        string reason,
+        int line)
+    {
+        File = file;
+        Member = member;
+        Body = body;
+        Occurrence = occurrence;
+        ReasonKind = reasonKind;
+        Reason = reason;
+        Line = line;
+        Identity = UnkeyedReportInventory.SiteIdentity(
+            UnkeyedReportInventory.SiteIdentity(file, member, body),
+            occurrence);
+    }
+
+    /// <summary>Repository-relative production source path.</summary>
+    internal string File { get; }
+
+    /// <summary>Method or property whose body contains the call.</summary>
+    internal string Member { get; }
+
+    /// <summary>Normalized message-argument expression.</summary>
+    internal string Body { get; }
+
+    /// <summary>One-based index among identical file/member/body sites.</summary>
+    internal int Occurrence { get; }
+
+    /// <summary>Classification category that permits the body to stay untranslated.</summary>
+    internal UnkeyedReportReasonKind ReasonKind { get; }
+
+    /// <summary>Why this specific body belongs to the category.</summary>
+    internal string Reason { get; }
+
+    /// <summary>One-based inventory line where the entry begins.</summary>
+    internal int Line { get; }
+
+    /// <summary>Stable identity the evaluator matches against a call site.</summary>
+    internal string Identity { get; }
+}
+
+/// <summary>The parsed unkeyed report-body inventory and its parser violations.</summary>
+internal sealed class UnkeyedReportInventory
+{
+    internal static readonly UnkeyedReportInventory Empty = new UnkeyedReportInventory([], []);
+
+    private readonly HashSet<string> _identities;
+
+    internal UnkeyedReportInventory(
+        IReadOnlyList<UnkeyedReportInventoryEntry> entries,
+        IReadOnlyList<GuiEnglishViolation> violations)
+    {
+        Entries = entries;
+        Violations = violations;
+        _identities = new HashSet<string>(
+            entries.Select(entry => entry.Identity),
+            StringComparer.Ordinal);
+    }
+
+    internal IReadOnlyList<UnkeyedReportInventoryEntry> Entries { get; }
+
+    internal IReadOnlyList<GuiEnglishViolation> Violations { get; }
+
+    internal bool Contains(string identity)
+    {
+        return _identities.Contains(identity);
+    }
+
+    internal static string SiteIdentity(string file, string member, string body)
+    {
+        return file + "\u001F" + member + "\u001F" + body;
+    }
+
+    internal static string SiteIdentity(string site, int occurrence)
+    {
+        return site + "\u001F" + occurrence.ToString(CultureInfo.InvariantCulture);
+    }
+}
+
 /// <summary>Why the GUI English gate rejected a source, an allow-list entry, or the allow-list.</summary>
 internal enum GuiEnglishViolationKind
 {
@@ -2952,6 +3720,10 @@ internal enum GuiEnglishViolationKind
     MalformedAllowList,
     UnkeyedOperationLiteral,
     UnkeyedReportMessage,
+    UninventoriedReportBody,
+    StaleUnkeyedReportEntry,
+    MalformedUnkeyedReportInventory,
+    DuplicateUnkeyedReportEntry,
     UntranslatedReportArgument,
 }
 
@@ -3099,8 +3871,73 @@ internal sealed class GuiEnglishViolation
             literal,
             "Report message literal '" + literal + "' at " + file + ":" + line
             + " is passed to ApplyReport." + method + " without a key. Use the keyed "
-            + method + "Key helper with an editor.report.message.* key; a variable is accepted "
-            + "only for framework or pure-logic text that stays untranslated.");
+            + method + "Key helper with an editor.report.message.* key; a literal body can never "
+            + "be justified by the unkeyed-report inventory.");
+    }
+
+    internal static GuiEnglishViolation UninventoriedReportBody(
+        string file,
+        int line,
+        string method,
+        string member,
+        string body,
+        int occurrence)
+    {
+        return new GuiEnglishViolation(
+            GuiEnglishViolationKind.UninventoriedReportBody,
+            file,
+            line,
+            body,
+            "Unkeyed report body '" + body + "' at " + file + ":" + line + " in member '"
+            + member + "' (occurrence " + occurrence + ") is passed to ApplyReport." + method
+            + " and is not classified. Use the keyed " + method + "Key helper, or add an entry "
+            + "for this file, member, body, and occurrence to "
+            + UnkeyedReportInventoryLabel + " with a framework-diagnostic, pure-logic-error, or "
+            + "runtime-text reason.");
+    }
+
+    internal static GuiEnglishViolation StaleUnkeyedReportEntry(
+        UnkeyedReportInventoryEntry entry)
+    {
+        return new GuiEnglishViolation(
+            GuiEnglishViolationKind.StaleUnkeyedReportEntry,
+            entry.File,
+            entry.Line,
+            entry.Body,
+            "Stale unkeyed-report inventory entry for '" + entry.File + "' member '"
+            + entry.Member + "' body '" + entry.Body + "' occurrence " + entry.Occurrence
+            + " at " + UnkeyedReportInventoryLabel + ":" + entry.Line
+            + " no longer matches an ApplyReport.Error or ApplyReport.Warning call site. "
+            + "Remove the entry or restore the call site.");
+    }
+
+    internal static GuiEnglishViolation MalformedUnkeyedReportInventory(int line, string message)
+    {
+        return new GuiEnglishViolation(
+            GuiEnglishViolationKind.MalformedUnkeyedReportInventory,
+            UnkeyedReportInventoryLabel,
+            line,
+            null,
+            message + " (" + UnkeyedReportInventoryLabel + ":" + line + ")");
+    }
+
+    internal static GuiEnglishViolation DuplicateUnkeyedReportEntry(
+        int line,
+        int existingLine,
+        string file,
+        string member,
+        string body,
+        int occurrence)
+    {
+        return new GuiEnglishViolation(
+            GuiEnglishViolationKind.DuplicateUnkeyedReportEntry,
+            UnkeyedReportInventoryLabel,
+            line,
+            body,
+            "Duplicate unkeyed-report inventory entry for '" + file + "' member '" + member
+            + "' body '" + body + "' occurrence " + occurrence + " at "
+            + UnkeyedReportInventoryLabel + ":" + line + "; the same identity is already "
+            + "declared at " + UnkeyedReportInventoryLabel + ":" + existingLine + ".");
     }
 
     internal static GuiEnglishViolation UntranslatedEnumArgument(
@@ -3138,4 +3975,7 @@ internal sealed class GuiEnglishViolation
     }
 
     private const string AllowListLabel = GuiEnglishScanner.AllowListRelativePath;
+
+    private const string UnkeyedReportInventoryLabel =
+        GuiEnglishScanner.UnkeyedReportInventoryRelativePath;
 }

@@ -1,0 +1,221 @@
+# Unkeyed report-body inventory
+#
+# Every production ApplyReport.Error and ApplyReport.Warning call site whose drawn body is not
+# keyed is classified here. A message body containing a string literal is never accepted, even if
+# this file lists it: editor prose can never be justified by an inventory entry. A body passed
+# through a variable is accepted only when its call site matches an entry below.
+#
+# Identity: repository-relative source path + enclosing member + normalized message-argument
+# expression + a one-based occurrence number among identical sites in that member. Line numbers
+# are deliberately absent, so inserting a blank line or a comment does not invalidate an entry.
+# Changing the member or the body expression, or removing a call site, makes the old entry stale.
+# Several identical call sites in one member are distinguished by occurrence, counting in source
+# order; the first site is 1.
+#
+# Normalization: the message argument is trimmed, a leading 'message:' argument label is
+# dropped, comments are removed, and each whitespace run collapses to one space. The result is
+# the value written on the body line. Body text is ASCII C# source, not a literal value.
+#
+# Reason categories:
+#   framework diagnostic: text authored by the Level Framework, a dependency, or the engine;
+#   pure-logic error: a validation, identity, or serialization result returned through an
+#     'out string error' parameter by a pure-logic class;
+#   runtime text: text authored by a runtime component and copied unchanged.
+# An entry whose category is missing or unknown is malformed. An entry that no longer matches a
+# call site is a failure, so this list cannot silently rot.
+#
+# Format:
+#   - lines starting with '#' are comments; empty lines are ignored;
+#   - 'file: <repo-relative path with forward slashes>' opens one source group;
+#   - 'member: <method or property name>' starts one entry;
+#   - 'body: <normalized message argument>' gives the identity text;
+#   - 'occurrence: <positive integer>' is optional and defaults to 1;
+#   - 'reason: <category>: <why this body is not editor prose>' classifies the entry.
+# The parser rejects a missing file, member, body, or reason; an invalid occurrence; an unknown
+# category; and a duplicate identity.
+
+file: Blasphemous.EditorMode/Content/CreatorCatalogActionRouter.cs
+
+member: Unavailable
+body: message
+reason: runtime text: the catalog reason has no key, so the text comes from Level Framework registry or runtime catalog data and is copied as written.
+
+file: Blasphemous.EditorMode/Content/CreatorFailure.cs
+
+member: AddTo
+body: Message
+reason: runtime text: an external creator failure carries text authored by the Level Framework creator registry or a runtime lookup, not by the editor.
+
+file: Blasphemous.EditorMode/Diagnostics/ApplyReport.cs
+
+member: WarningFallbackKey
+body: runtimeMessage
+occurrence: 1
+reason: runtime text: a runtime diagnostic supplied by the component is copied unchanged; only the keyed fallback sentence is localized.
+
+member: ErrorFallbackKey
+body: runtimeMessage
+occurrence: 1
+reason: runtime text: a runtime diagnostic supplied by the component is copied unchanged; only the keyed fallback sentence is localized.
+
+member: WarningFallbackKey
+body: runtimeMessage
+occurrence: 2
+reason: runtime text: the skipped-flag overload copies the same runtime diagnostic unchanged.
+
+member: ErrorFallbackKey
+body: runtimeMessage
+occurrence: 2
+reason: runtime text: the skipped-flag overload copies the same runtime diagnostic unchanged.
+
+member: MergeFrameworkDiagnostics
+body: diagnostic.Message
+occurrence: 1
+reason: framework diagnostic: Level Framework errors are copied unchanged so the operator reads the framework's own code and detail.
+
+member: MergeFrameworkDiagnostics
+body: diagnostic.Message
+occurrence: 2
+reason: framework diagnostic: Level Framework warnings are copied unchanged so the operator reads the framework's own code and detail.
+
+member: MergeRetainedAdditionDiagnostics
+body: diagnostic.Message
+occurrence: 1
+reason: framework diagnostic: retained-addition diagnostics are framework data and are copied unchanged.
+
+member: MergeDependencyDiagnostics
+body: diagnostic.Message
+occurrence: 1
+reason: framework diagnostic: dependency diagnostics are authored by the dependency checker and copied unchanged.
+
+file: Blasphemous.EditorMode/Diagnostics/EditorFlowRecovery.cs
+
+member: Run
+body: exception.Message
+occurrence: 1
+reason: runtime text: the exception is thrown by the executing editor action, not authored by the recovery wrapper.
+
+member: Run
+body: exception.Message
+occurrence: 2
+reason: runtime text: the recovery callback's exception text is copied unchanged.
+
+file: Blasphemous.EditorMode/Editing/LevelEditSession.cs
+
+member: TryResolveOriginalObjectConflict
+body: identityError
+reason: pure-logic error: OriginalObjectIdentity.TryCreate returned this identity-format error through an out parameter.
+
+member: ValidateOriginalObjectModification
+body: identityError
+reason: pure-logic error: OriginalObjectIdentity.TryCreate returned this identity-format error through an out parameter.
+
+member: ValidateOriginalObjectDeletion
+body: identityError
+reason: pure-logic error: OriginalObjectIdentity.TryCreate returned this identity-format error through an out parameter.
+
+file: Blasphemous.EditorMode/Editing/OriginalObjectCatalog.cs
+
+member: Build
+body: snapshot.AddressError
+reason: pure-logic error: UnityOriginalObjectPaths.TryGetAddress returned this addressing error through an out parameter.
+
+member: Build
+body: identityError
+reason: pure-logic error: OriginalObjectIdentity.TryCreate returned this identity-format error through an out parameter.
+
+member: TryPresentCandidates
+body: error
+reason: pure-logic error: the Original Object hit source returned this failure text through an out parameter.
+
+member: TryPresentCandidates
+body: !string.IsNullOrEmpty(hit.Diagnostic) ? hit.Diagnostic : identityError
+reason: runtime text: the runtime hit adapter's diagnostic is drawn when present; the identity parser's out-parameter error is only its fallback.
+
+member: TryPresentCandidates
+body: hit.Diagnostic
+reason: runtime text: the Original Object hit adapter authored this diagnostic.
+
+member: TryResolveConflict
+body: identityError
+reason: pure-logic error: OriginalObjectIdentity.TryCreate returned this identity-format error through an out parameter.
+
+member: TryValidatePendingTargets
+body: identityError
+reason: pure-logic error: OriginalObjectIdentity.TryCreate returned this identity-format error through an out parameter.
+
+file: Blasphemous.EditorMode/Editing/RuntimePlacementManager.cs
+
+member: TryPlaceCore
+body: exception.Message
+occurrence: 1
+reason: runtime text: the placement record constructor threw this exception, whose text is copied unchanged.
+
+member: TryPlaceCore
+body: exception.Message
+occurrence: 2
+reason: runtime text: the runtime placement factory threw this exception, whose text is copied unchanged.
+
+member: TryProjectExisting
+body: adoptionError
+reason: pure-logic error: the runtime adopter returned this failure text through an out parameter.
+
+member: TryProjectExisting
+body: exception.Message
+reason: runtime text: the runtime placement factory threw this exception, whose text is copied unchanged.
+
+member: ReportCreatorLookupFallback
+body: fallback.CreatorLookupFailure
+reason: runtime text: the runtime projection handle reports its own creator-lookup failure.
+
+member: TrySetProperty
+body: error
+reason: pure-logic error: CreatorPropertyDefinition.TrySerialize returned this validation error through an out parameter.
+
+member: RestoreSnapshot
+body: exception.Message
+reason: runtime text: the runtime placement factory threw this exception during history restore, and its text is copied unchanged.
+
+member: Rollback
+body: exception.Message
+occurrence: 1
+reason: runtime text: a runtime projection threw while reapplying its previous record during rollback.
+
+member: Rollback
+body: exception.Message
+occurrence: 2
+reason: runtime text: a runtime projection threw while destroying a created handle during rollback.
+
+member: Rollback
+body: exception.Message
+occurrence: 3
+reason: runtime text: the runtime placement factory threw while recreating a destroyed handle during rollback.
+
+member: Rollback
+body: exception.Message
+occurrence: 4
+reason: runtime text: a stale restored projection threw while being cleaned up during rollback.
+
+file: Blasphemous.EditorMode/EditorMode.cs
+
+member: PublishCreatorInventoryDiagnostics
+body: diagnostic.Message
+occurrence: 1
+reason: runtime text: CreatorInventoryDiagnostic.Message is authored by the runtime creator inventory.
+
+member: PublishCreatorInventoryDiagnostics
+body: diagnostic.Message
+occurrence: 2
+reason: runtime text: the same runtime creator-inventory diagnostic text is copied for a warning entry.
+
+file: Blasphemous.EditorMode/Framework/LevelFrameworkReflectionSnapshotStore.cs
+
+member: AddUnsupported
+body: message
+reason: framework diagnostic: the message describes a Level Framework reflection or snapshot shape mismatch and is composed by the framework adapter.
+
+file: Blasphemous.EditorMode/Runtime/UnityOriginalObjectBaselineCapture.cs
+
+member: Capture
+body: sceneError
+reason: pure-logic error: UnityOriginalObjectPaths.TryGetScene returned this addressing error through an out parameter.
