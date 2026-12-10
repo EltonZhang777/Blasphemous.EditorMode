@@ -368,6 +368,211 @@ public sealed class ApplyReportUiTextComposerTests
         Assert.Contains("[" + entry.Code + "]", surface.ActionableMessage);
     }
 
+    [Fact]
+    public void PageCommandRefusalResolvesTheOperationAndPageNamesThroughTheSeam()
+    {
+        ApplyReportSurface surface = new(new PageCommandLocalization());
+        ApplyReport report = PageCommandRefusal(EditorPage.OriginalObjects, "Delete Original Object");
+        surface.Publish("Delete Original Object", report);
+
+        Assert.Equal(
+            "[" + ReportCodes.PageCommandUnavailable + "] <"
+            + LocalizationKeys.ReportOperationDeleteOriginalObject + ">|<"
+            + LocalizationKeys.UiPageOriginal + ">",
+            surface.ActionableMessage);
+        Assert.DoesNotContain("Delete Original Object", surface.ActionableMessage);
+        Assert.DoesNotContain(EditorPage.OriginalObjects.ToString(), surface.ActionableMessage);
+
+        ApplyReportEntry entry = Assert.Single(report.Entries);
+        Assert.Equal(EditorPage.OriginalObjects.ToString(), entry.Location);
+        Assert.Equal(LocalizationKeys.ReportMessagePageCommandUnavailable, entry.MessageKey);
+        Assert.Contains("Delete Original Object", entry.Message);
+    }
+
+    [Fact]
+    public void PageCommandRefusalResolvesAgainWhenTheLanguageChangesWithoutRepublishing()
+    {
+        LanguagePageCommandLocalization localization = new("en");
+        ApplyReportSurface surface = new(localization);
+        surface.Publish(
+            "Select Original Object",
+            PageCommandRefusal(EditorPage.Additions, "Select Original Object"));
+
+        string english = surface.ActionableMessage;
+        localization.Language = "zh";
+        string chinese = surface.ActionableMessage;
+
+        Assert.Contains("<en:" + LocalizationKeys.ReportOperationSelectOriginalObject + ">", english);
+        Assert.Contains("<en:" + LocalizationKeys.UiPageAdditions + ">", english);
+        Assert.Contains("<zh:" + LocalizationKeys.ReportOperationSelectOriginalObject + ">", chinese);
+        Assert.Contains("<zh:" + LocalizationKeys.UiPageAdditions + ">", chinese);
+        Assert.DoesNotContain("<en:", chinese);
+    }
+
+    [Fact]
+    public void PageCommandRefusalDrawsTheShippedChineseNamesForEveryPageAndRefusedOperation()
+    {
+        LocalizationDocument document = LocalizationFileFixture.ParseShipped();
+        ApplyReportSurface surface = new(
+            LocalizationFileFixture.Seam(LocalizationFileFixture.ChineseLanguage));
+        // Every stable operation id that can reach the refusal: the ten Additions commands refused
+        // on the Original Objects page and the four Original Objects commands refused on Additions.
+        (string Operation, string Key)[] operations =
+        {
+            ("Clear preview", LocalizationKeys.ReportOperationClearPreview),
+            ("Copy", LocalizationKeys.ReportOperationCopy),
+            ("Delete", LocalizationKeys.ReportOperationDelete),
+            ("Delete Original Object", LocalizationKeys.ReportOperationDeleteOriginalObject),
+            ("Lock", LocalizationKeys.ReportOperationLock),
+            ("Paste", LocalizationKeys.ReportOperationPaste),
+            ("Pick", LocalizationKeys.ReportOperationPick),
+            ("Pick at cursor", LocalizationKeys.ReportOperationPickAtCursor),
+            ("Place", LocalizationKeys.ReportOperationPlace),
+            ("Preview", LocalizationKeys.ReportOperationPreview),
+            ("Remove Original Object edit", LocalizationKeys.ReportOperationRemoveOriginalObjectEdit),
+            ("Resolve Original Object conflict", LocalizationKeys.ReportOperationResolveOriginalObjectConflict),
+            ("Select", LocalizationKeys.ReportOperationSelect),
+            ("Select Original Object", LocalizationKeys.ReportOperationSelectOriginalObject),
+        };
+        EditorPage[] pages = { EditorPage.Additions, EditorPage.OriginalObjects };
+
+        foreach (EditorPage page in pages)
+        {
+            string pageKey = page == EditorPage.Additions
+                ? LocalizationKeys.UiPageAdditions
+                : LocalizationKeys.UiPageOriginal;
+            string pageName = document.Text(LocalizationFileFixture.ChineseLanguage, pageKey);
+            foreach ((string operation, string operationKey) in operations)
+            {
+                surface.Publish(operation, PageCommandRefusal(page, operation));
+                string message = surface.ActionableMessage;
+                string operationName = document.Text(
+                    LocalizationFileFixture.ChineseLanguage,
+                    operationKey);
+
+                Assert.Equal(
+                    "[" + ReportCodes.PageCommandUnavailable + "] "
+                    + StatusParagraphComposer.Format(
+                        document.Text(
+                            LocalizationFileFixture.ChineseLanguage,
+                            LocalizationKeys.ReportMessagePageCommandUnavailable),
+                        operationName,
+                        pageName),
+                    message);
+                Assert.Contains(operationName, surface.UiText);
+                Assert.DoesNotContain(
+                    document.Text(LocalizationFileFixture.EnglishLanguage, operationKey),
+                    message);
+                Assert.DoesNotContain(page.ToString(), message);
+                Assert.DoesNotContain(EditorLocalizationFallback.MissingText, message);
+            }
+        }
+    }
+
+    [Fact]
+    public void PageCommandRefusalKeepsTheShippedEnglishMeaningAndPlaceholderOrder()
+    {
+        LocalizationDocument document = LocalizationFileFixture.ParseShipped();
+        ApplyReportSurface surface = new(
+            LocalizationFileFixture.Seam(LocalizationFileFixture.EnglishLanguage));
+        surface.Publish(
+            "Select Original Object",
+            PageCommandRefusal(EditorPage.Additions, "Select Original Object"));
+
+        Assert.Equal(
+            "[" + ReportCodes.PageCommandUnavailable + "] "
+            + StatusParagraphComposer.Format(
+                document.Text(
+                    LocalizationFileFixture.EnglishLanguage,
+                    LocalizationKeys.ReportMessagePageCommandUnavailable),
+                document.Text(
+                    LocalizationFileFixture.EnglishLanguage,
+                    LocalizationKeys.ReportOperationSelectOriginalObject),
+                document.Text(
+                    LocalizationFileFixture.EnglishLanguage,
+                    LocalizationKeys.UiPageAdditions)),
+            surface.ActionableMessage);
+        Assert.DoesNotContain(
+            "on the " + EditorPage.Additions + " page",
+            surface.ActionableMessage);
+    }
+
+    [Fact]
+    public void APageCommandRefusalWithoutASeamDrawsThePlaceholderInsteadOfTheRawKey()
+    {
+        ApplyReportSurface surface = new();
+        surface.Publish(
+            "Delete Original Object",
+            PageCommandRefusal(EditorPage.OriginalObjects, "Delete Original Object"));
+
+        Assert.Equal(
+            "[" + ReportCodes.PageCommandUnavailable + "] " + EditorLocalizationFallback.MissingText,
+            surface.ActionableMessage);
+        Assert.DoesNotContain(
+            LocalizationKeys.ReportMessagePageCommandUnavailable,
+            surface.ActionableMessage);
+        Assert.DoesNotContain(EditorPage.OriginalObjects.ToString(), surface.ActionableMessage);
+    }
+
+    [Fact]
+    public void APageCommandRefusalWithAThrowingLookupDrawsThePlaceholder()
+    {
+        ApplyReportSurface surface = new(new ThrowingLocalization());
+        surface.Publish(
+            "Delete Original Object",
+            PageCommandRefusal(EditorPage.OriginalObjects, "Delete Original Object"));
+
+        Assert.Equal(
+            "[" + ReportCodes.PageCommandUnavailable + "] " + EditorLocalizationFallback.MissingText,
+            surface.ActionableMessage);
+    }
+
+    [Fact]
+    public void AMissingDisplayKeyNameDrawsThePlaceholderInsideTheWholeSentence()
+    {
+        ApplyReportSurface surface = new(new MissingNameLocalization());
+        surface.Publish(
+            "Delete Original Object",
+            PageCommandRefusal(EditorPage.Additions, "Delete Original Object"));
+
+        Assert.Equal(
+            "[" + ReportCodes.PageCommandUnavailable + "] "
+            + EditorLocalizationFallback.MissingText + "|" + EditorLocalizationFallback.MissingText,
+            surface.ActionableMessage);
+        Assert.DoesNotContain(LocalizationKeys.ReportOperationDeleteOriginalObject, surface.ActionableMessage);
+        Assert.DoesNotContain(LocalizationKeys.UiPageAdditions, surface.ActionableMessage);
+    }
+
+    [Fact]
+    public void APageWithoutACaptionStillComposesTheWholeSentenceWithThePlaceholder()
+    {
+        ApplyReportSurface surface = new(new PageCommandLocalization());
+        ApplyReport report = PageCommandRefusal((EditorPage)42, "Delete Original Object");
+        surface.Publish("Delete Original Object", report);
+
+        Assert.Equal(
+            "[" + ReportCodes.PageCommandUnavailable + "] <"
+            + LocalizationKeys.ReportOperationDeleteOriginalObject + ">|"
+            + EditorLocalizationFallback.MissingText,
+            surface.ActionableMessage);
+        Assert.DoesNotContain("42", surface.ActionableMessage);
+        Assert.Equal("42", Assert.Single(report.Entries).Location);
+    }
+
+    [Fact]
+    public void AnOperationWithoutADisplayNameFallsBackToItsLabelInsideTheRefusal()
+    {
+        ApplyReportSurface surface = new(new PageCommandLocalization());
+        surface.Publish(
+            "Ad-hoc operation",
+            PageCommandRefusal(EditorPage.Additions, "Ad-hoc operation"));
+
+        Assert.Equal(
+            "[" + ReportCodes.PageCommandUnavailable + "] Ad-hoc operation|<"
+            + LocalizationKeys.UiPageAdditions + ">",
+            surface.ActionableMessage);
+    }
+
     private static void AssertStatusKey(string expectedKey, Action<ApplyReport> populate)
     {
         ApplyReport report = new();
@@ -379,6 +584,23 @@ public sealed class ApplyReportUiTextComposerTests
             report);
 
         Assert.Contains("<" + expectedKey + ">", text);
+    }
+
+    /// <summary>
+    /// Records the page-command refusal the way the editor does: page and operation identity stay
+    /// in the location and the English log body, and the drawn slots carry their mapped names.
+    /// </summary>
+    private static ApplyReport PageCommandRefusal(EditorPage page, string operation)
+    {
+        ApplyReport report = new();
+        report.WarningKey(
+            ReportCodes.PageCommandUnavailable,
+            page.ToString(),
+            "The " + operation + " command is unavailable on the " + page + " page.",
+            LocalizationKeys.ReportMessagePageCommandUnavailable,
+            ReportTextArgument.Operation(operation),
+            ReportTextArgument.Page(page));
+        return report;
     }
 
     /// <summary>Seam whose summary keeps one visible slot per argument and whose other answers echo the key.</summary>
@@ -443,6 +665,55 @@ public sealed class ApplyReportUiTextComposerTests
             }
 
             return "<" + Language + ":" + key + ">";
+        }
+    }
+
+    /// <summary>Seam whose refusal template keeps one visible slot per argument and echoes every name key.</summary>
+    private sealed class PageCommandLocalization : IEditorLocalization
+    {
+        public string Localize(string key)
+        {
+            return string.Equals(
+                key,
+                LocalizationKeys.ReportMessagePageCommandUnavailable,
+                StringComparison.Ordinal)
+                ? "{0}|{1}"
+                : "<" + key + ">";
+        }
+    }
+
+    /// <summary>Seam whose refusal template and drawn-name keys both carry the current language.</summary>
+    private sealed class LanguagePageCommandLocalization : IEditorLocalization
+    {
+        internal LanguagePageCommandLocalization(string language)
+        {
+            Language = language;
+        }
+
+        internal string Language { get; set; }
+
+        public string Localize(string key)
+        {
+            return string.Equals(
+                key,
+                LocalizationKeys.ReportMessagePageCommandUnavailable,
+                StringComparison.Ordinal)
+                ? "<" + Language + ">{0}|{1}"
+                : "<" + Language + ":" + key + ">";
+        }
+    }
+
+    /// <summary>Seam that knows the refusal template but answers no drawn-name key.</summary>
+    private sealed class MissingNameLocalization : IEditorLocalization
+    {
+        public string Localize(string key)
+        {
+            return string.Equals(
+                key,
+                LocalizationKeys.ReportMessagePageCommandUnavailable,
+                StringComparison.Ordinal)
+                ? "{0}|{1}"
+                : null;
         }
     }
 }
