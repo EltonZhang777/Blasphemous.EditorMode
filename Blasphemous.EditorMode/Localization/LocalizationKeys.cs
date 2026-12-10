@@ -196,11 +196,28 @@ internal static class LocalizationKeys
     internal const string ReportMessageAdditionsCandidateUnavailable = "editor.report.message.additionscandidateunavailable";
     internal const string ReportMessageChangingCreatorPreviewFailed = "editor.report.message.changingcreatorpreviewfailed";
     internal const string ReportMessageCreatorCatalogNotReady = "editor.report.message.creatorcatalognotready";
+    internal const string ReportMessageCreatorInventoryEmpty =
+        "editor.report.message.creatorinventoryempty";
+    internal const string ReportMessageCreatorInventoryFailed =
+        "editor.report.message.creatorinventoryfailed";
+    internal const string ReportMessageCreatorInventoryMissingCollection =
+        "editor.report.message.creatorinventorymissingcollection";
+    internal const string ReportMessageCreatorInventoryNoEntryCollection =
+        "editor.report.message.creatorinventorynoentrycollection";
+    internal const string ReportMessageCreatorInventoryReaderNotSupplied =
+        "editor.report.message.creatorinventoryreadernotsupplied";
+    internal const string ReportMessageCreatorInventorySummary =
+        "editor.report.message.creatorinventorysummary";
+    internal const string ReportMessageCreatorLoaderMissing =
+        "editor.report.message.creatorloadermissing";
+    internal const string ReportMessageCreatorModifierMissing =
+        "editor.report.message.creatormodifiermissing";
     internal const string ReportMessageCreatorPreviewCreationFailed = "editor.report.message.creatorpreviewcreationfailed";
     internal const string ReportMessageCreatorPreviewGameplayAffecting = "editor.report.message.creatorpreviewgameplayaffecting";
     internal const string ReportMessageCreatorPreviewInventoryMissing = "editor.report.message.creatorpreviewinventorymissing";
     internal const string ReportMessageCreatorPreviewNotIsolated = "editor.report.message.creatorpreviewnotisolated";
     internal const string ReportMessageCreatorPreviewSourceFactoryUnavailable = "editor.report.message.creatorpreviewsourcefactoryunavailable";
+    internal const string ReportMessageCreatorRegistryEntryInvalid = "editor.report.message.creatorregistryentryinvalid";
     internal const string ReportMessageCreatorSourceLoadCouldNotStart = "editor.report.message.creatorsourceloadcouldnotstart";
     internal const string ReportMessageCreatorSourceLoadFailedDetail = "editor.report.message.creatorsourceloadfaileddetail";
     internal const string ReportMessageCreatorSourceLoadInterrupted = "editor.report.message.creatorsourceloadinterrupted";

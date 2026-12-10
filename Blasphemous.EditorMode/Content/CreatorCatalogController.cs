@@ -762,7 +762,7 @@ internal sealed class CreatorCatalogController
         if (_inventory.Entries.Count == 0)
         {
             string details = ResolveKey(LocalizationKeys.CatalogRegistryEmpty)
-                + "\n" + _inventory.Message;
+                + "\n" + ResolveInventoryMessage();
             string diagnostics = DiagnosticSummary();
             return string.IsNullOrEmpty(diagnostics)
                 ? details
@@ -813,15 +813,42 @@ internal sealed class CreatorCatalogController
         foreach (CreatorInventoryDiagnostic diagnostic in _inventory.Diagnostics)
         {
             if (diagnostic.Severity == ApplySeverity.Error)
-                return diagnostic.Message;
+                return ResolveDiagnostic(diagnostic);
         }
 
         if (_inventory.Diagnostics.Count > 0)
-            return _inventory.Diagnostics[0].Message;
+            return ResolveDiagnostic(_inventory.Diagnostics[0]);
 
         return string.IsNullOrEmpty(_inventory.Message)
             ? ResolveKey(LocalizationKeys.CatalogReasonRegistry)
-            : _inventory.Message;
+            : ResolveInventoryMessage();
+    }
+
+    /// <summary>
+    /// Resolves one inventory diagnostic on every read, so a language change reaches the panel.
+    /// </summary>
+    /// <remarks>
+    /// A keyed diagnostic is editor-authored prose and draws its translated template with the
+    /// runtime detail as the slot. An external diagnostic is content the editor did not author -
+    /// a Level Framework or runtime message - and passes through untouched.
+    /// </remarks>
+    private string ResolveDiagnostic(CreatorInventoryDiagnostic diagnostic)
+    {
+        if (string.IsNullOrEmpty(diagnostic.MessageKey))
+            return diagnostic.Message;
+
+        return string.IsNullOrEmpty(diagnostic.Detail)
+            ? ResolveKey(diagnostic.MessageKey)
+            : FormatText(ResolveKey(diagnostic.MessageKey), diagnostic.Detail);
+    }
+
+    /// <summary>Resolves the inventory's aggregate sentence, or returns external text as written.</summary>
+    private string ResolveInventoryMessage()
+    {
+        if (string.IsNullOrEmpty(_inventory.MessageKey))
+            return _inventory.Message;
+
+        return FormatText(ResolveKey(_inventory.MessageKey), _inventory.MessageArguments);
     }
 
     private string DiagnosticSummary()

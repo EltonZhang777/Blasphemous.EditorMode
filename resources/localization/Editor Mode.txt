@@ -167,11 +167,20 @@ editor.report.operation.undo: Undo
 editor.report.message.additionscandidateunavailable: The Additions candidate is unavailable.
 editor.report.message.changingcreatorpreviewfailed: Changing the selected creator could not discard the previous Preview: {0}
 editor.report.message.creatorcatalognotready: The creator catalog is not ready.
+editor.report.message.creatorinventoryempty: Level Framework creator registry is available but contains no creators.
+editor.report.message.creatorinventoryfailed: Level Framework creator inventory failed safely: {0}
+editor.report.message.creatorinventorymissingcollection: Level Framework creator registry does not expose its Creators collection.
+editor.report.message.creatorinventorynoentrycollection: Level Framework creator registry returned no entry collection.
+editor.report.message.creatorinventoryreadernotsupplied: Level Framework creator registry reader was not supplied.
+editor.report.message.creatorinventorysummary: Level Framework creator registry contains {0} creator(s) and {1} diagnostic(s).
+editor.report.message.creatorloadermissing: Creator '{0}' has no loader; Preview and Place are unavailable.
+editor.report.message.creatormodifiermissing: Creator '{0}' has no modifier; Place is unavailable.
 editor.report.message.creatorpreviewcreationfailed: Preview creation failed: {0}
 editor.report.message.creatorpreviewgameplayaffecting: Preview factory returned a gameplay-affecting instance.
 editor.report.message.creatorpreviewinventorymissing: Creator '{0}' is not present in the runtime creator inventory.
 editor.report.message.creatorpreviewnotisolated: Preview factory returned no isolated preview.
 editor.report.message.creatorpreviewsourcefactoryunavailable: Preview source-aware factory is unavailable.
+editor.report.message.creatorregistryentryinvalid: A Level Framework creator registry entry had no usable key and was skipped.
 editor.report.message.creatorsourceloadcouldnotstart: Creator source load could not start: {0}
 editor.report.message.creatorsourceloadfaileddetail: Creator source load failed: {0}
 editor.report.message.creatorsourceloadinterrupted: Creator source load was interrupted.
@@ -556,11 +565,20 @@ editor.report.operation.undo: 撤销
 editor.report.message.additionscandidateunavailable: 新增候选不可用。
 editor.report.message.changingcreatorpreviewfailed: 切换所选创建器时无法丢弃上一个预览：{0}
 editor.report.message.creatorcatalognotready: 创建器目录尚未就绪。
+editor.report.message.creatorinventoryempty: 关卡框架创建器注册表可用，但不包含任何创建器。
+editor.report.message.creatorinventoryfailed: 关卡框架创建器清单读取失败：{0}
+editor.report.message.creatorinventorymissingcollection: 关卡框架创建器注册表未公开其 Creators 集合。
+editor.report.message.creatorinventorynoentrycollection: 关卡框架创建器注册表未返回条目集合。
+editor.report.message.creatorinventoryreadernotsupplied: 未提供关卡框架创建器注册表读取器。
+editor.report.message.creatorinventorysummary: 关卡框架创建器注册表包含 {0} 个创建器和 {1} 条诊断。
+editor.report.message.creatorloadermissing: 创建器“{0}”没有加载器；预览与放置均不可用。
+editor.report.message.creatormodifiermissing: 创建器“{0}”没有修饰器；放置不可用。
 editor.report.message.creatorpreviewcreationfailed: 预览创建失败：{0}
 editor.report.message.creatorpreviewgameplayaffecting: 预览工厂返回了会影响游戏玩法的实例。
 editor.report.message.creatorpreviewinventorymissing: 创建器“{0}”不在运行时创建器清单中。
 editor.report.message.creatorpreviewnotisolated: 预览工厂未返回隔离预览。
 editor.report.message.creatorpreviewsourcefactoryunavailable: 预览的来源感知工厂不可用。
+editor.report.message.creatorregistryentryinvalid: 关卡框架创建器注册表的一个条目没有可用的键，已跳过。
 editor.report.message.creatorsourceloadcouldnotstart: 创建器来源加载无法启动：{0}
 editor.report.message.creatorsourceloadfaileddetail: 创建器来源加载失败：{0}
 editor.report.message.creatorsourceloadinterrupted: 创建器来源加载已中断。

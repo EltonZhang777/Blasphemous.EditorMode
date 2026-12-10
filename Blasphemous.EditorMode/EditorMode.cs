@@ -1257,11 +1257,32 @@ internal class EditorMode : BlasMod
         foreach (CreatorInventoryDiagnostic diagnostic in inventory.Diagnostics)
         {
             if (diagnostic.Severity == ApplySeverity.Error)
-                report.Error(diagnostic.Code, diagnostic.Location, diagnostic.Message);
+            {
+                report.ErrorKey(
+                    diagnostic.Code,
+                    diagnostic.Location,
+                    diagnostic.Message,
+                    diagnostic.MessageKey,
+                    diagnostic.MessageArguments);
+            }
             else if (diagnostic.Severity == ApplySeverity.Warning)
-                report.Warning(diagnostic.Code, diagnostic.Location, diagnostic.Message);
+            {
+                report.WarningKey(
+                    diagnostic.Code,
+                    diagnostic.Location,
+                    diagnostic.Message,
+                    diagnostic.MessageKey,
+                    diagnostic.MessageArguments);
+            }
             else
-                report.Info(diagnostic.Code, diagnostic.Location, diagnostic.Message);
+            {
+                report.InfoKey(
+                    diagnostic.Code,
+                    diagnostic.Location,
+                    diagnostic.Message,
+                    diagnostic.MessageKey,
+                    diagnostic.MessageArguments);
+            }
         }
 
         PublishReport("Creator inventory", report);
