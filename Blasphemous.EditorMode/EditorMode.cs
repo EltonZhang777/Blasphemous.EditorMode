@@ -1477,36 +1477,11 @@ internal class EditorMode : BlasMod
     private void PublishCatalogActionUnavailable(
         string operation,
         string code,
-        string reason)
-    {
-        PublishCatalogActionUnavailable(operation, code, reason, null);
-    }
-
-    private void PublishCatalogActionUnavailable(
-        string operation,
-        string code,
         string reason,
         string messageKey)
     {
         ApplyReport report = new();
-        if (string.IsNullOrEmpty(reason))
-        {
-            report.WarningKey(
-                code,
-                operation.ToLowerInvariant(),
-                "The selected creator is not available for " + operation.ToLowerInvariant() + ".",
-                LocalizationKeys.ReportMessageCreatorActionUnavailable,
-                operation.ToLowerInvariant());
-        }
-        else if (messageKey == null)
-        {
-            report.Warning(code, operation.ToLowerInvariant(), reason);
-        }
-        else
-        {
-            report.WarningKey(code, operation.ToLowerInvariant(), reason, messageKey);
-        }
-
+        report.WarningKey(code, operation.ToLowerInvariant(), reason, messageKey);
         PublishReport(operation, report);
     }
 

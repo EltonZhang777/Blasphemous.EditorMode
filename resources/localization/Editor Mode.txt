@@ -166,7 +166,6 @@ editor.report.operation.undo: Undo
 
 editor.report.message.additionscandidateunavailable: The Additions candidate is unavailable.
 editor.report.message.changingcreatorpreviewfailed: Changing the selected creator could not discard the previous Preview: {0}
-editor.report.message.creatoractionunavailable: The selected creator is not available for {0}.
 editor.report.message.creatorcatalognotready: The creator catalog is not ready.
 editor.report.message.cursorlookupfailed: The cursor Placement lookup failed: {0}
 editor.report.message.cursornoplacement: The editor cursor has no Placement.
@@ -545,7 +544,6 @@ editor.report.operation.undo: 撤销
 
 editor.report.message.additionscandidateunavailable: 新增候选不可用。
 editor.report.message.changingcreatorpreviewfailed: 切换所选创建器时无法丢弃上一个预览：{0}
-editor.report.message.creatoractionunavailable: 所选创建器不可用于{0}。
 editor.report.message.creatorcatalognotready: 创建器目录尚未就绪。
 editor.report.message.cursorlookupfailed: 光标处放置对象查找失败：{0}
 editor.report.message.cursornoplacement: 编辑器光标处没有放置对象。

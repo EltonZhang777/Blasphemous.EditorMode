@@ -195,7 +195,6 @@ internal static class LocalizationKeys
     // dependency, and pure-logic text carries no key and stays in the author's language.
     internal const string ReportMessageAdditionsCandidateUnavailable = "editor.report.message.additionscandidateunavailable";
     internal const string ReportMessageChangingCreatorPreviewFailed = "editor.report.message.changingcreatorpreviewfailed";
-    internal const string ReportMessageCreatorActionUnavailable = "editor.report.message.creatoractionunavailable";
     internal const string ReportMessageCreatorCatalogNotReady = "editor.report.message.creatorcatalognotready";
     internal const string ReportMessageCursorLookupFailed = "editor.report.message.cursorlookupfailed";
     internal const string ReportMessageCursorNoPlacement = "editor.report.message.cursornoplacement";
