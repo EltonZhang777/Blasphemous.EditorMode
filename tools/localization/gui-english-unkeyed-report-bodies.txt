@@ -38,13 +38,13 @@ file: Blasphemous.EditorMode/Content/CreatorCatalogActionRouter.cs
 
 member: Unavailable
 body: message
-reason: runtime text: the catalog reason has no key, so the text comes from Level Framework registry or runtime catalog data and is copied as written.
+reason: runtime text: the catalog reason has no key, so the message is copied as written; it is a text-only creator-inventory, registry, or source-load diagnostic, including sentences composed by the editor's RuntimeCreatorInventory for a broken or mismatched Level Framework installation, and is kept untranslated on purpose.
 
 file: Blasphemous.EditorMode/Content/CreatorFailure.cs
 
 member: AddTo
 body: Message
-reason: runtime text: an external creator failure carries text authored by the Level Framework creator registry or a runtime lookup, not by the editor.
+reason: runtime text: an external creator failure is text-only; it can be a Level Framework registry or runtime lookup reason, or a diagnostic composed by the editor's RuntimeCreatorInventory when the registry is unavailable, and is copied as written as a developer diagnostic for a broken or mismatched installation.
 
 file: Blasphemous.EditorMode/Diagnostics/ApplyReport.cs
 
@@ -71,22 +71,22 @@ reason: runtime text: the skipped-flag overload copies the same runtime diagnost
 member: MergeFrameworkDiagnostics
 body: diagnostic.Message
 occurrence: 1
-reason: framework diagnostic: Level Framework errors are copied unchanged so the operator reads the framework's own code and detail.
+reason: framework diagnostic: the editor's Level Framework adapter composes these validation errors from the imported level or snapshot facts; they are developer diagnostics for a malformed or mismatched Level Export and are kept untranslated by the same policy as framework diagnostics.
 
 member: MergeFrameworkDiagnostics
 body: diagnostic.Message
 occurrence: 2
-reason: framework diagnostic: Level Framework warnings are copied unchanged so the operator reads the framework's own code and detail.
+reason: framework diagnostic: the editor's Level Framework adapter composes these validation warnings from the imported level or snapshot facts; they are developer diagnostics for a malformed or mismatched Level Export and are kept untranslated by the same policy as framework diagnostics.
 
 member: MergeRetainedAdditionDiagnostics
 body: diagnostic.Message
 occurrence: 1
-reason: framework diagnostic: retained-addition diagnostics are framework data and are copied unchanged.
+reason: framework diagnostic: the editor's Level Framework adapter composes these retained-addition diagnostics while validating the imported level; they are developer diagnostics for a malformed or mismatched Level Export and are kept untranslated by the same policy as framework diagnostics.
 
 member: MergeDependencyDiagnostics
 body: diagnostic.Message
 occurrence: 1
-reason: framework diagnostic: dependency diagnostics are authored by the dependency checker and copied unchanged.
+reason: framework diagnostic: the editor's DependencyGate composes these sentences from the installed and required dependency versions; they are developer diagnostics for a missing or outdated dependency and are kept untranslated by the same policy as framework diagnostics.
 
 file: Blasphemous.EditorMode/Diagnostics/EditorFlowRecovery.cs
 
@@ -130,11 +130,11 @@ reason: pure-logic error: the Original Object hit source returned this failure t
 
 member: TryPresentCandidates
 body: !string.IsNullOrEmpty(hit.Diagnostic) ? hit.Diagnostic : identityError
-reason: runtime text: the runtime hit adapter's diagnostic is drawn when present; the identity parser's out-parameter error is only its fallback.
+reason: runtime text: the editor's Unity Original Object hit source attaches this address-resolution diagnostic when present; it is a runtime developer diagnostic kept untranslated, with the identity parser's out-parameter error only as its fallback.
 
 member: TryPresentCandidates
 body: hit.Diagnostic
-reason: runtime text: the Original Object hit adapter authored this diagnostic.
+reason: runtime text: the editor's Unity Original Object hit source attaches this address-resolution diagnostic from UnityOriginalObjectPaths.TryGetAddress to the hit; it is a runtime developer diagnostic kept untranslated.
 
 member: TryResolveConflict
 body: identityError
@@ -201,18 +201,18 @@ file: Blasphemous.EditorMode/EditorMode.cs
 member: PublishCreatorInventoryDiagnostics
 body: diagnostic.Message
 occurrence: 1
-reason: runtime text: CreatorInventoryDiagnostic.Message is authored by the runtime creator inventory.
+reason: runtime text: this CreatorInventoryDiagnostic.Message is composed by the editor's RuntimeCreatorInventory for a malformed Level Framework creator registry entry; it is a developer diagnostic for a broken or mismatched installation and is kept untranslated on purpose. #219 deferred this path.
 
 member: PublishCreatorInventoryDiagnostics
 body: diagnostic.Message
 occurrence: 2
-reason: runtime text: the same runtime creator-inventory diagnostic text is copied for a warning entry.
+reason: runtime text: this second CreatorInventoryDiagnostic.Message is composed by the editor's RuntimeCreatorInventory for a creator without a loader or modifier; it is a developer diagnostic for a broken or mismatched installation and is kept untranslated on purpose. #219 deferred this path.
 
 file: Blasphemous.EditorMode/Framework/LevelFrameworkReflectionSnapshotStore.cs
 
 member: AddUnsupported
 body: message
-reason: framework diagnostic: the message describes a Level Framework reflection or snapshot shape mismatch and is composed by the framework adapter.
+reason: framework diagnostic: the editor's Level Framework adapter composes this sentence in AddUnsupported from reflection or snapshot facts when a required type, member, or field is missing or mismatched; it is a developer diagnostic for a broken or mismatched Level Framework installation and is kept untranslated by the same policy as framework diagnostics.
 
 file: Blasphemous.EditorMode/Runtime/UnityOriginalObjectBaselineCapture.cs
 
