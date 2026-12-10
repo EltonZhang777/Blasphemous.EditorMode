@@ -2292,7 +2292,9 @@ internal static class GuiEnglishScanner
     /// An invocation is an identifier followed by a parenthesized argument list. Comments,
     /// character literals, and string literals are skipped while looking for identifiers, so text
     /// inside them cannot open or close a call. Each argument keeps its source text, the literals
-    /// found anywhere inside it, and the line of its first token.
+    /// found anywhere inside it, and the line of its first token. A control-flow keyword is not an
+    /// invocation: its parenthesized condition is scanned normally, so a report sink nested there
+    /// is still found, while every other invocation consumes its argument list exactly once.
     /// </remarks>
     internal static IReadOnlyList<SourceInvocation> ScanInvocations(string source)
     {
@@ -2352,6 +2354,12 @@ internal static class GuiEnglishScanner
 
             if (cursor >= source.Length || source[cursor] != '(')
             {
+                continue;
+            }
+
+            if (IsControlFlowKeyword(methodName))
+            {
+                index = cursor + 1;
                 continue;
             }
 
@@ -2741,6 +2749,22 @@ internal static class GuiEnglishScanner
     {
         switch (name)
         {
+            case "checked":
+            case "unchecked":
+            case "nameof":
+            case "typeof":
+            case "sizeof":
+            case "default":
+                return true;
+            default:
+                return IsControlFlowKeyword(name);
+        }
+    }
+
+    private static bool IsControlFlowKeyword(string name)
+    {
+        switch (name)
+        {
             case "if":
             case "for":
             case "foreach":
@@ -2750,13 +2774,7 @@ internal static class GuiEnglishScanner
             case "using":
             case "lock":
             case "fixed":
-            case "checked":
-            case "unchecked":
             case "when":
-            case "nameof":
-            case "typeof":
-            case "sizeof":
-            case "default":
                 return true;
             default:
                 return false;

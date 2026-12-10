@@ -987,7 +987,8 @@ public sealed class GuiEnglishGateTests
         string source =
             "internal sealed class Mode\n{\n"
             + "    private void Run()\n    {\n"
-            + "        RequireAdditionsPage(\"Frobnicate\");\n"
+            + "        if (!RequireAdditionsPage(\"Frobnicate\"))\n"
+            + "            return;\n"
             + "    }\n}\n";
         GuiEnglishAllowList allowList = ParseAllowList(
             "file: " + GuiEnglishScanner.OperationDisplayKeySource,
@@ -1013,7 +1014,8 @@ public sealed class GuiEnglishGateTests
         string source =
             "internal sealed class Mode\n{\n"
             + "    private void Run()\n    {\n"
-            + "        RequireAdditionsPage(\"Place\");\n"
+            + "        if (!RequireAdditionsPage(\"Place\"))\n"
+            + "            return;\n"
             + "    }\n}\n";
         GuiEnglishAllowList allowList = ParseAllowList(
             "file: " + GuiEnglishScanner.OperationDisplayKeySource,
@@ -1023,6 +1025,97 @@ public sealed class GuiEnglishGateTests
             Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
             allowList,
             ParseInventory([])));
+    }
+
+    [Fact]
+    public void ATryPickPlacementLiteralInAConditionIsAViolation()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(bool pick)\n    {\n"
+            + "        if (!TryPickPlacement(pick, \"Frobnicate\"))\n"
+            + "            return;\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Pick");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            allowList,
+            ParseInventory([]));
+
+        GuiEnglishViolation violation = Assert.Single(
+            violations,
+            item => item.Kind == GuiEnglishViolationKind.UnkeyedOperationLiteral);
+        Assert.Equal("Blasphemous.EditorMode/EditorMode.cs", violation.File);
+        Assert.Equal(5, violation.Line);
+        Assert.Equal("Frobnicate", violation.Literal);
+        Assert.Contains("TryPickPlacement", violation.Message);
+    }
+
+    [Fact]
+    public void AnOperationLiteralNestedInAPublishReportArgumentIsCheckedOnce()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run(bool ready, ApplyReport report)\n    {\n"
+            + "        PublishReport(ready ? RequireAdditionsPage(\"Frobnicate\") ? \"Place\" : \"Pick\" : \"Copy\", report);\n"
+            + "    }\n}\n";
+        GuiEnglishAllowList allowList = ParseAllowList(
+            "file: " + GuiEnglishScanner.OperationDisplayKeySource,
+            "Place",
+            "Pick",
+            "Copy");
+
+        IReadOnlyList<GuiEnglishViolation> violations = GuiEnglishScanner.EvaluateReportAuthoring(
+            Sources(("Blasphemous.EditorMode/EditorMode.cs", source)),
+            allowList,
+            ParseInventory([]));
+
+        GuiEnglishViolation violation = Assert.Single(violations);
+        Assert.Equal(GuiEnglishViolationKind.UnkeyedOperationLiteral, violation.Kind);
+        Assert.Equal("Frobnicate", violation.Literal);
+        Assert.Contains("PublishReport", violation.Message);
+    }
+
+    [Fact]
+    public void ControlFlowKeywordsDoNotSwallowNestedInvocations()
+    {
+        string source =
+            "internal sealed class Mode\n{\n"
+            + "    private void Run()\n    {\n"
+            + "        if (Guard(\"if\")) { }\n"
+            + "        while (Guard(\"while\")) { }\n"
+            + "        for (int i = 0; Guard(\"for\"); i++) { }\n"
+            + "        foreach (int item in GuardItems(\"foreach\")) { }\n"
+            + "        switch (Guard(\"switch\")) { default: break; }\n"
+            + "        using (GuardResource(\"using\")) { }\n"
+            + "        lock (GuardLock(\"lock\")) { }\n"
+            + "        try { } catch (System.Exception) when (Guard(\"when\")) { }\n"
+            + "        fixed (int* value = GuardPointer(\"fixed\")) { }\n"
+            + "    }\n}\n";
+
+        IReadOnlyList<SourceInvocation> invocations = GuiEnglishScanner.ScanInvocations(source);
+
+        Assert.DoesNotContain(
+            invocations,
+            item => item.MethodName == "if"
+                || item.MethodName == "while"
+                || item.MethodName == "for"
+                || item.MethodName == "foreach"
+                || item.MethodName == "switch"
+                || item.MethodName == "using"
+                || item.MethodName == "lock"
+                || item.MethodName == "catch"
+                || item.MethodName == "fixed"
+                || item.MethodName == "when");
+        Assert.Contains(invocations, item => item.MethodName == "Guard" && item.Line == 5);
+        Assert.Contains(invocations, item => item.MethodName == "GuardItems" && item.Line == 8);
+        Assert.Contains(invocations, item => item.MethodName == "GuardResource" && item.Line == 10);
+        Assert.Contains(invocations, item => item.MethodName == "GuardLock" && item.Line == 11);
+        Assert.Contains(invocations, item => item.MethodName == "Guard" && item.Line == 12);
+        Assert.Contains(invocations, item => item.MethodName == "GuardPointer" && item.Line == 13);
     }
 
     [Fact]
