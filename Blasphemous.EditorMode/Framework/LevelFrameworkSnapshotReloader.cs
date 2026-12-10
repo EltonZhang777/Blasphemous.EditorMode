@@ -1,4 +1,5 @@
 using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Localization;
 using Newtonsoft.Json.Linq;
 using System;
 using System.Collections;
@@ -177,11 +178,12 @@ internal sealed class LevelFrameworkSnapshotReloader
             report.Merge(_binding?.CompatibilityReport);
             if (report.DiagnosticCount == 0)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.FrameworkReloadUnsupported,
                     "framework",
                     "Level Framework snapshot store is unavailable; no reload was attempted.",
-                    skipped: false);
+                    false,
+                    LocalizationKeys.ReportMessageSnapshotStoreUnavailableNoReload);
             }
 
             return new LevelFrameworkReloadResult(
@@ -194,21 +196,23 @@ internal sealed class LevelFrameworkSnapshotReloader
 
         if (string.IsNullOrEmpty(roomKey) || roomKey.Trim().Length == 0)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.FrameworkReloadValidationFailed,
                 "framework.room",
                 "Room key is required before reloading the Level Framework snapshot.",
-                skipped: false);
+                false,
+                LocalizationKeys.ReportMessageSnapshotRoomKeyRequired);
             return FailedBeforeMutation(report);
         }
 
         if (expectedDocument == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.FrameworkReloadValidationFailed,
                 "framework.document",
                 "The exported Level Framework document is required before reloading.",
-                skipped: false);
+                false,
+                LocalizationKeys.ReportMessageSnapshotDocumentRequired);
             return FailedBeforeMutation(report);
         }
 
@@ -216,23 +220,27 @@ internal sealed class LevelFrameworkSnapshotReloader
         string error;
         if (!_binding.Store.TryCapture(out before, out error))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.FrameworkReloadCaptureFailed,
                 "framework.snapshot",
                 "The previous Level Framework snapshot could not be captured; no reload was attempted: "
                     + Describe(error),
-                skipped: false);
+                false,
+                LocalizationKeys.ReportMessageSnapshotCaptureFailed,
+                Describe(error));
             return FailedBeforeMutation(report);
         }
 
         LevelFrameworkSnapshot reloaded;
         if (!_binding.Store.TryReload(out reloaded, out error))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.FrameworkReloadFailed,
                 "framework.reload",
                 "The Level Framework snapshot could not be reloaded: " + Describe(error),
-                skipped: false);
+                false,
+                LocalizationKeys.ReportMessageSnapshotReloadFailed,
+                Describe(error));
             return RestoreAfterFailure(report, before, reloadAttempted: true);
         }
 
@@ -262,10 +270,11 @@ internal sealed class LevelFrameworkSnapshotReloader
     {
         if (_binding.Store.TryRestore(before, out string restoreError))
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.FrameworkReloadRolledBack,
                 "framework.snapshot",
-                "The previous Level Framework snapshot was restored; the canonical Level Export remains committed.");
+                "The previous Level Framework snapshot was restored; the canonical Level Export remains committed.",
+                LocalizationKeys.ReportMessageSnapshotRestoredCommitted);
             return new LevelFrameworkReloadResult(
                 LevelFrameworkReloadStatus.FailedRolledBack,
                 reloadAttempted,
@@ -274,14 +283,16 @@ internal sealed class LevelFrameworkSnapshotReloader
                 report);
         }
 
-        report.Error(
+        report.ErrorKey(
             ReportCodes.FrameworkRestartRequired,
             "framework.snapshot",
             "The previous Level Framework snapshot could not be restored ("
                 + Describe(restoreError)
                 + "). Restart the game before editing or relying on a later room preload; "
                 + "the snapshot used by later preloads is unknown.",
-            skipped: false);
+            false,
+            LocalizationKeys.ReportMessageSnapshotRestoreFailedRestart,
+            Describe(restoreError));
         return new LevelFrameworkReloadResult(
             LevelFrameworkReloadStatus.FailedRestartRequired,
             reloadAttempted,
@@ -308,11 +319,12 @@ internal sealed class LevelFrameworkSnapshotReloader
     {
         if (reloaded == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.FrameworkReloadValidationFailed,
                 "framework.snapshot",
                 "The Level Framework reload returned no snapshot.",
-                skipped: false);
+                false,
+                LocalizationKeys.ReportMessageSnapshotReloadNoSnapshot);
             return false;
         }
 
@@ -354,12 +366,14 @@ internal sealed class LevelFrameworkSnapshotReloader
                 continue;
 
             valid = false;
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.FrameworkReloadValidationFailed,
                 Location(operation, entry),
                 "Reloaded Level Framework snapshot contains " + matches
                     + " matching entries; exactly one was expected.",
-                skipped: false);
+                false,
+                LocalizationKeys.ReportMessageSnapshotReloadMatchCount,
+                matches);
         }
 
         return valid;
@@ -618,11 +632,12 @@ internal sealed class LevelFrameworkSnapshotReloader
     private static ApplyReport MissingStoreReport()
     {
         ApplyReport report = new();
-        report.Error(
+        report.ErrorKey(
             ReportCodes.FrameworkReloadUnsupported,
             "framework",
             "Level Framework snapshot store is unavailable.",
-            skipped: false);
+            false,
+            LocalizationKeys.ReportMessageSnapshotStoreUnavailable);
         return report;
     }
 }

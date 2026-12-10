@@ -1,5 +1,6 @@
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -147,7 +148,12 @@ public sealed class CreatorCatalogActionRouterTests
         Assert.Contains(report.Entries, entry => entry.Code == ReportCodes.PlaceNotReady);
         Assert.Contains(
             report.Entries,
-            entry => entry.Message.IndexOf("no modifier", StringComparison.OrdinalIgnoreCase) >= 0);
+            entry => entry.Message.IndexOf(
+                LocalizationKeys.CatalogReasonModifier,
+                StringComparison.Ordinal) >= 0);
+        Assert.Equal(
+            LocalizationKeys.CatalogReasonModifier,
+            Assert.Single(report.Entries).MessageKey);
     }
 
     [Fact]
@@ -172,7 +178,8 @@ public sealed class CreatorCatalogActionRouterTests
                     ? CreatorSourceProbeResult.NotLoaded()
                     : CreatorSourceProbe.Inspect(
                         () => throw new InvalidOperationException("Creator source getter failed."));
-            });
+            },
+            localization: Localization);
         Assert.True(controller.TrySetSourceState(
             "broken",
             CreatorCatalogSourceState.Ready,
@@ -196,21 +203,32 @@ public sealed class CreatorCatalogActionRouterTests
         Assert.Equal(0, previewCreations);
         Assert.Equal(CreatorCatalogSourceState.Failed, controller.GetSourceState("broken"));
         Assert.Equal(CreatorCatalogSourceState.Ready, controller.GetSourceState("healthy"));
+        ApplyReportEntry entry = Assert.Single(report.Entries);
+        Assert.Equal(ReportCodes.PreviewFailed, entry.Code);
+        Assert.Equal(ApplySeverity.Error, entry.Severity);
+        Assert.Equal(LocalizationKeys.CatalogReasonReadFailure, entry.MessageKey);
         Assert.Contains(
-            report.Entries,
-            entry => entry.Message.IndexOf(
-                "Creator source getter failed.",
-                StringComparison.Ordinal) >= 0);
-        ApplyReportSurface surface = new();
+            "Creator source getter failed.",
+            entry.Message,
+            StringComparison.Ordinal);
+
+        LocalizationDocument document = LocalizationFileFixture.ParseShipped();
+        ApplyReportSurface surface = new(
+            LocalizationFileFixture.Seam(LocalizationFileFixture.ChineseLanguage));
         new ApplyReportPublisher(surface, null).Publish("Preview", report);
+        string drawnFrame = string.Format(
+            document.Text(
+                LocalizationFileFixture.ChineseLanguage,
+                LocalizationKeys.CatalogReasonReadFailure),
+            "Creator source getter failed.");
         Assert.Contains(ReportCodes.PreviewFailed, surface.ActionableMessage);
-        Assert.Contains("Creator source getter failed.", surface.ActionableMessage);
+        Assert.Contains(drawnFrame, surface.ActionableMessage);
         Assert.DoesNotContain(
             report.Entries,
-            entry => entry.Code == ReportCodes.PreviewCreated);
+            item => item.Code == ReportCodes.PreviewCreated);
         CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
         Assert.Contains("Creator source getter failed.", snapshot.DetailsText);
-        Assert.Contains("select again to retry", snapshot.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogDetailsRetry, snapshot.DetailsText);
         Assert.False(controller.PreviewAvailable);
         Assert.False(controller.PlaceAvailable);
 
@@ -243,7 +261,8 @@ public sealed class CreatorCatalogActionRouterTests
                     ? CreatorSourceProbeResult.NotLoaded()
                     : CreatorSourceProbe.Inspect(
                         () => throw new InvalidOperationException("Creator source object was destroyed."));
-            });
+            },
+            localization: Localization);
         Assert.True(controller.TrySetSourceState(
             "broken",
             CreatorCatalogSourceState.Ready,
@@ -277,7 +296,7 @@ public sealed class CreatorCatalogActionRouterTests
             entry => entry.Severity == ApplySeverity.Info);
         CreatorCatalogSnapshot snapshot = controller.CreateSnapshot();
         Assert.Contains("Creator source object was destroyed.", snapshot.DetailsText);
-        Assert.Contains("select again to retry", snapshot.DetailsText);
+        Assert.Contains(LocalizationKeys.CatalogDetailsRetry, snapshot.DetailsText);
         Assert.False(controller.PreviewAvailable);
         Assert.False(controller.PlaceAvailable);
     }
@@ -424,10 +443,192 @@ public sealed class CreatorCatalogActionRouterTests
         Assert.Equal(CreatorCatalogSourceState.Failed, controller.GetSourceState("creator"));
         Assert.Contains(
             report.Entries,
-            entry => entry.Message.IndexOf(
-                "Creator source is unavailable",
-                StringComparison.OrdinalIgnoreCase) >= 0);
+            entry => string.Equals(entry.Code, ReportCodes.PreviewFailed, StringComparison.Ordinal)
+                && entry.Severity == ApplySeverity.Error);
     }
+
+    [Fact]
+    public void Preview_status_suffix_comes_from_a_key_and_the_display_name_is_not_translated()
+    {
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[] { new RuntimeCreatorRegistryEntry("creator", true, true) });
+        object source = new();
+        CreatorCatalogController controller = new(
+            inventory,
+            _ => CreatorSourceProbe.Inspect(() => source),
+            localization: Localization);
+        ContentCatalog catalog = ContentCatalog.FromInventory(
+            inventory,
+            sourcePreviewFactory: (metadata, _) => new PreviewInstance(metadata, null));
+        CreatorCatalogActionRouter router = new(
+            controller,
+            catalog,
+            (_, _) => true,
+            Localization);
+
+        Assert.Equal(
+            CreatorCatalogActionRouter.NoPreviewSentinel,
+            router.PreviewStatus);
+
+        Assert.True(router.TrySelect("creator", out _));
+        Assert.True(router.TryPreviewSelected(out ApplyReport report), report?.ToSummary("preview"));
+        CreatorMetadata metadata = inventory.Entries.Single();
+
+        string status = router.PreviewStatus;
+
+        Assert.Contains(Localization.Localize(LocalizationKeys.CatalogPreviewSuffix), status);
+        Assert.Contains(metadata.DisplayName, status);
+        Assert.DoesNotContain(LocalizationKeys.CatalogPreviewSuffix, metadata.DisplayName);
+        Assert.DoesNotContain("<", metadata.DisplayName);
+    }
+
+    [Fact]
+    public void Preview_unavailable_warning_resolves_again_when_the_language_changes()
+    {
+        LanguageSwitchingLocalization localization = new("en");
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[] { new RuntimeCreatorRegistryEntry("creator", true, true) });
+        CreatorCatalogController controller = new(inventory, localization: localization);
+        CreatorCatalogActionRouter router = new(
+            controller,
+            ContentCatalog.FromInventory(inventory),
+            (_, _) => throw new InvalidOperationException("Place must not run."),
+            localization);
+        Assert.True(router.TrySelect("creator", out _));
+
+        Assert.False(router.TryPreviewSelected(out ApplyReport report));
+
+        ApplyReportEntry entry = Assert.Single(report.Entries);
+        Assert.Equal(ApplySeverity.Warning, entry.Severity);
+        Assert.Equal(ReportCodes.PreviewFailed, entry.Code);
+        Assert.Equal("preview", entry.Location);
+        Assert.Equal(LocalizationKeys.CatalogReasonNotLoaded, entry.MessageKey);
+        AssertActionableBodyFollowsTheLanguage("Preview", localization, report, entry.MessageKey);
+    }
+
+    [Fact]
+    public void Place_unavailable_warning_resolves_again_when_the_language_changes()
+    {
+        LanguageSwitchingLocalization localization = new("en");
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[] { new RuntimeCreatorRegistryEntry("creator", true, true) });
+        CreatorCatalogController controller = new(
+            inventory,
+            _ => CreatorSourceProbe.Inspect(() => new object()),
+            localization: localization);
+        CreatorCatalogActionRouter router = new(
+            controller,
+            ContentCatalog.FromInventory(inventory),
+            (_, _) => throw new InvalidOperationException("Place must not run."),
+            localization);
+        Assert.True(router.TrySelect("creator", out _));
+
+        Assert.False(router.TryPlaceSelected(out ApplyReport report));
+
+        ApplyReportEntry entry = Assert.Single(report.Entries);
+        Assert.Equal(ApplySeverity.Warning, entry.Severity);
+        Assert.Equal(ReportCodes.PlaceNotReady, entry.Code);
+        Assert.Equal("place", entry.Location);
+        Assert.Equal(LocalizationKeys.CatalogReasonPlacement, entry.MessageKey);
+        AssertActionableBodyFollowsTheLanguage("Place", localization, report, entry.MessageKey);
+    }
+
+    [Fact]
+    public void Source_retry_error_resolves_again_when_the_language_changes()
+    {
+        LanguageSwitchingLocalization localization = new("en");
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[] { new RuntimeCreatorRegistryEntry("creator", true, true) });
+        CreatorCatalogController controller = new(
+            inventory,
+            _ => CreatorSourceProbeResult.NotLoaded(),
+            localization: localization);
+        Assert.True(controller.TrySetSourceState(
+            "creator",
+            CreatorCatalogSourceState.Ready,
+            null));
+        CreatorCatalogActionRouter router = new(
+            controller,
+            ContentCatalog.FromInventory(inventory),
+            (_, _) => throw new InvalidOperationException("Place must not run."),
+            localization);
+        Assert.True(router.TrySelect("creator", out _));
+
+        Assert.False(router.TryPreviewSelected(out ApplyReport report));
+
+        ApplyReportEntry entry = Assert.Single(report.Entries);
+        Assert.Equal(ApplySeverity.Error, entry.Severity);
+        Assert.Equal(ReportCodes.PreviewFailed, entry.Code);
+        Assert.Equal("creator", entry.Location);
+        Assert.Equal(LocalizationKeys.CatalogReasonSourceRetry, entry.MessageKey);
+        AssertActionableBodyFollowsTheLanguage("Preview", localization, report, entry.MessageKey);
+    }
+
+    /// <summary>
+    /// Publishes one report, then reads the actionable body before and after a language switch with
+    /// no new player action, and proves a missing key still degrades to the handler's placeholder.
+    /// </summary>
+    private static void AssertActionableBodyFollowsTheLanguage(
+        string operation,
+        LanguageSwitchingLocalization localization,
+        ApplyReport report,
+        string expectedKey)
+    {
+        ApplyReportEntry entry = Assert.Single(report.Entries);
+        ApplyReportSurface surface = new(localization);
+        new ApplyReportPublisher(surface, null).Publish(operation, report);
+
+        Assert.Equal(
+            "[" + entry.Code + "] <en:" + expectedKey + ">",
+            surface.ActionableMessage);
+
+        localization.Language = "zh";
+
+        Assert.Equal(
+            "[" + entry.Code + "] <zh:" + expectedKey + ">",
+            surface.ActionableMessage);
+        Assert.DoesNotContain("<en:", surface.ActionableMessage);
+
+        ApplyReportSurface missingSeam = new();
+        new ApplyReportPublisher(missingSeam, null).Publish(operation, report);
+        Assert.Equal(
+            "[" + entry.Code + "] " + EditorLocalizationFallback.MissingText,
+            missingSeam.ActionableMessage);
+        Assert.DoesNotContain(expectedKey, missingSeam.ActionableMessage);
+    }
+
+    /// <summary>
+    /// Mechanical localization for the router's own composed sentences.
+    /// </summary>
+    /// <remarks>
+    /// The answer is the key in angle brackets plus every placeholder the catalog composes, so an
+    /// assertion can prove which key was used and which data was passed without pinning prose.
+    /// </remarks>
+    private sealed class MechanicalEditorLocalization : IEditorLocalization
+    {
+        public string Localize(string key)
+        {
+            return "<" + key + ">{0}{1}{2}{3}{4}{5}{6}{7}{8}{9}{10}";
+        }
+    }
+
+    /// <summary>Seam whose drawn answer carries the language active when the report is read.</summary>
+    private sealed class LanguageSwitchingLocalization : IEditorLocalization
+    {
+        internal LanguageSwitchingLocalization(string language)
+        {
+            Language = language;
+        }
+
+        internal string Language { get; set; }
+
+        public string Localize(string key)
+        {
+            return "<" + Language + ":" + key + ">";
+        }
+    }
+
+    private static IEditorLocalization Localization { get; } = new MechanicalEditorLocalization();
 
     private static CreatorCatalogActionRouter CreateRouter(
         out CreatorCatalogController controller,
@@ -446,7 +647,8 @@ public sealed class CreatorCatalogActionRouterTests
         object source = new();
         controller = new CreatorCatalogController(
             inventory,
-            _ => CreatorSourceProbe.Inspect(() => source));
+            _ => CreatorSourceProbe.Inspect(() => source),
+            localization: Localization);
         catalog = ContentCatalog.FromInventory(
             inventory,
             sourcePreviewFactory: (metadata, _) => new PreviewInstance(metadata, onDispose));

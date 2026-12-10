@@ -1,5 +1,6 @@
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Framework;
+using Blasphemous.EditorMode.Localization;
 using System;
 
 namespace Blasphemous.EditorMode.Editing;
@@ -43,20 +44,22 @@ internal static class OriginalObjectModifierPipeline
             throw new ArgumentNullException(nameof(report));
         if (modification == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectModificationInvalid,
                 "$",
-                "Original Object modification is required.");
+                "Original Object modification is required.",
+                LocalizationKeys.ReportMessageOriginalModificationRequired);
             return false;
         }
 
         string location = modification.Scene + ":" + modification.Path;
         if (source == null || target == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 location,
-                "Original Object live projection is unavailable.");
+                "Original Object live projection is unavailable.",
+                LocalizationKeys.ReportMessageOriginalLiveProjectionUnavailable);
             return false;
         }
 
@@ -66,36 +69,54 @@ internal static class OriginalObjectModifierPipeline
         {
             if (!source.TryCreate(modification.Type, out modifier, out resolutionError))
             {
-                report.Error(
-                    ReportCodes.OriginalObjectModifierUnavailable,
-                    location,
-                    !string.IsNullOrEmpty(resolutionError)
-                        ? "Modifier '" + modification.Type + "' is unavailable: "
+                if (!string.IsNullOrEmpty(resolutionError))
+                {
+                    report.ErrorKey(
+                        ReportCodes.OriginalObjectModifierUnavailable,
+                        location,
+                        "Modifier '" + modification.Type + "' is unavailable: "
                             + resolutionError
-                            + "; the Original Object modification was not applied."
-                        : "Modifier '" + modification.Type
-                            + "' is unavailable; the Original Object modification was not applied.");
+                            + "; the Original Object modification was not applied.",
+                        LocalizationKeys.ReportMessageOriginalModifierUnavailableWithReason,
+                        modification.Type,
+                        resolutionError);
+                }
+                else
+                {
+                    report.ErrorKey(
+                        ReportCodes.OriginalObjectModifierUnavailable,
+                        location,
+                        "Modifier '" + modification.Type
+                            + "' is unavailable; the Original Object modification was not applied.",
+                        LocalizationKeys.ReportMessageOriginalModifierUnavailable,
+                        modification.Type);
+                }
                 return false;
             }
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectModifierUnavailable,
                 location,
                 "Modifier '" + modification.Type + "' could not be resolved: "
                     + exception.Message
-                    + "; the Original Object modification was not applied.");
+                    + "; the Original Object modification was not applied.",
+                LocalizationKeys.ReportMessageOriginalModifierUnresolved,
+                modification.Type,
+                exception.Message);
             return false;
         }
 
         if (modifier == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectModifierUnavailable,
                 location,
                 "Modifier '" + modification.Type
-                    + "' is unavailable; the Original Object modification was not applied.");
+                    + "' is unavailable; the Original Object modification was not applied.",
+                LocalizationKeys.ReportMessageOriginalModifierUnavailable,
+                modification.Type);
             return false;
         }
 
@@ -106,10 +127,12 @@ internal static class OriginalObjectModifierPipeline
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 location,
-                "Original Object state could not be captured: " + exception.Message);
+                "Original Object state could not be captured: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalStateCaptureFailed,
+                exception.Message);
             return false;
         }
 
@@ -119,10 +142,12 @@ internal static class OriginalObjectModifierPipeline
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 location,
-                "BaseModifier failed; the transform was rolled back: " + exception.Message);
+                "BaseModifier failed; the transform was rolled back: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalBaseModifierFailed,
+                exception.Message);
             Restore(before, target, report, location);
             return false;
         }
@@ -134,10 +159,13 @@ internal static class OriginalObjectModifierPipeline
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectModifierFailed,
                 location,
-                "Modifier '" + modification.Type + "' failed; the live state was rolled back: " + exception.Message);
+                "Modifier '" + modification.Type + "' failed; the live state was rolled back: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalModifierFailed,
+                modification.Type,
+                exception.Message);
             Restore(before, target, report, location);
             return false;
         }
@@ -155,10 +183,12 @@ internal static class OriginalObjectModifierPipeline
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectLiveRestoreFailed,
                 location,
-                "The previous live state could not be restored: " + exception.Message);
+                "The previous live state could not be restored: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalLiveStateRestoreFailed,
+                exception.Message);
         }
     }
 }

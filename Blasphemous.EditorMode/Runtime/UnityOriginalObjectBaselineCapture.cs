@@ -1,5 +1,6 @@
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Editing;
+using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -15,10 +16,11 @@ internal sealed class UnityOriginalObjectBaselineCapture
         ApplyReport report = new();
         if (string.IsNullOrEmpty(frameworkLevelKey))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectBaselineMissing,
                 "$",
-                "Cannot capture Original Objects without a Framework level key.");
+                "Cannot capture Original Objects without a Framework level key.",
+                LocalizationKeys.ReportMessageOriginalCaptureNoLevelKey);
             return new OriginalObjectBaseline(string.Empty, [], report);
         }
 
@@ -50,10 +52,12 @@ internal sealed class UnityOriginalObjectBaselineCapture
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectBaselineMissing,
                 frameworkLevelKey,
-                "Pre-mod Original Object capture failed: " + exception.Message);
+                "Pre-mod Original Object capture failed: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalCaptureFailed,
+                exception.Message);
             return new OriginalObjectBaseline(frameworkLevelKey, [], report);
         }
 

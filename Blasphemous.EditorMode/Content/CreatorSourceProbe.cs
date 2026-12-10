@@ -13,27 +13,31 @@ internal readonly struct CreatorSourceProbeResult
 {
     private CreatorSourceProbeResult(
         CreatorSourceProbeState state,
-        string failureReason,
-        bool registryFailure,
+        CreatorFailure failure,
         object source)
     {
         State = state;
-        FailureReason = failureReason;
-        RegistryFailure = registryFailure;
+        Failure = failure;
         Source = source;
     }
 
     internal CreatorSourceProbeState State { get; }
-    internal string FailureReason { get; }
-    internal bool RegistryFailure { get; }
+
+    /// <summary>Keyed-or-external description of a failed probe, default for a non-failed state.</summary>
+    internal CreatorFailure Failure { get; }
+
+    /// <summary>English identity text of <see cref="Failure"/>; kept for runtime diagnostics.</summary>
+    internal string FailureReason { get { return Failure.Message; } }
+
+    internal bool RegistryFailure { get { return Failure.RegistryFailure; } }
+
     internal object Source { get; }
 
     internal static CreatorSourceProbeResult NotLoaded()
     {
         return new CreatorSourceProbeResult(
             CreatorSourceProbeState.NotLoaded,
-            null,
-            false,
+            default,
             null);
     }
 
@@ -41,19 +45,25 @@ internal readonly struct CreatorSourceProbeResult
     {
         return new CreatorSourceProbeResult(
             CreatorSourceProbeState.Ready,
-            null,
-            false,
+            default,
             source);
     }
 
+    /// <summary>Records text another component produced; it stays exactly as written.</summary>
     internal static CreatorSourceProbeResult Failed(
         string reason,
         bool registryFailure = false)
     {
+        return Failed(CreatorFailure.External(
+            reason ?? "Creator source result could not be read.",
+            registryFailure));
+    }
+
+    internal static CreatorSourceProbeResult Failed(CreatorFailure failure)
+    {
         return new CreatorSourceProbeResult(
             CreatorSourceProbeState.Failed,
-            reason ?? "Creator source result could not be read.",
-            registryFailure,
+            failure,
             null);
     }
 }
@@ -65,7 +75,7 @@ internal static class CreatorSourceProbe
         Func<object, bool> isUnavailable = null)
     {
         if (readResult == null)
-            return CreatorSourceProbeResult.Failed("Creator source result could not be read.");
+            return CreatorSourceProbeResult.Failed(CreatorFailure.ResultUnreadable(null));
 
         try
         {
@@ -79,25 +89,25 @@ internal static class CreatorSourceProbe
         catch (Exception exception)
         {
             return CreatorSourceProbeResult.Failed(
-                "Creator source result could not be read: " + exception.Message);
+                CreatorFailure.ResultUnreadable(exception.Message));
         }
     }
 
     internal static bool TryConfirmLoadedSource(
         Func<object> readResult,
-        out string failureReason,
+        out CreatorFailure failure,
         Func<object, bool> isUnavailable = null)
     {
         CreatorSourceProbeResult result = Inspect(readResult, isUnavailable);
         if (result.State == CreatorSourceProbeState.Ready)
         {
-            failureReason = null;
+            failure = default;
             return true;
         }
 
-        failureReason = result.State == CreatorSourceProbeState.Failed
-            ? result.FailureReason
-            : "Creator source load returned no object.";
+        failure = result.State == CreatorSourceProbeState.Failed
+            ? result.Failure
+            : CreatorFailure.NoObject();
         return false;
     }
 }

@@ -2,6 +2,7 @@ using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Framework;
 using Blasphemous.EditorMode.Lifecycle;
+using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -144,13 +145,13 @@ internal sealed class LevelEditSession
         ApplyReport report = new();
         if (room == null)
         {
-            report.Error(ReportCodes.RoomRequired, "$", "Current Room Identity is required.");
+            report.ErrorKey(ReportCodes.RoomRequired, "$", "Current Room Identity is required.", LocalizationKeys.ReportMessageRoomIdentityRequired);
             return Failed(report, null);
         }
 
         if (file == null)
         {
-            report.Error(ReportCodes.FileRequired, "$", "A Level Export file is required.");
+            report.ErrorKey(ReportCodes.FileRequired, "$", "A Level Export file is required.", LocalizationKeys.ReportMessageLevelExportFileRequired);
             return Failed(report, null);
         }
 
@@ -159,10 +160,11 @@ internal sealed class LevelEditSession
             room.ExportFileKey,
             StringComparison.OrdinalIgnoreCase))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.RoomScope,
                 file.Path,
-                "Level Export does not match the current Room Identity.");
+                "Level Export does not match the current Room Identity.",
+                LocalizationKeys.ReportMessageLevelExportRoomMismatch);
             return Failed(report, file.OriginalText);
         }
 
@@ -172,10 +174,11 @@ internal sealed class LevelEditSession
                 report,
                 file.Diagnostics,
                 file.Document?.Additions);
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.ImportInvalid,
                 file.Path,
-                "Level Export cannot be imported; the source remains unchanged.");
+                "Level Export cannot be imported; the source remains unchanged.",
+                LocalizationKeys.ReportMessageLevelExportNotImportable);
             return Failed(report, file.OriginalText);
         }
 
@@ -219,11 +222,14 @@ internal sealed class LevelEditSession
             if (!string.IsNullOrEmpty(sourceFailureReason))
             {
                 string location = "additions[" + data.Id + "]";
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.CreatorSourceFailed,
                     location,
                     "Creator '" + data.Type + "' source is unavailable; the source addition was retained unchanged. "
-                        + sourceFailureReason);
+                        + sourceFailureReason,
+                    LocalizationKeys.ReportMessageCreatorSourceUnavailableRetained,
+                    data.Type,
+                    sourceFailureReason);
                 FrameworkObjectData preserved = data.WithPreservedOriginalAddition();
                 sourceIds.Add(data.Id);
                 importedAdditions.Add(preserved);
@@ -233,10 +239,12 @@ internal sealed class LevelEditSession
 
             if (!creator.HasLoader)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.CreatorLoaderMissing,
                     "additions[" + data.Id + "]",
-                    "Creator '" + data.Type + "' has no loader; the source addition was retained unchanged.");
+                    "Creator '" + data.Type + "' has no loader; the source addition was retained unchanged.",
+                    LocalizationKeys.ReportMessageCreatorLoaderMissingRetained,
+                    data.Type);
                 FrameworkObjectData preserved = data.WithPreservedOriginalAddition();
                 importedAdditions.Add(preserved);
                 preservedAdditions.Add(preserved);
@@ -258,11 +266,12 @@ internal sealed class LevelEditSession
                 && !sourceIds.Add(data.Id))
             {
                 string location = "additions[" + data.Id + "]";
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.PlacementDuplicateId,
                     location,
                     "Placement id is duplicated in the session; the source addition was retained unchanged.",
-                    true);
+                    true,
+                    LocalizationKeys.ReportMessagePlacementIdDuplicatedRetained);
                 ReportPreservedAddition(report, location);
                 FrameworkObjectData preserved = data.WithPreservedOriginalAddition();
                 importedAdditions.Add(preserved);
@@ -313,14 +322,17 @@ internal sealed class LevelEditSession
                 || !OriginalObjectEditor.IsLegacyEmptyModificationType(modification.Type))
                 continue;
 
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.OriginalObjectLegacyType,
                 LevelFrameworkContract.ModificationsField + "[" + index + "]",
                 "Legacy Original Object modification type '"
                     + OriginalObjectEditor.LegacyEmptyModificationType
                     + "' is preserved without conversion; new modifications use '"
                     + OriginalObjectEditor.EmptyModificationType
-                    + "'.");
+                    + "'.",
+                LocalizationKeys.ReportMessageLegacyOriginalTypePreserved,
+                OriginalObjectEditor.LegacyEmptyModificationType,
+                OriginalObjectEditor.EmptyModificationType);
         }
     }
 
@@ -429,18 +441,18 @@ internal sealed class LevelEditSession
     {
         if (placement == null)
         {
-            report.Error(ReportCodes.PlacementRequired, "$", "Placement is required.");
+            report.ErrorKey(ReportCodes.PlacementRequired, "$", "Placement is required.", LocalizationKeys.ReportMessagePlacementRequired);
             return false;
         }
         if (placement.Ownership != PlacementOwnership.EditableOverlayPlacement)
         {
-            report.Error(ReportCodes.OwnershipRejected, placement.Id, "Only Editable Overlay Placements can be edited.");
+            report.ErrorKey(ReportCodes.OwnershipRejected, placement.Id, "Only Editable Overlay Placements can be edited.", LocalizationKeys.ReportMessageOnlyEditablePlacementsEditable);
             return false;
         }
         if (TryGetPlacement(placement.Id, out _)
             || IsIdIssued(placement.Id))
         {
-            report.Error(ReportCodes.PlacementDuplicateId, placement.Id, "Placement id already exists.");
+            report.ErrorKey(ReportCodes.PlacementDuplicateId, placement.Id, "Placement id already exists.", LocalizationKeys.ReportMessagePlacementIdExists);
             return false;
         }
 
@@ -454,7 +466,7 @@ internal sealed class LevelEditSession
     {
         if (placement == null || placement.Ownership != PlacementOwnership.EditableOverlayPlacement)
         {
-            report.Error(ReportCodes.OwnershipRejected, placement == null ? "$" : placement.Id, "Placement is not editable.");
+            report.ErrorKey(ReportCodes.OwnershipRejected, placement == null ? "$" : placement.Id, "Placement is not editable.", LocalizationKeys.ReportMessagePlacementNotEditable);
             return false;
         }
 
@@ -470,7 +482,7 @@ internal sealed class LevelEditSession
             return true;
         }
 
-        report.Error(ReportCodes.PlacementNotFound, placement.Id, "Placement is not present in the session.");
+        report.ErrorKey(ReportCodes.PlacementNotFound, placement.Id, "Placement is not present in the session.", LocalizationKeys.ReportMessagePlacementNotInSession);
         return false;
     }
 
@@ -486,7 +498,7 @@ internal sealed class LevelEditSession
             }
             if (placement.Ownership != PlacementOwnership.EditableOverlayPlacement)
             {
-                report.Error(ReportCodes.OwnershipRejected, id, "Original objects cannot be removed.");
+                report.ErrorKey(ReportCodes.OwnershipRejected, id, "Original objects cannot be removed.", LocalizationKeys.ReportMessageOriginalNotRemovable);
                 return false;
             }
 
@@ -496,7 +508,7 @@ internal sealed class LevelEditSession
             return true;
         }
 
-        report.Error(ReportCodes.PlacementNotFound, id, "Placement is not present in the session.");
+        report.ErrorKey(ReportCodes.PlacementNotFound, id, "Placement is not present in the session.", LocalizationKeys.ReportMessagePlacementNotInSession);
         return false;
     }
 
@@ -539,10 +551,11 @@ internal sealed class LevelEditSession
         int operationCount = CountMatchingOperations(modification.Scene, modification.Path);
         if (operationCount > 1)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditConflict,
                 modification.Scene + ":" + modification.Path,
-                "Multiple imported operations target this identity; resolve the conflict before editing.");
+                "Multiple imported operations target this identity; resolve the conflict before editing.",
+                LocalizationKeys.ReportMessageOriginalConflictResolveBeforeEdit);
             return false;
         }
 
@@ -576,10 +589,11 @@ internal sealed class LevelEditSession
         int operationCount = CountMatchingOperations(identity.Scene, identity.Path);
         if (operationCount > 1)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditConflict,
                 identity.DisplayText,
-                "Multiple imported operations target this identity; resolve the conflict before editing.");
+                "Multiple imported operations target this identity; resolve the conflict before editing.",
+                LocalizationKeys.ReportMessageOriginalConflictResolveBeforeEdit);
             return false;
         }
 
@@ -607,19 +621,21 @@ internal sealed class LevelEditSession
             throw new ArgumentNullException(nameof(report));
         if (identity == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectIdentityInvalid,
                 "$",
-                "Original Object identity is required.");
+                "Original Object identity is required.",
+                LocalizationKeys.ReportMessageOriginalIdentityRequired);
             return false;
         }
 
         if (CountMatchingOperations(identity.Scene, identity.Path) > 1)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditConflict,
                 identity.DisplayText,
-                "Multiple operations target this identity and cannot be restored as one operation.");
+                "Multiple operations target this identity and cannot be restored as one operation.",
+                LocalizationKeys.ReportMessageOriginalConflictCannotRestore);
             return false;
         }
 
@@ -638,10 +654,11 @@ internal sealed class LevelEditSession
                 FindMatching(ImportedDocument.Deletions, identity);
             if (importedModifications.Count + importedDeletions.Count > 1)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.OriginalObjectEditConflict,
                     identity.DisplayText,
-                    "Multiple imported operations target this identity and cannot be restored as one operation.");
+                    "Multiple imported operations target this identity and cannot be restored as one operation.",
+                    LocalizationKeys.ReportMessageOriginalConflictCannotRestoreImported);
                 return false;
             }
             if (importedModifications.Count == 1)
@@ -652,10 +669,11 @@ internal sealed class LevelEditSession
 
         if (restored == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 identity.DisplayText,
-                "No imported Original Object operation remains for this identity.");
+                "No imported Original Object operation remains for this identity.",
+                LocalizationKeys.ReportMessageOriginalImportedRemainingMissing);
             return false;
         }
 
@@ -689,18 +707,20 @@ internal sealed class LevelEditSession
         int operationCount = CountMatchingOperations(identity.Scene, identity.Path);
         if (operationCount == 0)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 identity.DisplayText,
-                "No Original Object operation targets this identity.");
+                "No Original Object operation targets this identity.",
+                LocalizationKeys.ReportMessageOriginalOperationMissing);
             return false;
         }
         if (operationCount > 1)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditConflict,
                 identity.DisplayText,
-                "Multiple operations target this identity and must be resolved before removal.");
+                "Multiple operations target this identity and must be resolved before removal.",
+                LocalizationKeys.ReportMessageOriginalConflictResolveBeforeRemoval);
             return false;
         }
 
@@ -740,10 +760,11 @@ internal sealed class LevelEditSession
             throw new ArgumentNullException(nameof(report));
         if (chosen == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectIdentityInvalid,
                 "$",
-                "The chosen Original Object operation is required.");
+                "The chosen Original Object operation is required.",
+                LocalizationKeys.ReportMessageOriginalChosenOperationRequired);
             return false;
         }
         if (!OriginalObjectIdentity.TryCreate(
@@ -779,28 +800,31 @@ internal sealed class LevelEditSession
         }
         if (!present)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 identity.DisplayText,
-                "The chosen Original Object operation is not present in the session.");
+                "The chosen Original Object operation is not present in the session.",
+                LocalizationKeys.ReportMessageOriginalChosenOperationMissing);
             return false;
         }
 
         int operationCount = CountMatchingOperations(identity.Scene, identity.Path);
         if (operationCount <= 1)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditConflict,
                 identity.DisplayText,
-                "No unresolved conflict exists for this Original Object identity.");
+                "No unresolved conflict exists for this Original Object identity.",
+                LocalizationKeys.ReportMessageOriginalNoUnresolvedConflict);
             return false;
         }
         if (!IsImportedReference(chosen))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectEditNotFound,
                 identity.DisplayText,
-                "The chosen Original Object operation is not an imported conflict entry.");
+                "The chosen Original Object operation is not an imported conflict entry.",
+                LocalizationKeys.ReportMessageOriginalNotImportedConflict);
             return false;
         }
 
@@ -914,7 +938,7 @@ internal sealed class LevelEditSession
         ApplyReport report = new();
         if (State == LevelEditSessionState.Failed)
         {
-            report.Error(ReportCodes.ExportSessionFailed, path, "A failed session cannot be exported.");
+            report.ErrorKey(ReportCodes.ExportSessionFailed, path, "A failed session cannot be exported.", LocalizationKeys.ReportMessageFailedSessionCannotExport);
             return new LevelEditSessionExportResult(null, report, null);
         }
 
@@ -929,10 +953,11 @@ internal sealed class LevelEditSession
             document.Additions);
         if (!frameworkResult.Succeeded)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.ExportFailed,
                 path,
-                "Export failed; the previous valid file remains available.");
+                "Export failed; the previous valid file remains available.",
+                LocalizationKeys.ReportMessageExportFailedPreviousKept);
             LastReport = report;
             return new LevelEditSessionExportResult(frameworkResult, report, document);
         }
@@ -1363,10 +1388,11 @@ internal sealed class LevelEditSession
     {
         if (modification == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectModificationInvalid,
                 "$",
-                "Original Object modification is required.");
+                "Original Object modification is required.",
+                LocalizationKeys.ReportMessageOriginalModificationRequired);
             return false;
         }
         if (!OriginalObjectIdentity.TryCreate(
@@ -1384,10 +1410,11 @@ internal sealed class LevelEditSession
         if (string.IsNullOrEmpty(modification.Type)
             || string.IsNullOrEmpty(modification.Id))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectModificationInvalid,
                 modification.Scene + ":" + modification.Path,
-                "Original Object modification type and id are required.");
+                "Original Object modification type and id are required.",
+                LocalizationKeys.ReportMessageOriginalModificationTypeAndIdRequired);
             return false;
         }
 
@@ -1400,10 +1427,11 @@ internal sealed class LevelEditSession
     {
         if (identity == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectDeletionInvalid,
                 "$",
-                "Original Object deletion identity is required.");
+                "Original Object deletion identity is required.",
+                LocalizationKeys.ReportMessageOriginalDeletionIdentityRequired);
             return false;
         }
         if (!OriginalObjectIdentity.TryCreate(

@@ -100,6 +100,10 @@ _Avoid_: UI string, label
 Diagnostic text authored by the Level Framework and surfaced through an editor report. It is not editor-owned and remains in its original language.
 _Avoid_: Diagnostic message
 
+**Chinese Term Base**:
+The normative Simplified Chinese rendering of editor terms and sentence patterns; editor-authored Chinese text is written from it rather than from per-key choices.
+_Avoid_: Translation memory, CSV glossary
+
 ## Content and distribution
 
 **Content Catalog**:

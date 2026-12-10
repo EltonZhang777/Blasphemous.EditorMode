@@ -327,8 +327,10 @@ jobs:
 
         $resourceRoot = Join-Path $PWD 'resources'
         $expectedDeploymentEntries = @('plugins/EditorMode.dll') + @(
-          Get-ChildItem -LiteralPath (Join-Path $resourceRoot 'data') -File -Recurse |
-            ForEach-Object { [IO.Path]::GetRelativePath($resourceRoot, $_.FullName).Replace('\', '/') }
+          foreach ($resourceFolder in @('data', 'localization')) {
+            Get-ChildItem -LiteralPath (Join-Path $resourceRoot $resourceFolder) -File -Recurse |
+              ForEach-Object { [IO.Path]::GetRelativePath($resourceRoot, $_.FullName).Replace('\', '/') }
+          }
         )
         $actualDeploymentEntries = @(
           Get-ChildItem -LiteralPath $deployProbe -File -Recurse |
@@ -416,8 +418,10 @@ jobs:
         }
 
         $expectedEntries = @('plugins/EditorMode.dll') + @(
-          Get-ChildItem -LiteralPath (Join-Path $resourceRoot 'data') -File -Recurse |
-            ForEach-Object { [IO.Path]::GetRelativePath($resourceRoot, $_.FullName).Replace('\', '/') }
+          foreach ($resourceFolder in @('data', 'localization')) {
+            Get-ChildItem -LiteralPath (Join-Path $resourceRoot $resourceFolder) -File -Recurse |
+              ForEach-Object { [IO.Path]::GetRelativePath($resourceRoot, $_.FullName).Replace('\', '/') }
+          }
         )
         $zipArchive = [IO.Compression.ZipFile]::OpenRead($zipPath)
         try {

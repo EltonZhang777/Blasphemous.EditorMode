@@ -114,16 +114,23 @@ internal sealed class ContentCatalog
         out PreviewInstance preview,
         out string error)
     {
-        return TryCreatePreview(type, false, null, out preview, out error);
+        bool created = TryCreatePreview(
+            type,
+            false,
+            null,
+            out preview,
+            out CreatorFailure failure);
+        error = failure.Message;
+        return created;
     }
 
     internal bool TryCreatePreview(
         string type,
         object source,
         out PreviewInstance preview,
-        out string error)
+        out CreatorFailure failure)
     {
-        return TryCreatePreview(type, true, source, out preview, out error);
+        return TryCreatePreview(type, true, source, out preview, out failure);
     }
 
     private bool TryCreatePreview(
@@ -131,15 +138,13 @@ internal sealed class ContentCatalog
         bool hasSource,
         object source,
         out PreviewInstance preview,
-        out string error)
+        out CreatorFailure failure)
     {
         preview = null;
-        error = null;
+        failure = default;
         if (!TryGet(type, out CreatorMetadata metadata))
         {
-            error = string.Format(
-                "Creator '{0}' is not present in the runtime creator inventory.",
-                type ?? "<null>");
+            failure = CreatorFailure.PreviewInventoryMissing(type);
             return false;
         }
 
@@ -149,7 +154,7 @@ internal sealed class ContentCatalog
             {
                 if (_sourcePreviewFactory == null)
                 {
-                    error = "Preview source-aware factory is unavailable.";
+                    failure = CreatorFailure.PreviewSourceFactoryUnavailable();
                     return false;
                 }
 
@@ -161,7 +166,7 @@ internal sealed class ContentCatalog
             }
             if (preview == null)
             {
-                error = "Preview factory returned no isolated preview.";
+                failure = CreatorFailure.PreviewNotIsolated();
                 return false;
             }
 
@@ -169,7 +174,7 @@ internal sealed class ContentCatalog
             {
                 preview.Dispose();
                 preview = null;
-                error = "Preview factory returned a gameplay-affecting instance.";
+                failure = CreatorFailure.PreviewGameplayAffecting();
                 return false;
             }
 
@@ -177,7 +182,7 @@ internal sealed class ContentCatalog
         }
         catch (Exception exception)
         {
-            error = "Preview creation failed: " + exception.Message;
+            failure = CreatorFailure.PreviewCreationFailed(exception.Message);
             return false;
         }
     }

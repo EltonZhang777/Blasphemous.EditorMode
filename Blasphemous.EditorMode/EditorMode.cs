@@ -4,12 +4,14 @@ using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Editing;
 using Blasphemous.EditorMode.Framework;
 using Blasphemous.EditorMode.Lifecycle;
+using Blasphemous.EditorMode.Localization;
 using Blasphemous.EditorMode.Runtime;
 using Blasphemous.Framework.Levels;
 using Blasphemous.Framework.Levels.Loaders;
 using Blasphemous.Framework.Levels.Modifiers;
 using Blasphemous.Framework.UI;
 using Blasphemous.ModdingAPI;
+using Blasphemous.ModdingAPI.Localization;
 using Framework.FrameworkCore;
 using Framework.Managers;
 using Gameplay.UI;
@@ -44,6 +46,7 @@ internal class EditorMode : BlasMod
         get { return Pages == null ? EditorPage.Additions : Pages.ActivePage; }
     }
     internal ApplyReportSurface ReportSurface { get { return _reportPublisher.Surface; } }
+    internal IEditorLocalization Localization { get; private set; }
     internal string PreviewStatus
     {
         get
@@ -75,6 +78,7 @@ internal class EditorMode : BlasMod
     }
 
     private bool _isStartingEditorWidget;
+    private bool _localizationRegistered;
     private bool _verboseDiagnostics;
     private BlasphemousLifecycleBridge _lifecycleBridge;
     private EditorModeGuard _editorGuard;
@@ -115,6 +119,8 @@ internal class EditorMode : BlasMod
 
     protected override void OnInitialize()
     {
+        InitializeLocalization();
+
         EditorModeConfig config;
         try
         {
@@ -130,7 +136,7 @@ internal class EditorMode : BlasMod
 
         _verboseDiagnostics = config.VerboseDiagnostics;
         _reportPublisher = new ApplyReportPublisher(
-            new ApplyReportSurface(),
+            new ApplyReportSurface(Localization),
             (severity, message) =>
             {
                 if (severity == ApplySeverity.Error)
@@ -180,11 +186,44 @@ internal class EditorMode : BlasMod
             && record.Reason == RoomRuntimeContextReasons.StoreComponentMissing)
         {
             ApplyReport report = new();
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.RoomEffectsStoreMissing,
                 record.ActiveScene,
-                "The active room has no LevelEffectsStore component; its context was not refreshed.");
+                "The active room has no LevelEffectsStore component; its context was not refreshed.",
+                LocalizationKeys.ReportMessageRoomContextNoEffectsStore);
             PublishReport("Room context refresh", report, false);
+        }
+    }
+
+    /// <summary>
+    /// Binds the localization seam and loads the mod's localization file exactly once.
+    /// </summary>
+    /// <remarks>
+    /// The handler only accepts one registration and warns on a second one, so the editor records
+    /// that it registered and never calls it again from this path. A missing handler means the mod
+    /// ran without ModdingAPI: the seam still exists and answers every key with the same
+    /// <c>LOC_ERROR</c> placeholder the handler itself draws for a missing key (ADR-0009), so the
+    /// widget never throws over absent localization.
+    /// </remarks>
+    private void InitializeLocalization()
+    {
+        LocalizationHandler handler = LocalizationHandler;
+        Localization = handler == null
+            ? new ModLocalization(null)
+            : new ModLocalization(handler.Localize);
+        if (handler == null || _localizationRegistered)
+            return;
+
+        _localizationRegistered = true;
+        try
+        {
+            handler.RegisterDefaultLanguage(ModLocalization.DefaultLanguage);
+        }
+        catch (System.Exception exception)
+        {
+            ModLog.Error(
+                "Editor Mode localization could not be registered: "
+                + exception.GetType().Name + ": " + exception.Message);
         }
     }
 
@@ -238,7 +277,8 @@ internal class EditorMode : BlasMod
         CreatorCatalog = new CreatorCatalogController(
             CreatorInventory,
             TryInspectRuntimeSource,
-            invalidatedLoadedSourceTypes);
+            invalidatedLoadedSourceTypes,
+            Localization);
         Catalog = ContentCatalog.FromInventory(
             CreatorInventory,
             sourcePreviewFactory: (metadata, source) => UnityPreviewFactory.Create(
@@ -251,7 +291,8 @@ internal class EditorMode : BlasMod
         _catalogActions = new CreatorCatalogActionRouter(
             CreatorCatalog,
             Catalog,
-            TryPlaceAtCursor);
+            TryPlaceAtCursor,
+            Localization);
         PublishCreatorInventoryDiagnostics(CreatorInventory);
         PublishCreatorSourceProbeFailures(CreatorCatalog);
         _runtimeFactory = new UnityRuntimePlacementFactory(
@@ -462,7 +503,11 @@ internal class EditorMode : BlasMod
         if (Session == null || _lifecycleBridge.CurrentRoom == null)
         {
             ApplyReport report = new();
-            report.Error(ReportCodes.RoomRequired, "export", "No editable Room Overlay is loaded.");
+            report.ErrorKey(
+                ReportCodes.RoomRequired,
+                "export",
+                "No editable Room Overlay is loaded.",
+                LocalizationKeys.ReportMessageNoEditableOverlay);
             PublishReport("Level export", report);
             return null;
         }
@@ -482,7 +527,11 @@ internal class EditorMode : BlasMod
         if (room == null || _overlayReconciler == null)
         {
             ApplyReport report = new();
-            report.Error(ReportCodes.RoomRequired, "import", "No editable Room Overlay is loaded.");
+            report.ErrorKey(
+                ReportCodes.RoomRequired,
+                "import",
+                "No editable Room Overlay is loaded.",
+                LocalizationKeys.ReportMessageNoEditableOverlay);
             PublishReport("Level import", report, false);
             return false;
         }
@@ -500,7 +549,11 @@ internal class EditorMode : BlasMod
         if (manager == null)
         {
             ApplyReport unavailable = new();
-            unavailable.Error(ReportCodes.PlaceNotReady, "placement", "Placement editing is not ready.");
+            unavailable.ErrorKey(
+                ReportCodes.PlaceNotReady,
+                "placement",
+                "Placement editing is not ready.",
+                LocalizationKeys.ReportMessagePlacementNotReady);
             PublishReport("Place", unavailable);
             return false;
         }
@@ -543,6 +596,22 @@ internal class EditorMode : BlasMod
         bool result = Pages != null && Pages.TryRedo(report);
         PublishReport("Redo", report);
         return result;
+    }
+
+    /// <summary>
+    /// Moves the active page's edit history cursor to <paramref name="index"/> as one reported
+    /// operation: the router creates exactly one <see cref="ApplyReport"/>, routes it through the
+    /// active page once, and publishes it once, so a long jump does not publish one report per
+    /// step. A failing step stops the jump at the last successful step, keeps the recorded steps,
+    /// and reports the failure; the state restored across the steps that ran is best effort
+    /// rather than atomic.
+    /// </summary>
+    internal bool TryJumpToEditStep(int index)
+    {
+        EditStepJumpRouter router = new(
+            () => Pages,
+            (operation, report) => PublishReport(operation, report));
+        return router.TryJumpTo(index);
     }
 
     internal bool TryDeleteSelected()
@@ -620,13 +689,21 @@ internal class EditorMode : BlasMod
         ApplyReport report = new();
         if (manager == null)
         {
-            report.Error(ReportCodes.PickNotReady, "clipboard", "Placement editing is not ready.");
+            report.ErrorKey(
+                ReportCodes.PickNotReady,
+                "clipboard",
+                "Placement editing is not ready.",
+                LocalizationKeys.ReportMessagePlacementNotReady);
             PublishReport("Pick", report);
             return false;
         }
         if (manager.Selected == null)
         {
-            report.Warning(ReportCodes.PickNoSelection, "clipboard", "Select or place an Editable Overlay Placement before clicking Pick.");
+            report.WarningKey(
+                ReportCodes.PickNoSelection,
+                "clipboard",
+                "Select or place an Editable Overlay Placement before clicking Pick.",
+                LocalizationKeys.ReportMessagePickNoSelection);
             PublishReport("Pick", report);
             return false;
         }
@@ -640,18 +717,13 @@ internal class EditorMode : BlasMod
             return false;
 
         _pickAfterCandidateChoice = false;
-        bool found = TryFindAllAtCursor(out IList<IRuntimePlacementHandle> handles, out string error);
-        if (!found && error != null)
+        bool found = TryFindAllAtCursor(
+            out IList<IRuntimePlacementHandle> handles,
+            out CursorLookupFailure lookupFailure);
+        if (!found && lookupFailure.HasDetail)
         {
             ApplyReport failure = new();
-            if (error == null)
-            {
-                failure.Warning(ReportCodes.PickNoTarget, "cursor", "Point to an Editable Overlay Placement before pressing P.");
-            }
-            else
-            {
-                failure.Error(ReportCodes.PickFailed, "cursor", error);
-            }
+            lookupFailure.AddTo(failure, ReportCodes.PickFailed, "cursor");
             PublishReport("Pick at cursor", failure);
             return false;
         }
@@ -681,7 +753,11 @@ internal class EditorMode : BlasMod
     internal void ReportPickBlockedByEditorControl()
     {
         ApplyReport report = new();
-        report.Warning(ReportCodes.PickPointerOverEditor, "cursor", "Move the pointer over the room and outside editor controls before pressing P.");
+        report.WarningKey(
+            ReportCodes.PickPointerOverEditor,
+            "cursor",
+            "Move the pointer over the room and outside editor controls before pressing P.",
+            LocalizationKeys.ReportMessagePickPointerOverEditor);
         PublishReport("Pick at cursor", report);
     }
 
@@ -692,7 +768,11 @@ internal class EditorMode : BlasMod
         ApplyReport report = new();
         if (pages == null)
         {
-            report.Error(ReportCodes.RoomRequired, "page", "No editable Room Overlay is loaded.");
+            report.ErrorKey(
+                ReportCodes.RoomRequired,
+                "page",
+                "No editable Room Overlay is loaded.",
+                LocalizationKeys.ReportMessageNoEditableOverlay);
             PublishReport("Page", report);
             return false;
         }
@@ -713,10 +793,11 @@ internal class EditorMode : BlasMod
         {
             if (report.Entries.Count == 0)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.SelectionCandidateNotFound,
                     identity ?? "$",
-                    "The Additions candidate is unavailable.");
+                    "The Additions candidate is unavailable.",
+                    LocalizationKeys.ReportMessageAdditionsCandidateUnavailable);
             }
             PublishReport("Select candidate", report);
             return false;
@@ -751,10 +832,11 @@ internal class EditorMode : BlasMod
         {
             if (report.Entries.Count == 0)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.SelectionCandidateNotFound,
                     identity ?? "$",
-                    "The Original Object candidate is unavailable.");
+                    "The Original Object candidate is unavailable.",
+                    LocalizationKeys.ReportMessageOriginalCandidateUnavailable);
             }
             PublishReport("Select Original Object", report);
             return false;
@@ -775,10 +857,11 @@ internal class EditorMode : BlasMod
         {
             if (report.Entries.Count == 0)
             {
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.SelectionCandidateNotFound,
                     identity ?? "$",
-                    "The Original Object operation target is unavailable.");
+                    "The Original Object operation target is unavailable.",
+                    LocalizationKeys.ReportMessageOriginalOperationTargetUnavailable);
             }
             PublishReport("Select Original Object", report);
             return false;
@@ -797,10 +880,13 @@ internal class EditorMode : BlasMod
     private bool ReportPageCommandUnavailable(string operation)
     {
         ApplyReport report = new();
-        report.Warning(
+        report.WarningKey(
             ReportCodes.PageCommandUnavailable,
             ActivePage.ToString(),
-            "The " + operation + " command is unavailable on the " + ActivePage + " page.");
+            "The " + operation + " command is unavailable on the " + ActivePage + " page.",
+            LocalizationKeys.ReportMessagePageCommandUnavailable,
+            ReportTextArgument.Operation(operation),
+            ReportTextArgument.Page(ActivePage));
         PublishReport(operation, report);
         return false;
     }
@@ -820,7 +906,11 @@ internal class EditorMode : BlasMod
         PlacementRecord clipboard = manager.Clipboard;
         if (clipboard == null)
         {
-            report.Error(ReportCodes.ClipboardEmpty, "paste", "The editor cursor has no Placement.");
+            report.ErrorKey(
+                ReportCodes.ClipboardEmpty,
+                "paste",
+                "The editor cursor has no Placement.",
+                LocalizationKeys.ReportMessageCursorNoPlacement);
             PublishReport("Paste", report);
             return false;
         }
@@ -873,7 +963,8 @@ internal class EditorMode : BlasMod
             PublishCatalogActionUnavailable(
                 "Preview",
                 ReportCodes.PreviewFailed,
-                "The creator catalog is not ready.");
+                "The creator catalog is not ready.",
+                LocalizationKeys.ReportMessageCreatorCatalogNotReady);
             return false;
         }
 
@@ -892,7 +983,8 @@ internal class EditorMode : BlasMod
             PublishCatalogActionUnavailable(
                 "Place",
                 ReportCodes.PlaceNotReady,
-                "The creator catalog is not ready.");
+                "The creator catalog is not ready.",
+                LocalizationKeys.ReportMessageCreatorCatalogNotReady);
             return false;
         }
 
@@ -926,10 +1018,12 @@ internal class EditorMode : BlasMod
         }
         else
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.PreviewFailed,
                 "preview",
-                "The isolated preview could not be discarded: " + error.Message);
+                "The isolated preview could not be discarded: " + error.Message,
+                LocalizationKeys.ReportMessagePreviewDiscardFailed,
+                error.Message);
         }
         PublishReport("Preview", report);
     }
@@ -955,12 +1049,13 @@ internal class EditorMode : BlasMod
             && values.TryCreateTransform(out transform, out error);
         if (!valid)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.TransformInvalid,
                 ActivePage == EditorPage.Additions
                     ? selectedPlacement.Id
                     : "Original Objects",
-                "Exactly nine transform values are required.");
+                "Exactly nine transform values are required.",
+                LocalizationKeys.ReportMessageTransformNineValues);
             PublishReport("Transform", report);
             return false;
         }
@@ -976,10 +1071,11 @@ internal class EditorMode : BlasMod
                 && pages.TryApplyOriginalModification(transform, report);
             if (selectedOriginal == null && report.Entries.Count == 0)
             {
-                report.Warning(
+                report.WarningKey(
                     ReportCodes.SelectionNoCandidates,
                     "Original Objects",
-                    "Select a locatable Original Object before applying a modification.");
+                    "Select a locatable Original Object before applying a modification.",
+                    LocalizationKeys.ReportMessageSelectLocatableOriginal);
             }
         }
         PublishReport("Transform", report);
@@ -1030,13 +1126,15 @@ internal class EditorMode : BlasMod
             return false;
 
         _pickAfterCandidateChoice = false;
-        bool found = TryFindAllAtCursor(out IList<IRuntimePlacementHandle> handles, out string error);
+        bool found = TryFindAllAtCursor(
+            out IList<IRuntimePlacementHandle> handles,
+            out CursorLookupFailure lookupFailure);
         if (!found)
         {
-            if (error != null)
+            if (lookupFailure.HasDetail)
             {
                 ApplyReport failure = new();
-                failure.Error(ReportCodes.SelectionFailed, "cursor", error);
+                lookupFailure.AddTo(failure, ReportCodes.SelectionFailed, "cursor");
                 PublishReport("Select", failure, true);
             }
             return false;
@@ -1066,7 +1164,11 @@ internal class EditorMode : BlasMod
         if (pages == null || room == null)
         {
             ApplyReport failure = new();
-            failure.Error(ReportCodes.RoomRequired, "Original Objects", "No editable Room Overlay is loaded.");
+            failure.ErrorKey(
+                ReportCodes.RoomRequired,
+                "Original Objects",
+                "No editable Room Overlay is loaded.",
+                LocalizationKeys.ReportMessageNoEditableOverlay);
             PublishReport("Select Original Object", failure);
             return false;
         }
@@ -1088,10 +1190,11 @@ internal class EditorMode : BlasMod
         ApplyReport report = new();
         if (pages == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.RoomRequired,
                 "Reset",
-                "No editable Room Overlay is loaded.");
+                "No editable Room Overlay is loaded.",
+                LocalizationKeys.ReportMessageNoEditableOverlay);
             PublishReport("Reset", report);
             return false;
         }
@@ -1154,11 +1257,32 @@ internal class EditorMode : BlasMod
         foreach (CreatorInventoryDiagnostic diagnostic in inventory.Diagnostics)
         {
             if (diagnostic.Severity == ApplySeverity.Error)
-                report.Error(diagnostic.Code, diagnostic.Location, diagnostic.Message);
+            {
+                report.ErrorKey(
+                    diagnostic.Code,
+                    diagnostic.Location,
+                    diagnostic.Message,
+                    diagnostic.MessageKey,
+                    diagnostic.MessageArguments);
+            }
             else if (diagnostic.Severity == ApplySeverity.Warning)
-                report.Warning(diagnostic.Code, diagnostic.Location, diagnostic.Message);
+            {
+                report.WarningKey(
+                    diagnostic.Code,
+                    diagnostic.Location,
+                    diagnostic.Message,
+                    diagnostic.MessageKey,
+                    diagnostic.MessageArguments);
+            }
             else
-                report.Info(diagnostic.Code, diagnostic.Location, diagnostic.Message);
+            {
+                report.InfoKey(
+                    diagnostic.Code,
+                    diagnostic.Location,
+                    diagnostic.Message,
+                    diagnostic.MessageKey,
+                    diagnostic.MessageArguments);
+            }
         }
 
         PublishReport("Creator inventory", report);
@@ -1199,7 +1323,7 @@ internal class EditorMode : BlasMod
         CreatorCatalog?.ResetSourceStates();
         CreatorCatalog?.SetPlacementReady(
             false,
-            "No editable Room Overlay is loaded.");
+            LocalizationKeys.CatalogPlacementRoomUnloaded);
         PublishCreatorSourceProbeFailures(CreatorCatalog);
         ModLog.Info("Room Overlay cleared: " + room.FrameworkLevelKey);
     }
@@ -1328,7 +1452,7 @@ internal class EditorMode : BlasMod
         {
             CreatorCatalog?.SetPlacementReady(
                 false,
-                "The editable Room Overlay is not ready.");
+                LocalizationKeys.CatalogPlacementOverlayNotReady);
             PublishReport("Room import", result.Report, false);
             ModLog.Warn("Room Overlay session was not created; see the Room import summary.");
             return false;
@@ -1374,33 +1498,30 @@ internal class EditorMode : BlasMod
     private void PublishCatalogActionUnavailable(
         string operation,
         string code,
-        string reason)
+        string reason,
+        string messageKey)
     {
         ApplyReport report = new();
-        report.Warning(
-            code,
-            operation.ToLowerInvariant(),
-            string.IsNullOrEmpty(reason)
-                ? "The selected creator is not available for " + operation.ToLowerInvariant() + "."
-                : reason);
+        report.WarningKey(code, operation.ToLowerInvariant(), reason, messageKey);
         PublishReport(operation, report);
     }
 
     private void PublishCreatorSourceFailure(
         string type,
-        string reason,
-        bool registryFailure)
+        CreatorFailure failure)
     {
         try
         {
-            ApplyReport failure = new();
-            failure.Error(
-                registryFailure
+            ApplyReport report = new();
+            // A registry failure is another mod's diagnostic, so AddTo draws it as text; every
+            // editor-authored outcome is published through the keyed helper instead.
+            failure.AddTo(
+                report,
+                failure.RegistryFailure
                     ? ReportCodes.CreatorUnsupported
                     : ReportCodes.RuntimeCreateFailed,
-                type,
-                reason);
-            PublishReport("Creator source", failure);
+                type);
+            PublishReport("Creator source", report);
         }
         catch (System.Exception exception)
         {
@@ -1413,6 +1534,7 @@ internal class EditorMode : BlasMod
         if (string.IsNullOrEmpty(type))
             return;
 
+        // The runtime factory supplies this reason, so it is external text and stays as written.
         CreatorCatalog?.TrySetSourceState(
             type,
             CreatorCatalogSourceState.Failed,
@@ -1448,14 +1570,14 @@ internal class EditorMode : BlasMod
         catch (System.Exception exception)
         {
             _creatorSourceLoadRunning = false;
-            string reason = "Creator source load could not start: " + exception.Message;
-            ModLog.Error(reason);
+            CreatorFailure failure = CreatorFailure.LoadCouldNotStart(exception.Message);
+            ModLog.Error(failure.Message);
             try
             {
                 if (CreatorCatalog != null
-                    && CreatorCatalog.TryFailNextSourceLoad(reason, out string failedType))
+                    && CreatorCatalog.TryFailNextSourceLoad(failure, out string failedType))
                 {
-                    PublishCreatorSourceFailure(failedType, reason, false);
+                    PublishCreatorSourceFailure(failedType, failure);
                 }
 
                 PublishCreatorSourceProbeFailures(CreatorCatalog);
@@ -1497,20 +1619,21 @@ internal class EditorMode : BlasMod
                             + "; Preview disabled: " + catalog.PreviewUnavailableReason
                             + "; Place disabled: " + catalog.PlaceUnavailableReason
                         : "Creator source loading: " + type);
-                string reason = null;
-                bool registryFailure = false;
+                CreatorFailure failure = default;
                 bool succeeded = false;
 
                 if (!RuntimeCreatorRegistry.TryGet(
                     type,
                     out Blasphemous.Framework.Levels.ObjectCreator creator,
-                    out reason))
+                    out string reason))
                 {
-                    registryFailure = true;
+                    // The registry's reason comes from the Level Framework or another mod, so it
+                    // is an external diagnostic and stays text in both the report and the catalog.
+                    failure = CreatorFailure.External(reason, true);
                 }
                 else if (creator.Loader == null)
                 {
-                    reason = "Creator has no runtime loader.";
+                    failure = CreatorFailure.NoRuntimeLoader();
                 }
                 else
                 {
@@ -1521,12 +1644,13 @@ internal class EditorMode : BlasMod
                     }
                     catch (System.Exception exception)
                     {
-                        reason = "Creator source load could not start: " + exception.Message;
+                        failure = CreatorFailure.LoadCouldNotStart(exception.Message);
                     }
 
                     if (load == null)
                     {
-                        reason ??= "Creator source load returned no enumerator.";
+                        if (!failure.HasFailure)
+                            failure = CreatorFailure.LoadReturnedNoEnumerator();
                     }
                     else
                     {
@@ -1547,7 +1671,7 @@ internal class EditorMode : BlasMod
                             catch (System.Exception exception)
                             {
                                 failed = true;
-                                reason = "Creator source load failed: " + exception.Message;
+                                failure = CreatorFailure.LoadFailed(exception.Message);
                                 break;
                             }
 
@@ -1559,31 +1683,35 @@ internal class EditorMode : BlasMod
 
                         if (failed)
                         {
-                            reason ??= "Creator source load failed.";
+                            if (!failure.HasFailure)
+                                failure = CreatorFailure.LoadFailed(null);
                         }
                         else
                         {
                             if (CreatorSourceProbe.TryConfirmLoadedSource(
                                 () => creator.Loader.Result,
-                                out string sourceFailure,
+                                out CreatorFailure sourceFailure,
                                 IsUnavailableUnityObject))
                                 succeeded = true;
                             else
-                                reason = sourceFailure;
+                                failure = sourceFailure;
                         }
                     }
                 }
+
+                if (!succeeded && !failure.HasFailure)
+                    failure = CreatorFailure.LoadFailed(null);
 
                 bool currentCompletion = catalog.CompleteSourceLoad(
                     type,
                     generation,
                     succeeded,
-                    reason);
+                    failure);
                 completionRecorded = true;
                 activeType = null;
                 if (currentCompletion && !succeeded)
                 {
-                    PublishCreatorSourceFailure(type, reason, registryFailure);
+                    PublishCreatorSourceFailure(type, failure);
                 }
                 else if (currentCompletion)
                 {
@@ -1602,16 +1730,14 @@ internal class EditorMode : BlasMod
             {
                 try
                 {
+                    CreatorFailure interruptedFailure = CreatorFailure.LoadInterrupted();
                     if (catalog.CompleteSourceLoad(
                         activeType,
                         activeGeneration,
                         false,
-                        "Creator source load was interrupted."))
+                        interruptedFailure))
                     {
-                        PublishCreatorSourceFailure(
-                            activeType,
-                            "Creator source load was interrupted.",
-                            false);
+                        PublishCreatorSourceFailure(activeType, interruptedFailure);
                     }
                 }
                 catch (System.Exception exception)
@@ -1650,10 +1776,12 @@ internal class EditorMode : BlasMod
                 out Blasphemous.Framework.Levels.ObjectCreator creator,
                 out string error))
         {
-            return CreatorSourceProbeResult.Failed(error, true);
+            // The registry's failure text is another component's diagnostic, so it stays text.
+            return CreatorSourceProbeResult.Failed(
+                CreatorFailure.External(error, true));
         }
         if (creator.Loader == null)
-            return CreatorSourceProbeResult.Failed("Creator has no runtime loader.");
+            return CreatorSourceProbeResult.Failed(CreatorFailure.NoRuntimeLoader());
 
         return CreatorSourceProbe.Inspect(
             () => creator.Loader.Result,
@@ -1674,8 +1802,7 @@ internal class EditorMode : BlasMod
         {
             PublishCreatorSourceFailure(
                 failure.Type,
-                failure.Reason,
-                failure.RegistryFailure);
+                failure.Failure);
         }
     }
 
@@ -1740,7 +1867,11 @@ internal class EditorMode : BlasMod
         report ??= new();
         if (manager == null)
         {
-            report.Error(ReportCodes.PickNotReady, "clipboard", "Placement editing is not ready.");
+            report.ErrorKey(
+                ReportCodes.PickNotReady,
+                "clipboard",
+                "Placement editing is not ready.",
+                LocalizationKeys.ReportMessagePlacementNotReady);
             PublishReport(action, report);
             return false;
         }
@@ -1752,17 +1883,26 @@ internal class EditorMode : BlasMod
 
     private bool TryFindAllAtCursor(
         out IList<IRuntimePlacementHandle> handles,
-        out string error)
+        out CursorLookupFailure failure)
     {
         handles = new IRuntimePlacementHandle[0];
-        error = null;
+        failure = default;
         if (_runtimeFactory == null || PlacementManager == null)
         {
-            error = "Placement editing is not ready.";
+            failure = CursorLookupFailure.NotReady();
             return false;
         }
 
-        return _runtimeFactory.TryFindAllAtScreenPoint(Input.mousePosition, out handles, out error);
+        bool found = _runtimeFactory.TryFindAllAtScreenPoint(
+            Input.mousePosition,
+            out handles,
+            out string error);
+        if (!found && !string.IsNullOrEmpty(error))
+        {
+            failure = CursorLookupFailure.Runtime(error);
+        }
+
+        return found;
     }
 
     private static IRuntimePlacementHandle FindCandidateHandle(

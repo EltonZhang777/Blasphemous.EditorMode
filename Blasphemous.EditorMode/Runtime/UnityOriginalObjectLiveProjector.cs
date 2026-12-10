@@ -1,6 +1,7 @@
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Editing;
 using Blasphemous.EditorMode.Framework;
+using Blasphemous.EditorMode.Localization;
 using Blasphemous.Framework.Levels;
 using Blasphemous.Framework.Levels.Loaders;
 using Blasphemous.Framework.Levels.Modifiers;
@@ -52,10 +53,11 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
             throw new ArgumentNullException(nameof(report));
         if (target == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectIdentityInvalid,
                 "$",
-                "Original Object baseline target is required.");
+                "Original Object baseline target is required.",
+                LocalizationKeys.ReportMessageOriginalBaselineTargetRequired);
             return false;
         }
 
@@ -78,18 +80,20 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
             throw new ArgumentNullException(nameof(report));
         if (target == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectIdentityInvalid,
                 "$",
-                "Original Object baseline target is required.");
+                "Original Object baseline target is required.",
+                LocalizationKeys.ReportMessageOriginalBaselineTargetRequired);
             return false;
         }
         if (modification == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectModificationInvalid,
                 "$",
-                "Original Object modification is required.");
+                "Original Object modification is required.",
+                LocalizationKeys.ReportMessageOriginalModificationRequired);
             return false;
         }
 
@@ -97,10 +101,11 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         if (!string.Equals(modification.Scene, target.Identity.Scene, StringComparison.Ordinal)
             || !string.Equals(modification.Path, target.Identity.Path, StringComparison.Ordinal))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectIdentityInvalid,
                 target.DisplayText,
-                "The Original Object modification does not match the baseline target.");
+                "The Original Object modification does not match the baseline target.",
+                LocalizationKeys.ReportMessageOriginalModificationBaselineMismatch);
             return false;
         }
         if (!TryResolve(
@@ -119,10 +124,12 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 location,
-                "Original Object state could not be captured: " + exception.Message);
+                "Original Object state could not be captured: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalStateCaptureFailed,
+                exception.Message);
             return false;
         }
 
@@ -140,10 +147,12 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 location,
-                "Original Object state could not be captured after modification: " + exception.Message);
+                "Original Object state could not be captured after modification: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalStateCaptureAfterModificationFailed,
+                exception.Message);
             RestoreAfterFailedApply(before, modifierTarget, report, location);
             return false;
         }
@@ -161,26 +170,29 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
             throw new ArgumentNullException(nameof(report));
         if (target == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectIdentityInvalid,
                 "$",
-                "Original Object identity is required.");
+                "Original Object identity is required.",
+                LocalizationKeys.ReportMessageOriginalIdentityRequired);
             return false;
         }
         if (authoredState == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectDeletionInvalid,
                 target.DisplayText,
-                "Original Object recoverable authored state is required for deletion.");
+                "Original Object recoverable authored state is required for deletion.",
+                LocalizationKeys.ReportMessageOriginalDeletionRecoverableStateRequired);
             return false;
         }
         if (!string.Equals(authoredState.ObjectKey, target.ObjectKey, StringComparison.Ordinal))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectIdentityInvalid,
                 target.DisplayText,
-                "The recoverable deletion state belongs to a different Original Object.");
+                "The recoverable deletion state belongs to a different Original Object.",
+                LocalizationKeys.ReportMessageOriginalDeletionStateOtherObject);
             return false;
         }
         if (!TryResolve(
@@ -205,10 +217,12 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectApplyFailed,
                 target.DisplayText,
-                "Original Object deletion preview failed: " + exception.Message);
+                "Original Object deletion preview failed: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalDeletionPreviewFailed,
+                exception.Message);
             if (before != null)
             {
                 try
@@ -217,10 +231,12 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
                 }
                 catch (Exception restoreException)
                 {
-                    report.Error(
+                    report.ErrorKey(
                         ReportCodes.OriginalObjectLiveRestoreFailed,
                         target.DisplayText,
-                        "The previous live state could not be restored: " + restoreException.Message);
+                        "The previous live state could not be restored: " + restoreException.Message,
+                        LocalizationKeys.ReportMessageOriginalLiveStateRestoreFailed,
+                        restoreException.Message);
                 }
             }
             return false;
@@ -239,10 +255,12 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectLiveRestoreFailed,
                 location,
-                "The previous live state could not be restored: " + exception.Message);
+                "The previous live state could not be restored: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalLiveStateRestoreFailed,
+                exception.Message);
         }
     }
 
@@ -256,18 +274,20 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
             throw new ArgumentNullException(nameof(report));
         if (target == null || state == null)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectLiveRestoreFailed,
                 target == null ? "$" : target.DisplayText,
-                "Original Object identity and recoverable live state are required.");
+                "Original Object identity and recoverable live state are required.",
+                LocalizationKeys.ReportMessageOriginalIdentityAndLiveStateRequired);
             return false;
         }
         if (!string.Equals(state.ObjectKey, target.ObjectKey, StringComparison.Ordinal))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectIdentityInvalid,
                 target.DisplayText,
-                "The recoverable live state belongs to a different Original Object.");
+                "The recoverable live state belongs to a different Original Object.",
+                LocalizationKeys.ReportMessageOriginalLiveStateOtherObject);
             return false;
         }
         if (!TryResolve(
@@ -284,10 +304,12 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectLiveRestoreFailed,
                 target.DisplayText,
-                "Original Object live state could not be restored: " + exception.Message);
+                "Original Object live state could not be restored: " + exception.Message,
+                LocalizationKeys.ReportMessageOriginalLiveStateRestoreFailedGeneric,
+                exception.Message);
             return false;
         }
     }
@@ -309,10 +331,12 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
                 out gameObject,
                 out error))
             {
-                report.Error(
+                report.ErrorFallbackKey(
                     ReportCodes.OriginalObjectApplyFailed,
                     target.DisplayText,
-                    error ?? "Original Object target could not be resolved.");
+                    "Original Object target could not be resolved.",
+                    LocalizationKeys.ReportMessageOriginalTargetNotResolved,
+                    error);
                 return false;
             }
 
@@ -323,10 +347,11 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
                 return true;
 
             gameObject = null;
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OriginalObjectUnaddressable,
                 target.DisplayText,
-                "The scene/path resolves to a different object than the Original Object captured in the baseline.");
+                "The scene/path resolves to a different object than the Original Object captured in the baseline.",
+                LocalizationKeys.ReportMessageOriginalScenePathDifferentObject);
             return false;
         }
         catch (Exception exception)
@@ -334,10 +359,12 @@ internal sealed class UnityOriginalObjectLiveProjector : IOriginalObjectLiveProj
             error = "Framework scene/path resolution failed: " + exception.Message;
         }
 
-        report.Error(
+        report.ErrorFallbackKey(
             ReportCodes.OriginalObjectApplyFailed,
             target.DisplayText,
-            error ?? "Original Object target could not be resolved.");
+            "Original Object target could not be resolved.",
+            LocalizationKeys.ReportMessageOriginalTargetNotResolved,
+            error);
         return false;
     }
 }

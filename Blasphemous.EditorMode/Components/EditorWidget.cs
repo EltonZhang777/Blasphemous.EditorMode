@@ -2,6 +2,7 @@ using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Editing;
 using Blasphemous.EditorMode.Framework;
+using Blasphemous.EditorMode.Localization;
 using Blasphemous.Framework.UI;
 using Blasphemous.ModdingAPI;
 using Framework.Managers;
@@ -75,6 +76,12 @@ internal class EditorWidget : MonoBehaviour
     private Transform _recoveryRoot;
     private Text _recoveryText;
     private bool _recoveryOnly;
+    private Transform _historyRoot;
+    private Transform _historyRowsRoot;
+    private ScrollRect _historyScroll;
+    private Text _historyMarkerText;
+    private bool _historyPanelOpen;
+    private EditorPage _historyPanelPage;
     private CreatorCatalogController _catalogController;
     private CatalogRowView[] _catalogRows;
     private Button _catalogPreviousButton;
@@ -83,6 +90,14 @@ internal class EditorWidget : MonoBehaviour
     private Text _catalogDetailsText;
     private Button _catalogPreviewButton;
     private Button _catalogPlaceButton;
+    private readonly EditorLabelRegistry _labels = new();
+    private readonly IEditorFontProvider _fontProvider = new EditorFontProvider();
+    private ITextLabelTarget _pageLabelTarget;
+    private ITextLabelTarget _freezeLabelTarget;
+    private ITextLabelTarget _recoveryMessageTarget;
+    private Font _appliedFont;
+    private readonly EditorLanguageRefreshState _languageRefresh = new();
+    private bool _refreshingCore;
 
     private sealed class CatalogRowView
     {
@@ -113,12 +128,14 @@ internal class EditorWidget : MonoBehaviour
         _defaultParent = _additionsPageRoot;
         Button pageButton = CreateButton(
             "Page Toggle",
-            "Page: Additions",
+            string.Empty,
             new Vector2(0f, 190f),
             () => Main.EditorMode.TrySwitchPage(),
             transform);
         pageButton.GetComponent<RectTransform>().sizeDelta = new Vector2(150f, 26f);
         _pageButtonObject = pageButton.gameObject;
+        _pageLabelTarget = new UnityTextLabelTarget(pageButton.GetComponentInChildren<Text>());
+        _labels.Register(_pageLabelTarget, LocalizationKeys.UiPageAdditions);
 
         _statusText = CreateText(
             "Editor Status",
@@ -130,13 +147,14 @@ internal class EditorWidget : MonoBehaviour
 
         _recoveryRoot = CreatePageRoot("Recovery Report Page");
         _recoveryRoot.gameObject.SetActive(false);
-        CreateText(
+        Text recoveryHeader = CreateText(
             "Recovery Header",
             new Vector2(0f, 160f),
             new Vector2(560f, 34f),
             20,
             TextAnchor.MiddleLeft,
-            _recoveryRoot).text = "Room Import Recovery";
+            _recoveryRoot);
+        _labels.Register(new UnityTextLabelTarget(recoveryHeader), LocalizationKeys.ReportRecoveryTitle);
         _recoveryText = CreateText(
             "Recovery Message",
             new Vector2(0f, 25f),
@@ -145,19 +163,24 @@ internal class EditorWidget : MonoBehaviour
             TextAnchor.UpperLeft,
             _recoveryRoot);
         _recoveryText.verticalOverflow = VerticalWrapMode.Truncate;
-        CreateButton(
+        _recoveryMessageTarget = new UnityTextLabelTarget(_recoveryText);
+        _labels.Register(_recoveryMessageTarget, LocalizationKeys.ReportRecoveryEmpty);
+        CreateLabelButton(
             "Recovery Close",
-            "Close",
+            LocalizationKeys.ActionClose,
             new Vector2(0f, -170f),
             () => Main.EditorMode.DismissRecoveryReport(),
             _recoveryRoot);
 
-        CreateText(
+        BuildHistoryPanel();
+
+        CreateLabelText(
             "Catalog Header",
             new Vector2(-195f, 108f),
             new Vector2(230f, 28f),
             18,
-            TextAnchor.MiddleLeft).text = "Content Catalog";
+            TextAnchor.MiddleLeft,
+            LocalizationKeys.CatalogTitle);
         _catalogRoot = new GameObject("Catalog").transform;
         _catalogRoot.SetParent(_additionsPageRoot, false);
         _catalogRoot.localScale = Vector3.one;
@@ -165,39 +188,51 @@ internal class EditorWidget : MonoBehaviour
         _candidateRoot.SetParent(_additionsPageRoot, false);
         _candidateRoot.localScale = Vector3.one;
 
-        CreateText(
+        CreateLabelText(
             "Inspector Header",
             new Vector2(150f, 108f),
             new Vector2(250f, 28f),
             18,
-            TextAnchor.MiddleLeft).text = "Inspector / Selection";
+            TextAnchor.MiddleLeft,
+            LocalizationKeys.InspectorSelection);
 
-        CreateText("Position Label", new Vector2(100f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter).text = "Position";
-        CreateText("Rotation Label", new Vector2(190f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter).text = "Rotation";
-        CreateText("Scale Label", new Vector2(280f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter).text = "Scale";
+        CreateLabelText("Position Label", new Vector2(100f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter, LocalizationKeys.InspectorPosition);
+        CreateLabelText("Rotation Label", new Vector2(190f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter, LocalizationKeys.InspectorRotation);
+        CreateLabelText("Scale Label", new Vector2(280f, 78f), new Vector2(72f, 22f), 12, TextAnchor.MiddleCenter, LocalizationKeys.InspectorScale);
         _positionFields = CreateTransformFields("Position", 100f);
         _rotationFields = CreateTransformFields("Rotation", 190f);
         _scaleFields = CreateTransformFields("Scale", 280f);
-        CreateButton("Apply Transform", "Apply", new Vector2(190f, -38f), ApplyTransform);
+        CreateLabelButton("Apply Transform", LocalizationKeys.ActionApply, new Vector2(190f, -38f), ApplyTransform);
         CreatePropertiesEditor();
 
-        CreateButton("Import", "Import", new Vector2(-235f, -192f), () => Main.EditorMode.TryBeginImportCurrentRoom());
-        CreateButton("Export", "Export", new Vector2(-155f, -192f), () => Main.EditorMode.ExportCurrentRoom());
-        CreateButton("Undo", "Undo", new Vector2(-75f, -192f), () => Main.EditorMode.TryUndo());
-        CreateButton("Redo", "Redo", new Vector2(5f, -192f), () => Main.EditorMode.TryRedo());
-        CreateButton("Copy", "Copy Ctrl+C", new Vector2(85f, -192f), () => Main.EditorMode.TryCopySelected());
-        CreateButton("Paste", "Paste Ctrl+V", new Vector2(165f, -192f), () => Main.EditorMode.TryPasteAtCursor());
-        CreateButton("Delete", "Delete", new Vector2(245f, -192f), () => Main.EditorMode.TryDeleteSelected());
-        CreateButton("Lock", "Lock", new Vector2(-155f, -160f), () => Main.EditorMode.TryToggleSelectedLock());
-        CreateButton("Reset", "Reset", new Vector2(-75f, -160f), () => Main.EditorMode.TryReset());
-        CreateButton("Exit", "Exit", new Vector2(5f, -160f), () => Main.EditorMode.ExitFromUi());
-        freezeGameButtonObj = CreateButton(
+        CreateLabelButton("Import", LocalizationKeys.ActionImport, new Vector2(-235f, -192f), () => Main.EditorMode.TryBeginImportCurrentRoom());
+        CreateLabelButton("Export", LocalizationKeys.ActionExport, new Vector2(-155f, -192f), () => Main.EditorMode.ExportCurrentRoom());
+        CreateLabelButton("Undo", LocalizationKeys.ActionUndo, new Vector2(-75f, -192f), () => Main.EditorMode.TryUndo());
+        CreateLabelButton("Redo", LocalizationKeys.ActionRedo, new Vector2(5f, -192f), () => Main.EditorMode.TryRedo());
+        CreateLabelButton("Copy", LocalizationKeys.ActionCopy, new Vector2(85f, -192f), () => Main.EditorMode.TryCopySelected());
+        CreateLabelButton("Paste", LocalizationKeys.ActionPaste, new Vector2(165f, -192f), () => Main.EditorMode.TryPasteAtCursor());
+        CreateLabelButton("Delete", LocalizationKeys.ActionDelete, new Vector2(245f, -192f), () => Main.EditorMode.TryDeleteSelected());
+        CreateLabelButton("Lock", LocalizationKeys.ActionLock, new Vector2(-155f, -160f), () => Main.EditorMode.TryToggleSelectedLock());
+        Button historyButton = CreateButton(
+            "History",
+            string.Empty,
+            new Vector2(-235f, -160f),
+            OpenHistoryPanel);
+        _labels.Register(
+            new UnityTextLabelTarget(historyButton.GetComponentInChildren<Text>()),
+            LocalizationKeys.HistoryOpen);
+        CreateLabelButton("Reset", LocalizationKeys.ActionReset, new Vector2(-75f, -160f), () => Main.EditorMode.TryReset());
+        CreateLabelButton("Exit", LocalizationKeys.ActionExit, new Vector2(5f, -160f), () => Main.EditorMode.ExitFromUi());
+        Button freezeGameButton = CreateButton(
             "Freeze Game Button",
-            "Freeze",
+            string.Empty,
             new Vector2(85f, -160f),
-            OnFreezeGameButtonClicked).gameObject;
-        CreateButton("Pick", "Pick P", new Vector2(165f, -160f), () => Main.EditorMode.TryPickSelected());
-        CreateButton("Clear Preview", "Clear", new Vector2(245f, -160f), () => Main.EditorMode.ClearPreview());
+            OnFreezeGameButtonClicked);
+        freezeGameButtonObj = freezeGameButton.gameObject;
+        _freezeLabelTarget = new UnityTextLabelTarget(freezeGameButton.GetComponentInChildren<Text>());
+        _labels.Register(_freezeLabelTarget, LocalizationKeys.ActionFreeze);
+        CreateLabelButton("Pick", LocalizationKeys.ActionPick, new Vector2(165f, -160f), () => Main.EditorMode.TryPickSelected());
+        CreateLabelButton("Clear Preview", LocalizationKeys.ActionClear, new Vector2(245f, -160f), () => Main.EditorMode.ClearPreview());
 
         BuildOriginalPageShell();
         _originalPageRoot.gameObject.SetActive(false);
@@ -319,6 +354,7 @@ internal class EditorWidget : MonoBehaviour
 
     private void LateUpdate()
     {
+        ApplyEditorTextAfterLanguageChange();
         if (_recoveryOnly)
         {
             return;
@@ -618,6 +654,7 @@ internal class EditorWidget : MonoBehaviour
         _recoveryOnly = true;
         SetRecoveryMessage(summary, actionableMessage);
         SetRecoveryVisibility(true);
+        ApplyEditorText();
         gameObject.SetActive(true);
         transform.SetAsLastSibling();
     }
@@ -625,6 +662,7 @@ internal class EditorWidget : MonoBehaviour
     internal void HideEditorSurface()
     {
         _recoveryOnly = false;
+        _historyPanelOpen = false;
         SetRecoveryVisibility(false);
 
         if (gameObject.activeSelf)
@@ -636,6 +674,12 @@ internal class EditorWidget : MonoBehaviour
     internal void ShowEditorSurface()
     {
         _recoveryOnly = false;
+        _historyPanelOpen = false;
+        if (_historyRoot != null)
+        {
+            _historyRoot.gameObject.SetActive(false);
+        }
+
         SetRecoveryVisibility(false);
         if (gameObject.activeSelf)
         {
@@ -646,11 +690,39 @@ internal class EditorWidget : MonoBehaviour
         transform.SetAsLastSibling();
     }
 
+    /// <summary>
+    /// Guards one composition pass, including the pass a language change runs from
+    /// <see cref="LateUpdate"/>.
+    /// </summary>
+    /// <remarks>
+    /// A pass writes text into fields whose change callbacks can ask for another pass, so a
+    /// re-entrant call is dropped instead of running the composition twice. The guard is released
+    /// in <c>finally</c> so a pass that leaves through one of its early returns still reopens it.
+    /// </remarks>
     private void RefreshCore(bool preservePropertiesDraft)
+    {
+        if (_refreshingCore)
+        {
+            return;
+        }
+
+        _refreshingCore = true;
+        try
+        {
+            RefreshCorePass(preservePropertiesDraft);
+        }
+        finally
+        {
+            _refreshingCore = false;
+        }
+    }
+
+    private void RefreshCorePass(bool preservePropertiesDraft)
     {
         if (_recoveryOnly)
         {
             RefreshRecoveryReport();
+            ApplyEditorText();
             return;
         }
 
@@ -661,7 +733,19 @@ internal class EditorWidget : MonoBehaviour
         }
 
         EditorPage activePage = editor.ActivePage;
+        if (_historyPanelOpen && activePage != _historyPanelPage)
+        {
+            // A page switch closes the panel. The panel is a full surface that hides the page
+            // toggle, so this is an unreachable invariant today; it is kept so a future page
+            // switch path cannot leave another page's history on screen.
+            _historyPanelOpen = false;
+        }
+
         RefreshPageVisibility(activePage);
+        ApplyEditorText();
+        ApplyHistoryPanelVisibility();
+        if (_historyPanelOpen)
+            RefreshHistoryPanel();
         if (activePage == EditorPage.OriginalObjects)
         {
             RefreshOriginalPage(editor, preservePropertiesDraft);
@@ -670,7 +754,10 @@ internal class EditorWidget : MonoBehaviour
 
         if (editor.CreatorCatalog != null
             && (!_catalogBuilt || !ReferenceEquals(_catalogController, editor.CreatorCatalog)))
+        {
             BuildCatalog(editor.CreatorCatalog);
+            ResolveLabels();
+        }
         if (_catalogBuilt)
             RefreshCatalog();
 
@@ -680,11 +767,10 @@ internal class EditorWidget : MonoBehaviour
         }
 
         string room = editor.CurrentRoom == null
-            ? "<none>"
+            ? null
             : editor.CurrentRoom.FrameworkLevelKey + editor.CurrentRoom.TargetSceneSuffix;
-        string state = editor.Session == null ? "not-ready" : editor.Session.State.ToString();
         string selected = editor.PlacementManager == null || editor.PlacementManager.Selected == null
-            ? "<none>"
+            ? null
             : editor.PlacementManager.Selected.Id;
         PlacementRecord selectedPlacement = editor.PlacementManager?.Selected;
         string selectedPlacementId = selectedPlacement?.Id;
@@ -705,26 +791,26 @@ internal class EditorWidget : MonoBehaviour
             SetTransformFields(selectedPlacement);
         }
         SetPropertiesEditor(selectedPlacement, preservePropertiesDraft);
-        string dependency = Main.DependencyStatus == null
-            ? "unknown"
-            : Main.DependencyStatus.IsCompatible ? "compatible" : "blocked";
-        string locked = selectedPlacement == null
-            ? "—"
-            : selectedPlacement.IsLocked ? "yes" : "no";
         ApplyReportSurface reportSurface = editor.ReportSurface;
-        string statusPrefix = string.Format(
-            "Room: {0}   Session: {1}\nSelected: {2}   Locked: {3}   Dependencies: {4}   Preview: {5}\nClipboard: {6}   Last: ",
-            room,
-            state,
-            selected,
-            locked,
-            dependency,
-            editor.PreviewStatus,
-            editor.ClipboardStatus);
+        IEditorLocalization localization = editor.Localization;
+        StatusParagraphValues paragraphValues = new()
+        {
+            Room = room,
+            SessionState = editor.Session == null ? (LevelEditSessionState?)null : editor.Session.State,
+            SelectedPlacementId = selected,
+            IsLocked = selectedPlacement == null ? (bool?)null : selectedPlacement.IsLocked,
+            DependenciesCompatible = Main.DependencyStatus == null
+                ? (bool?)null
+                : Main.DependencyStatus.IsCompatible,
+            PreviewStatus = editor.PreviewStatus,
+            ClipboardStatus = editor.ClipboardStatus,
+            LastReportText = reportSurface == null ? null : reportSurface.UiText,
+        };
+        string paragraph = StatusParagraphComposer.Compose(localization, paragraphValues);
         _statusText.fontSize = StatusFontSize;
         string status = reportSurface == null || string.IsNullOrEmpty(reportSurface.UiText)
-            ? statusPrefix + "—"
-            : ComposeStatusText(reportSurface, statusPrefix);
+            ? paragraph
+            : ComposeStatusText(reportSurface, paragraph, localization);
         _statusText.text = status;
         RefreshCandidateList(editor);
     }
@@ -755,9 +841,78 @@ internal class EditorWidget : MonoBehaviour
             message = summary + "\n\n" + actionableMessage;
         }
 
-        _recoveryText.text = string.IsNullOrEmpty(message)
-            ? "No recovery report is available."
-            : message;
+        if (string.IsNullOrEmpty(message))
+        {
+            _labels.Register(_recoveryMessageTarget, LocalizationKeys.ReportRecoveryEmpty);
+            return;
+        }
+
+        _labels.Unregister(_recoveryMessageTarget);
+        _recoveryText.text = message;
+    }
+
+    private void ApplyEditorText()
+    {
+        ApplyEditorFont();
+        _languageRefresh.MarkApplied(_fontProvider.CurrentLanguageCode);
+        ResolveLabels();
+    }
+
+    private void ResolveLabels()
+    {
+        IEditorLocalization localization = Main.EditorMode == null
+            ? null
+            : Main.EditorMode.Localization;
+        _labels.ResolveAll(localization);
+    }
+
+    private static string ResolveText(string key)
+    {
+        IEditorLocalization localization = Main.EditorMode == null
+            ? null
+            : Main.EditorMode.Localization;
+        return StatusParagraphComposer.Resolve(localization, key);
+    }
+
+    private void ApplyEditorFont()
+    {
+        Font font = _fontProvider.ResolveCurrentFont();
+        if (font == null || ReferenceEquals(font, _appliedFont))
+            return;
+
+        _appliedFont = font;
+        Text[] texts = GetComponentsInChildren<Text>(true);
+        for (int index = 0; index < texts.Length; index++)
+        {
+            if (texts[index].font != font)
+                texts[index].font = font;
+        }
+
+        _propertiesScroll.InvalidateLayoutCache();
+        _originalPropertiesScroll.InvalidateLayoutCache();
+    }
+
+    /// <summary>
+    /// Re-runs the whole composition when the game language changes while the widget is open.
+    /// </summary>
+    /// <remarks>
+    /// The label pass alone cannot redraw the composed surfaces: the status paragraph and its
+    /// sentinels, the catalog details, the availability reason, the page counter, the Original
+    /// Objects surface, and an open history panel are all built inside <see cref="RefreshCore"/>.
+    /// Running that one pass also resolves the registered labels and the recovery report, so the
+    /// recovery-only island keeps following the language even though <see cref="LateUpdate"/>
+    /// returns early for it afterwards. The operator's raw properties draft is preserved because a
+    /// language change is not an edit. The applied code is recorded by the pass itself, so the next
+    /// frame observes no change and a language that did not change costs nothing.
+    /// </remarks>
+    private void ApplyEditorTextAfterLanguageChange()
+    {
+        if (!_languageRefresh.RequiresRefresh(_fontProvider.CurrentLanguageCode))
+        {
+            return;
+        }
+
+        RefreshCore(true);
     }
 
     private void RefreshPageVisibility(EditorPage activePage)
@@ -769,9 +924,9 @@ internal class EditorWidget : MonoBehaviour
         if (_originalPageRoot != null)
             _originalPageRoot.gameObject.SetActive(showOriginal);
 
-        Text label = _pageButtonObject?.GetComponentInChildren<Text>();
-        if (label != null)
-            label.text = showOriginal ? "Page: Original" : "Page: Additions";
+        _labels.Register(
+            _pageLabelTarget,
+            showOriginal ? LocalizationKeys.UiPageOriginal : LocalizationKeys.UiPageAdditions);
     }
 
     private void SetRecoveryVisibility(bool showRecovery)
@@ -779,6 +934,11 @@ internal class EditorWidget : MonoBehaviour
         if (_recoveryRoot != null)
         {
             _recoveryRoot.gameObject.SetActive(showRecovery);
+        }
+
+        if (_historyRoot != null)
+        {
+            _historyRoot.gameObject.SetActive(!showRecovery && _historyPanelOpen);
         }
 
         if (_statusText != null)
@@ -807,6 +967,304 @@ internal class EditorWidget : MonoBehaviour
         }
     }
 
+    private void BuildHistoryPanel()
+    {
+        _historyRoot = CreatePageRoot("History Page");
+        _historyRoot.gameObject.SetActive(false);
+
+        Text header = CreateText(
+            "History Header",
+            new Vector2(-180f, 170f),
+            new Vector2(240f, 34f),
+            20,
+            TextAnchor.MiddleLeft,
+            _historyRoot);
+        _labels.Register(new UnityTextLabelTarget(header), LocalizationKeys.HistoryTitle);
+
+        Button close = CreateButton(
+            "History Close",
+            string.Empty,
+            new Vector2(250f, 170f),
+            CloseHistoryPanel,
+            _historyRoot);
+        close.GetComponent<RectTransform>().sizeDelta = new Vector2(90f, 28f);
+        _labels.Register(
+            new UnityTextLabelTarget(close.GetComponentInChildren<Text>()),
+            LocalizationKeys.HistoryClose);
+
+        _historyMarkerText = CreateText(
+            "History Marker",
+            new Vector2(0f, 132f),
+            new Vector2(560f, 30f),
+            14,
+            TextAnchor.MiddleLeft,
+            _historyRoot);
+
+        _historyRowsRoot = CreateScrollView(
+            "History Steps",
+            _historyRoot,
+            new Vector2(0f, -40f),
+            new Vector2(560f, 300f),
+            out _historyScroll);
+    }
+
+    private void OpenHistoryPanel()
+    {
+        _historyPanelOpen = true;
+        _historyPanelPage = Main.EditorMode == null
+            ? EditorPage.Additions
+            : Main.EditorMode.ActivePage;
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem != null)
+        {
+            eventSystem.SetSelectedGameObject(null);
+        }
+
+        ApplyEditorText();
+        ApplyHistoryPanelVisibility();
+        RefreshHistoryPanel();
+    }
+
+    private void CloseHistoryPanel()
+    {
+        _historyPanelOpen = false;
+        EditorMode editor = Main.EditorMode;
+        if (editor != null)
+        {
+            RefreshPageVisibility(editor.ActivePage);
+        }
+
+        ApplyHistoryPanelVisibility();
+        ApplyEditorText();
+    }
+
+    /// <summary>
+    /// Re-asserts the panel and the page-root deactivation after every refresh pass.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="RefreshPageVisibility"/> always re-activates one page root and calls
+    /// <see cref="SetRecoveryVisibility"/> with false, so a one-time setup would be undone by the
+    /// next report. This runs after that call on every refresh to keep the full-surface panel
+    /// covering the paginated editing surface and its always-visible chrome.
+    /// </remarks>
+    private void ApplyHistoryPanelVisibility()
+    {
+        bool show = _historyPanelOpen && !_recoveryOnly;
+        if (_historyRoot != null)
+        {
+            _historyRoot.gameObject.SetActive(show);
+        }
+
+        if (!show)
+        {
+            return;
+        }
+
+        _historyRoot.SetAsLastSibling();
+
+        if (_additionsPageRoot != null)
+        {
+            _additionsPageRoot.gameObject.SetActive(false);
+        }
+
+        if (_originalPageRoot != null)
+        {
+            _originalPageRoot.gameObject.SetActive(false);
+        }
+
+        if (_statusText != null)
+        {
+            _statusText.gameObject.SetActive(false);
+        }
+
+        if (_pageButtonObject != null)
+        {
+            _pageButtonObject.gameObject.SetActive(false);
+        }
+    }
+
+    private void RefreshHistoryPanel()
+    {
+        if (!_historyPanelOpen || _historyRowsRoot == null || _historyMarkerText == null)
+        {
+            return;
+        }
+
+        EditorMode editor = Main.EditorMode;
+        if (editor == null)
+        {
+            return;
+        }
+
+        EditCommandHistory history = ActiveHistory(editor);
+        IEditorLocalization localization = editor.Localization;
+        int stepCount = history == null ? 0 : history.StepCount;
+        int currentIndex = history == null ? 0 : history.CurrentIndex;
+
+        _historyMarkerText.text = HistoryPanelPresenter.ComposeMarker(
+            localization,
+            stepCount,
+            currentIndex);
+
+        for (int index = _historyRowsRoot.childCount - 1; index >= 0; index--)
+        {
+            UnityEngine.Object.Destroy(_historyRowsRoot.GetChild(index).gameObject);
+        }
+
+        IList<HistoryPanelRow> rows = HistoryPanelPresenter.BuildRows(
+            history == null ? new string[0] : history.StepNames,
+            currentIndex);
+
+        const float rowHeight = 24f;
+        const float rowWidth = 544f;
+        for (int index = 0; index < rows.Count; index++)
+        {
+            HistoryPanelRow row = rows[index];
+            int position = row.Position;
+            Button button = CreateButton(
+                "History Step " + row.Position,
+                string.Empty,
+                Vector2.zero,
+                () => JumpToHistoryStep(position),
+                _historyRowsRoot);
+            ConfigureTopAnchored(
+                button.GetComponent<RectTransform>(),
+                new Vector2(0f, -4f - (index * rowHeight)),
+                new Vector2(rowWidth, 22f));
+
+            Text label = button.GetComponentInChildren<Text>();
+            if (label == null)
+            {
+                continue;
+            }
+
+            label.fontSize = 12;
+            label.alignment = TextAnchor.MiddleLeft;
+            label.color = row.IsCurrent ? new Color(1f, 0.86f, 0.35f) : Color.black;
+            string composed = HistoryPanelPresenter.ComposeRowLabel(localization, row);
+            label.text = HistoryPanelPresenter.Truncate(
+                composed,
+                candidate => FitsHistoryRowLabel(label, candidate, rowWidth - 16f));
+        }
+
+        SetScrollContentHeight(
+            _historyRowsRoot,
+            _historyScroll,
+            _historyScroll == null ? null : _historyScroll.viewport,
+            8f + (rows.Count * rowHeight));
+
+        if (currentIndex > 0)
+        {
+            ScrollHistoryRowIntoView(currentIndex - 1);
+        }
+    }
+
+    /// <summary>
+    /// Moves the active page's cursor to the step at the clicked one-based row position.
+    /// </summary>
+    /// <remarks>
+    /// The row list is destroyed and rebuilt on every report, so a retained row can outlive the
+    /// history it was built from; the index is clamped against the active history at click time
+    /// rather than trusted from the row it was built against. A click on the step the cursor
+    /// already identifies is left alone: the jump would be a no-op and could only publish an
+    /// empty report. Everything else goes through the one mode-level jump, which publishes exactly
+    /// one report and rebuilds the panel from the cursor that was actually reached, so a jump that
+    /// stopped early is shown truthfully.
+    /// </remarks>
+    private void JumpToHistoryStep(int position)
+    {
+        EditorMode editor = Main.EditorMode;
+        if (editor == null)
+        {
+            return;
+        }
+
+        EditCommandHistory history = ActiveHistory(editor);
+        if (history == null)
+        {
+            return;
+        }
+
+        int target = HistoryPanelPresenter.JumpIndex(position, history.StepCount);
+        if (target == history.CurrentIndex)
+        {
+            return;
+        }
+
+        editor.TryJumpToEditStep(target);
+    }
+
+    /// <summary>
+    /// Brings one row back into the viewport after a rebuild.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="SetScrollContentHeight"/> resets the shared scroll helper to the top, so every
+    /// rebuild would otherwise hide a current step below the first screen. The row is centered when
+    /// there is room to scroll and clamped at the ends, which keeps the marker and its row together.
+    /// </remarks>
+    private void ScrollHistoryRowIntoView(int rowIndex)
+    {
+        if (_historyScroll == null || _historyRowsRoot == null)
+        {
+            return;
+        }
+
+        RectTransform viewport = _historyScroll.viewport;
+        RectTransform content = _historyRowsRoot as RectTransform;
+        if (viewport == null || content == null)
+        {
+            return;
+        }
+
+        float viewportHeight = viewport.rect.height;
+        if (viewportHeight <= 0f)
+        {
+            return;
+        }
+
+        float maxScroll = content.sizeDelta.y - viewportHeight;
+        if (maxScroll <= 0f)
+        {
+            _historyScroll.verticalNormalizedPosition = 1f;
+            return;
+        }
+
+        const float rowHeight = 24f;
+        const float rowTopOffset = 4f;
+        const float rowVisibleHeight = 22f;
+        float rowTop = rowTopOffset + (rowIndex * rowHeight);
+        float centeredOffset = rowTop - ((viewportHeight - rowVisibleHeight) * 0.5f);
+        float offset = Mathf.Clamp(centeredOffset, 0f, maxScroll);
+        _historyScroll.verticalNormalizedPosition = 1f - (offset / maxScroll);
+    }
+
+    private static bool FitsHistoryRowLabel(Text text, string candidate, float width)
+    {
+        if (text == null || width <= 0f)
+        {
+            return true;
+        }
+
+        TextGenerationSettings settings = text.GetGenerationSettings(Vector2.zero);
+        float preferredWidth = text.cachedTextGeneratorForLayout.GetPreferredWidth(
+            candidate,
+            settings) / text.pixelsPerUnit;
+        return preferredWidth <= width;
+    }
+
+    private static EditCommandHistory ActiveHistory(EditorMode editor)
+    {
+        EditorPageController pages = editor.Pages;
+        if (pages == null)
+        {
+            return null;
+        }
+
+        return editor.ActivePage == EditorPage.OriginalObjects
+            ? pages.OriginalObjects.History
+            : pages.Additions.History;
+    }
+
     private void RefreshOriginalPage(
         EditorMode editor,
         bool preservePropertiesDraft)
@@ -816,39 +1274,49 @@ internal class EditorWidget : MonoBehaviour
 
         OriginalObjectPage page = editor.Pages?.OriginalObjects;
         string room = editor.CurrentRoom == null
-            ? "<none>"
+            ? null
             : editor.CurrentRoom.FrameworkLevelKey + editor.CurrentRoom.TargetSceneSuffix;
         string selected = page?.Selected == null
-            ? "<none>"
+            ? null
             : page.Selected.DisplayText;
-        string status = string.Format(
-            "Room: {0}   Session: {1}\nCatalog: {2} locatable   Visible: {3}   Overlap candidates: {4}\nSelected Original Object: {5}",
-            room,
-            editor.Session == null ? "not-ready" : editor.Session.State.ToString(),
-            page == null ? 0 : page.CatalogCount,
-            page == null ? 0 : page.VisibleCount,
-            page == null ? 0 : page.Candidates.Count,
-            selected);
         ApplyReportSurface reportSurface = editor.ReportSurface;
+        string lastReport = null;
         if (reportSurface != null && !string.IsNullOrEmpty(reportSurface.UiText))
         {
-            status += "\nLast: " + reportSurface.UiText;
+            lastReport = reportSurface.UiText;
             if (reportSurface.HasActionableMessage)
-                status += " " + reportSurface.ActionableMessage;
+                lastReport += " " + reportSurface.ActionableMessage;
         }
-        _originalStatusText.text = status;
+        OriginalObjectStatusValues statusValues = new()
+        {
+            Room = room,
+            SessionState = editor.Session == null ? (LevelEditSessionState?)null : editor.Session.State,
+            CatalogCount = page == null ? 0 : page.CatalogCount,
+            VisibleCount = page == null ? 0 : page.VisibleCount,
+            CandidateCount = page == null ? 0 : page.Candidates.Count,
+            SelectedDisplayText = selected,
+            LastReportText = lastReport,
+        };
+        _originalStatusText.text = OriginalObjectStatusComposer.Compose(
+            editor.Localization,
+            statusValues);
 
         if (_originalInspectorText != null)
         {
+            IEditorLocalization localization = editor.Localization;
             _originalInspectorText.text = page?.Selected == null
-                ? "No Original Object selected.\nUse P or click an object in the room.\nMultiple overlaps require a row click."
-                : string.Format(
-                    "Identity: {0}\nActive at baseline: {1}   Active now: {2}\nRuntime key: {3}\nEdit: {4}",
+                ? StatusParagraphComposer.Resolve(
+                    localization,
+                    LocalizationKeys.OriginalInspectorEmpty)
+                : StatusParagraphComposer.Format(
+                    StatusParagraphComposer.Resolve(
+                        localization,
+                        LocalizationKeys.OriginalInspectorSummary),
                     page.Selected.DisplayText,
-                    page.Selected.IsActive ? "yes" : "no (targeted)",
-                    page.SelectedIsRuntimeActive ? "yes" : "no",
+                    ActiveStateText(localization, page.Selected.IsActive, true),
+                    ActiveStateText(localization, page.SelectedIsRuntimeActive, false),
                     page.Selected.ObjectKey,
-                    FormatOriginalEditState(page));
+                    FormatOriginalEditState(localization, page));
         }
 
         SetOriginalTransformFields(page);
@@ -857,17 +1325,48 @@ internal class EditorWidget : MonoBehaviour
         BuildOriginalCandidates(page);
     }
 
-    private static string FormatOriginalEditState(OriginalObjectPage page)
+    private static string ActiveStateText(
+        IEditorLocalization localization,
+        bool active,
+        bool targetedWhenInactive)
+    {
+        if (active)
+            return StatusParagraphComposer.Resolve(localization, LocalizationKeys.OriginalActiveYes);
+
+        return StatusParagraphComposer.Resolve(
+            localization,
+            targetedWhenInactive
+                ? LocalizationKeys.OriginalActiveTargeted
+                : LocalizationKeys.OriginalActiveNo);
+    }
+
+    private static string FormatOriginalEditState(
+        IEditorLocalization localization,
+        OriginalObjectPage page)
     {
         if (page.SelectedHasConflict)
-            return "conflict; resolve duplicate imported operations";
+        {
+            return StatusParagraphComposer.Resolve(
+                localization,
+                LocalizationKeys.OriginalEditConflict);
+        }
+
         if (page.SelectedHasDeletion)
-            return "deletion preview";
+        {
+            return StatusParagraphComposer.Resolve(
+                localization,
+                LocalizationKeys.OriginalEditDeletion);
+        }
 
         FrameworkObjectData modification = page.SelectedModification;
         return modification == null
-            ? "baseline; Apply Modify creates a pending transform edit"
-            : "modification " + modification.Type + " / " + modification.Id;
+            ? StatusParagraphComposer.Resolve(localization, LocalizationKeys.OriginalEditBaseline)
+            : StatusParagraphComposer.Format(
+                StatusParagraphComposer.Resolve(
+                    localization,
+                    LocalizationKeys.OriginalEditModification),
+                modification.Type,
+                modification.Id);
     }
 
     private void BuildOriginalCandidates(OriginalObjectPage page)
@@ -921,14 +1420,14 @@ internal class EditorWidget : MonoBehaviour
 
         if (page == null || page.Operations.Count == 0)
         {
-            Text empty = CreateText(
+            Text empty = CreateLabelText(
                 "Original Operations Empty",
                 Vector2.zero,
                 new Vector2(240f, 44f),
                 10,
                 TextAnchor.UpperLeft,
+                LocalizationKeys.OriginalOperationsEmpty,
                 _originalOperationsRoot);
-            empty.text = "No imported or pending modifications/deletions.";
             ConfigureTopAnchored(
                 empty.rectTransform,
                 new Vector2(0f, -4f),
@@ -938,9 +1437,13 @@ internal class EditorWidget : MonoBehaviour
                 _originalOperationsScroll,
                 _originalOperationsScroll?.viewport,
                 132f);
+            ResolveLabels();
             return;
         }
 
+        IEditorLocalization localization = Main.EditorMode == null
+            ? null
+            : Main.EditorMode.Localization;
         const float rowHeight = 56f;
         for (int index = 0; index < page.Operations.Count; index++)
         {
@@ -956,7 +1459,7 @@ internal class EditorWidget : MonoBehaviour
                 9,
                 TextAnchor.UpperLeft,
                 _originalOperationsRoot);
-            rowText.text = FormatOriginalOperation(operation);
+            rowText.text = FormatOriginalOperation(localization, operation);
             ConfigureTopAnchored(
                 rowText.rectTransform,
                 new Vector2(textX, y),
@@ -965,9 +1468,9 @@ internal class EditorWidget : MonoBehaviour
             if (!operation.IsLocatable)
                 continue;
 
-            Button select = CreateButton(
+            Button select = CreateLabelButton(
                 "Select Original Operation " + index,
-                "Select",
+                LocalizationKeys.ActionSelect,
                 Vector2.zero,
                 () => Main.EditorMode.TrySelectOriginal(operation.DisplayIdentity),
                 _originalOperationsRoot);
@@ -978,9 +1481,9 @@ internal class EditorWidget : MonoBehaviour
             if (!showKeep)
                 continue;
 
-            Button keep = CreateButton(
+            Button keep = CreateLabelButton(
                 "Resolve Original Conflict " + index,
-                "Keep",
+                LocalizationKeys.ActionKeep,
                 Vector2.zero,
                 () => Main.EditorMode.TryResolveOriginalConflict(operation),
                 _originalOperationsRoot);
@@ -990,6 +1493,7 @@ internal class EditorWidget : MonoBehaviour
                 new Vector2(50f, 22f));
         }
 
+        ResolveLabels();
         SetScrollContentHeight(
             _originalOperationsRoot,
             _originalOperationsScroll,
@@ -997,20 +1501,56 @@ internal class EditorWidget : MonoBehaviour
             8f + (page.Operations.Count * rowHeight));
     }
 
-    private static string FormatOriginalOperation(OriginalObjectOperation operation)
+    private static string FormatOriginalOperation(
+        IEditorLocalization localization,
+        OriginalObjectOperation operation)
     {
+        string kind = StatusParagraphComposer.Resolve(
+            localization,
+            operation.Kind == OriginalObjectOperationKind.Modification
+                ? LocalizationKeys.OriginalOperationModify
+                : LocalizationKeys.OriginalOperationDelete);
+        string state = StatusParagraphComposer.Resolve(
+            localization,
+            operation.IsImported
+                ? LocalizationKeys.OriginalOperationImported
+                : operation.IsPending
+                    ? LocalizationKeys.OriginalOperationPending
+                    : LocalizationKeys.OriginalOperationUnknown);
+        string locatable = StatusParagraphComposer.Resolve(
+            localization,
+            operation.IsLocatable
+                ? LocalizationKeys.OriginalOperationLocatable
+                : LocalizationKeys.OriginalOperationUnlocatable);
+        string conflict = operation.HasConflict
+            ? " " + StatusParagraphComposer.Resolve(
+                localization,
+                LocalizationKeys.OriginalOperationConflict)
+            : string.Empty;
+
         StringBuilder text = new();
-        text.Append(operation.Kind == OriginalObjectOperationKind.Modification ? "MODIFY " : "DELETE ")
+        text.Append(kind)
+            .Append(' ')
             .Append(operation.Source)
-            .Append(operation.IsImported ? " [imported]" : operation.IsPending ? " [pending]" : " [unknown status]")
-            .Append(operation.IsLocatable ? " [LOCATABLE]" : " [UNLOCATABLE]")
-            .Append(operation.HasConflict ? " [CONFLICT]" : string.Empty)
+            .Append(' ')
+            .Append(state)
+            .Append(' ')
+            .Append(locatable)
+            .Append(conflict)
             .Append('\n')
             .Append(operation.DisplayIdentity);
         if (!string.IsNullOrEmpty(operation.Type))
-            text.Append(" type=").Append(operation.Type);
+        {
+            text.Append(' ').Append(StatusParagraphComposer.Format(
+                StatusParagraphComposer.Resolve(localization, LocalizationKeys.OriginalOperationType),
+                operation.Type));
+        }
         if (!string.IsNullOrEmpty(operation.Id))
-            text.Append(" id=").Append(operation.Id);
+        {
+            text.Append(' ').Append(StatusParagraphComposer.Format(
+                StatusParagraphComposer.Resolve(localization, LocalizationKeys.OriginalOperationId),
+                operation.Id));
+        }
         return text.ToString();
     }
 
@@ -1037,13 +1577,15 @@ internal class EditorWidget : MonoBehaviour
         if (!hasCandidates)
             return;
 
-        CreateText(
+        CreateLabelText(
             "Overlap Candidates Header",
             new Vector2(-195f, 98f),
             new Vector2(230f, 24f),
             14,
             TextAnchor.MiddleLeft,
-            _candidateRoot).text = "Overlapping Additions";
+            LocalizationKeys.InspectorOverlapAdditions,
+            _candidateRoot);
+        ResolveLabels();
         for (int index = 0; index < candidates.Count; index++)
         {
             PlacementCandidate candidate = candidates[index];
@@ -1069,9 +1611,11 @@ internal class EditorWidget : MonoBehaviour
         return signature.ToString();
     }
 
-    private string ComposeStatusText(ApplyReportSurface reportSurface, string prefix)
+    private string ComposeStatusText(
+        ApplyReportSurface reportSurface,
+        string statusText,
+        IEditorLocalization localization)
     {
-        string statusText = prefix + reportSurface.UiText;
         string baseText = reportSurface.HasActionableMessage
             ? statusText + "\n" + reportSurface.ActionableMessage
             : statusText;
@@ -1085,6 +1629,7 @@ internal class EditorWidget : MonoBehaviour
             statusText,
             reportSurface.ActionableMessage,
             reportSurface.LastReport,
+            localization,
             candidate => FitsStatusText(candidate, fontSize));
     }
 
@@ -1216,13 +1761,14 @@ internal class EditorWidget : MonoBehaviour
         _propertyRoot.SetParent(_additionsPageRoot, false);
         _propertyRoot.localScale = Vector3.one;
 
-        CreateText(
+        CreateLabelText(
             "Properties Heading",
             new Vector2(66f, -62f),
             new Vector2(80f, 16f),
             13,
             TextAnchor.MiddleLeft,
-            _propertyRoot).text = "Properties";
+            LocalizationKeys.InspectorProperties,
+            _propertyRoot);
         _propertiesWarning = CreateText(
             "Properties Warning",
             new Vector2(190f, -62f),
@@ -1242,9 +1788,9 @@ internal class EditorWidget : MonoBehaviour
             OnPropertiesTextChanged);
         _propertiesScroll.Viewport = propertiesViewport;
         _propertiesScroll.Content = propertiesContent;
-        _propertiesApplyButton = CreateButton(
+        _propertiesApplyButton = CreateLabelButton(
             "Apply Properties",
-            "Apply",
+            LocalizationKeys.ActionApply,
             new Vector2(282f, -108f),
             ApplyProperties,
             _propertyRoot);
@@ -1266,7 +1812,9 @@ internal class EditorWidget : MonoBehaviour
             SetPropertiesFieldText(properties.Text);
             ResetPropertiesScrollView(_propertiesField, _propertiesScroll);
         }
-        _propertiesWarning.text = properties.ContainsLineBreak ? "Stored CR/LF: read-only" : string.Empty;
+        _propertiesWarning.text = properties.ContainsLineBreak
+            ? ResolveText(LocalizationKeys.InspectorReadOnly)
+            : string.Empty;
         _propertiesWarning.gameObject.SetActive(properties.ContainsLineBreak);
         _propertiesApplyButton.interactable = editable;
     }
@@ -1292,7 +1840,7 @@ internal class EditorWidget : MonoBehaviour
             ResetPropertiesScrollView(_originalPropertiesField, _originalPropertiesScroll);
         }
         _originalPropertiesWarning.text = properties.ContainsLineBreak
-            ? "Stored CR/LF: read-only"
+            ? ResolveText(LocalizationKeys.InspectorReadOnly)
             : string.Empty;
         _originalPropertiesWarning.gameObject.SetActive(properties.ContainsLineBreak);
         _originalPropertiesApplyButton.interactable = editable;
@@ -1458,7 +2006,7 @@ internal class EditorWidget : MonoBehaviour
         textRect.offsetMin = Vector2.zero;
         textRect.offsetMax = Vector2.zero;
         Text text = textObject.AddComponent<Text>();
-        text.font = UIModder.Fonts.Blasphemous ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.font = EditorTextFont();
         text.fontSize = 12;
         text.alignment = TextAnchor.UpperLeft;
         text.color = Color.black;
@@ -1509,9 +2057,9 @@ internal class EditorWidget : MonoBehaviour
             _catalogRows[index] = new CatalogRowView(row, label);
         }
 
-        _catalogPreviousButton = CreateButton(
+        _catalogPreviousButton = CreateLabelButton(
             "Catalog Previous",
-            "Previous",
+            LocalizationKeys.UiPagePrevious,
             new Vector2(-275f, -36f),
             OnCatalogPrevious,
             _catalogRoot);
@@ -1526,22 +2074,23 @@ internal class EditorWidget : MonoBehaviour
             TextAnchor.MiddleCenter,
             _catalogRoot);
 
-        _catalogNextButton = CreateButton(
+        _catalogNextButton = CreateLabelButton(
             "Catalog Next",
-            "Next",
+            LocalizationKeys.UiPageNext,
             new Vector2(-65f, -36f),
             OnCatalogNext,
             _catalogRoot);
         (_catalogNextButton.transform as RectTransform).sizeDelta = new Vector2(56f, 18f);
         _catalogNextButton.GetComponentInChildren<Text>().fontSize = 9;
 
-        CreateText(
+        CreateLabelText(
             "Catalog Details Header",
             new Vector2(-165f, -50f),
             new Vector2(300f, 12f),
             9,
             TextAnchor.MiddleLeft,
-            _catalogRoot).text = "Selected Creator";
+            LocalizationKeys.CatalogSelected,
+            _catalogRoot);
         _catalogDetailsText = CreateText(
             "Catalog Details",
             new Vector2(-165f, -91f),
@@ -1553,17 +2102,17 @@ internal class EditorWidget : MonoBehaviour
         _catalogDetailsText.verticalOverflow = VerticalWrapMode.Truncate;
         _catalogDetailsText.lineSpacing = 0.9f;
 
-        _catalogPreviewButton = CreateButton(
+        _catalogPreviewButton = CreateLabelButton(
             "Catalog Preview",
-            "Preview",
+            LocalizationKeys.CatalogPreviewAction,
             new Vector2(-235f, -136f),
             () => Main.EditorMode?.TryPreviewSelectedCreator(),
             _catalogRoot);
         (_catalogPreviewButton.transform as RectTransform).sizeDelta = new Vector2(90f, 18f);
         _catalogPreviewButton.GetComponentInChildren<Text>().fontSize = 10;
-        _catalogPlaceButton = CreateButton(
+        _catalogPlaceButton = CreateLabelButton(
             "Catalog Place",
-            "Place",
+            LocalizationKeys.CatalogPlaceAction,
             new Vector2(-140f, -136f),
             () => Main.EditorMode?.TryPlaceSelectedCreator(),
             _catalogRoot);
@@ -1577,6 +2126,11 @@ internal class EditorWidget : MonoBehaviour
             return;
 
         CreatorCatalogSnapshot snapshot = _catalogController.CreateSnapshot();
+        IEditorLocalization localization = Main.EditorMode == null
+            ? null
+            : Main.EditorMode.Localization;
+        string rowTemplate = StatusParagraphComposer.Resolve(localization, LocalizationKeys.CatalogRow);
+        string pageTemplate = StatusParagraphComposer.Resolve(localization, LocalizationKeys.UiPageCounter);
         for (int index = 0; index < _catalogRows.Length; index++)
         {
             bool visible = index < snapshot.Rows.Count;
@@ -1590,8 +2144,8 @@ internal class EditorWidget : MonoBehaviour
 
             CreatorCatalogRowSnapshot row = snapshot.Rows[index];
             view.Type = row.Metadata.Type;
-            view.Label.text = string.Format(
-                "{0}  [{1}]  {2}",
+            view.Label.text = StatusParagraphComposer.Format(
+                rowTemplate,
                 row.Metadata.DisplayName,
                 row.Metadata.Type,
                 row.Status);
@@ -1602,8 +2156,8 @@ internal class EditorWidget : MonoBehaviour
 
         _catalogPreviousButton.interactable = snapshot.HasPreviousPage;
         _catalogNextButton.interactable = snapshot.HasNextPage;
-        _catalogPageText.text = string.Format(
-            "Page {0} / {1} | {2} entries",
+        _catalogPageText.text = StatusParagraphComposer.Format(
+            pageTemplate,
             snapshot.PageCount == 0 ? 0 : snapshot.PageIndex + 1,
             snapshot.PageCount,
             snapshot.EntryCount);
@@ -1637,20 +2191,22 @@ internal class EditorWidget : MonoBehaviour
 
     private void BuildOriginalPageShell()
     {
-        CreateText(
+        CreateLabelText(
             "Original Objects Header",
             new Vector2(-195f, 108f),
             new Vector2(230f, 28f),
             18,
             TextAnchor.MiddleLeft,
-            _originalPageRoot).text = "Original Objects";
-        CreateText(
+            LocalizationKeys.OriginalTitle,
+            _originalPageRoot);
+        CreateLabelText(
             "Original Inspector Header",
             new Vector2(150f, 108f),
             new Vector2(250f, 28f),
             18,
             TextAnchor.MiddleLeft,
-            _originalPageRoot).text = "Inspector / Original Object";
+            LocalizationKeys.InspectorOriginal,
+            _originalPageRoot);
         _originalStatusText = CreateText(
             "Original Objects Status",
             new Vector2(0f, 148f),
@@ -1666,51 +2222,55 @@ internal class EditorWidget : MonoBehaviour
             10,
             TextAnchor.UpperLeft,
             _originalPageRoot);
-        CreateText(
+        CreateLabelText(
             "Original Position Label",
             new Vector2(90f, 37f),
             new Vector2(64f, 18f),
             10,
             TextAnchor.MiddleCenter,
-            _originalPageRoot).text = "Position";
-        CreateText(
+            LocalizationKeys.InspectorPosition,
+            _originalPageRoot);
+        CreateLabelText(
             "Original Rotation Label",
             new Vector2(165f, 37f),
             new Vector2(64f, 18f),
             10,
             TextAnchor.MiddleCenter,
-            _originalPageRoot).text = "Rotation";
-        CreateText(
+            LocalizationKeys.InspectorRotation,
+            _originalPageRoot);
+        CreateLabelText(
             "Original Scale Label",
             new Vector2(240f, 37f),
             new Vector2(64f, 18f),
             10,
             TextAnchor.MiddleCenter,
-            _originalPageRoot).text = "Scale";
+            LocalizationKeys.InspectorScale,
+            _originalPageRoot);
         _originalPositionFields = CreateOriginalTransformFields("Original Position", 90f);
         _originalRotationFields = CreateOriginalTransformFields("Original Rotation", 165f);
         _originalScaleFields = CreateOriginalTransformFields("Original Scale", 240f);
-        Button apply = CreateButton(
+        Button apply = CreateLabelButton(
             "Apply Original Modification",
-            "Apply Modify",
+            LocalizationKeys.OriginalApplyModify,
             new Vector2(112f, -56f),
             ApplyTransform,
             _originalPageRoot);
         apply.GetComponent<RectTransform>().sizeDelta = new Vector2(110f, 26f);
-        Button remove = CreateButton(
+        Button remove = CreateLabelButton(
             "Remove Original Edit",
-            "Remove Edit",
+            LocalizationKeys.OriginalRemoveEdit,
             new Vector2(238f, -56f),
             () => Main.EditorMode.TryRemoveSelectedOriginalEdit(),
             _originalPageRoot);
         remove.GetComponent<RectTransform>().sizeDelta = new Vector2(86f, 26f);
-        CreateText(
+        CreateLabelText(
             "Original Properties Heading",
             new Vector2(95f, -76f),
             new Vector2(90f, 10f),
             11,
             TextAnchor.MiddleLeft,
-            _originalPageRoot).text = "Properties";
+            LocalizationKeys.InspectorProperties,
+            _originalPageRoot);
         _originalPropertiesWarning = CreateText(
             "Original Properties Warning",
             new Vector2(225f, -76f),
@@ -1730,21 +2290,22 @@ internal class EditorWidget : MonoBehaviour
             OnOriginalPropertiesTextChanged);
         _originalPropertiesScroll.Viewport = originalPropertiesViewport;
         _originalPropertiesScroll.Content = originalPropertiesContent;
-        _originalPropertiesApplyButton = CreateButton(
+        _originalPropertiesApplyButton = CreateLabelButton(
             "Apply Original Properties",
-            "Apply",
+            LocalizationKeys.ActionApply,
             new Vector2(262f, -105f),
             ApplyOriginalProperties,
             _originalPageRoot);
         _originalPropertiesApplyButton.GetComponent<RectTransform>().sizeDelta = new Vector2(54f, 40f);
         _originalPropertiesApplyButton.interactable = false;
-        CreateText(
+        CreateLabelText(
             "Original Candidate Header",
             new Vector2(-190f, 86f),
             new Vector2(250f, 22f),
             13,
             TextAnchor.MiddleLeft,
-            _originalPageRoot).text = "Overlapping Original Objects — choose a row";
+            LocalizationKeys.OriginalCandidatesHeader,
+            _originalPageRoot);
         _originalCandidateRoot = CreateScrollView(
             "Original Candidates",
             _originalPageRoot,
@@ -1752,13 +2313,14 @@ internal class EditorWidget : MonoBehaviour
             new Vector2(250f, 190f),
             out _originalCandidateScroll);
         _originalCandidateScroll.gameObject.SetActive(false);
-        CreateText(
+        CreateLabelText(
             "Original Operations Header",
             new Vector2(165f, -135f),
             new Vector2(250f, 12f),
             10,
             TextAnchor.MiddleLeft,
-            _originalPageRoot).text = "Imported / pending operations — select a row";
+            LocalizationKeys.OriginalOperationsHeader,
+            _originalPageRoot);
         _originalOperationsRoot = CreateScrollView(
             "Original Operations",
             _originalPageRoot,
@@ -1766,45 +2328,55 @@ internal class EditorWidget : MonoBehaviour
             new Vector2(250f, 32f),
             out _originalOperationsScroll);
         SetScrollContentHeight(_originalOperationsRoot, _originalOperationsScroll, _originalOperationsScroll.viewport, 32f);
-        CreateButton(
+        Button originalHistoryButton = CreateButton(
+            "Original History",
+            string.Empty,
+            new Vector2(-190f, -145f),
+            OpenHistoryPanel,
+            _originalPageRoot);
+        originalHistoryButton.GetComponent<RectTransform>().sizeDelta = new Vector2(110f, 26f);
+        _labels.Register(
+            new UnityTextLabelTarget(originalHistoryButton.GetComponentInChildren<Text>()),
+            LocalizationKeys.HistoryOpen);
+        CreateLabelButton(
             "Original Import",
-            "Import",
+            LocalizationKeys.ActionImport,
             new Vector2(-228f, -190f),
             () => Main.EditorMode.TryBeginImportCurrentRoom(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Export",
-            "Export",
+            LocalizationKeys.ActionExport,
             new Vector2(-152f, -190f),
             () => Main.EditorMode.ExportCurrentRoom(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Undo",
-            "Undo",
+            LocalizationKeys.ActionUndo,
             new Vector2(-76f, -190f),
             () => Main.EditorMode.TryUndo(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Redo",
-            "Redo",
+            LocalizationKeys.ActionRedo,
             new Vector2(0f, -190f),
             () => Main.EditorMode.TryRedo(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Delete",
-            "Delete",
+            LocalizationKeys.ActionDelete,
             new Vector2(76f, -190f),
             () => Main.EditorMode.TryDeleteSelectedOriginal(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Reset",
-            "Reset",
+            LocalizationKeys.ActionReset,
             new Vector2(152f, -190f),
             () => Main.EditorMode.TryReset(),
             _originalPageRoot);
-        CreateButton(
+        CreateLabelButton(
             "Original Exit",
-            "Exit",
+            LocalizationKeys.ActionExit,
             new Vector2(228f, -190f),
             () => Main.EditorMode.ExitFromUi(),
             _originalPageRoot);
@@ -2030,12 +2602,38 @@ internal class EditorWidget : MonoBehaviour
         rect.anchoredPosition = position;
         rect.sizeDelta = size;
         Text text = obj.AddComponent<Text>();
-        text.font = UIModder.Fonts.Blasphemous ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.font = EditorTextFont();
         text.fontSize = fontSize;
         text.alignment = alignment;
         text.color = Color.white;
         text.raycastTarget = false;
         return text;
+    }
+
+    private Text CreateLabelText(
+        string name,
+        Vector2 position,
+        Vector2 size,
+        int fontSize,
+        TextAnchor alignment,
+        string key,
+        Transform parent = null)
+    {
+        Text text = CreateText(name, position, size, fontSize, alignment, parent);
+        _labels.Register(new UnityTextLabelTarget(text), key);
+        return text;
+    }
+
+    private Button CreateLabelButton(
+        string name,
+        string key,
+        Vector2 position,
+        UnityAction action,
+        Transform parent = null)
+    {
+        Button button = CreateButton(name, string.Empty, position, action, parent);
+        _labels.Register(new UnityTextLabelTarget(button.GetComponentInChildren<Text>()), key);
+        return button;
     }
 
     private InputField CreateInputField(string name, Vector2 position, Transform parent)
@@ -2096,7 +2694,7 @@ internal class EditorWidget : MonoBehaviour
         return button;
     }
 
-    private static Text CreateChildText(Transform parent, string contents)
+    private Text CreateChildText(Transform parent, string contents)
     {
         GameObject textObject = new("Label")
         {
@@ -2109,12 +2707,24 @@ internal class EditorWidget : MonoBehaviour
         rect.offsetMin = Vector2.zero;
         rect.offsetMax = Vector2.zero;
         Text text = textObject.AddComponent<Text>();
-        text.font = UIModder.Fonts.Blasphemous ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.font = EditorTextFont();
         text.fontSize = 13;
         text.alignment = TextAnchor.MiddleCenter;
         text.text = contents;
         text.raycastTarget = false;
         return text;
+    }
+
+    /// <summary>
+    /// The font a newly created text starts with: the font already selected for the current game
+    /// language, so text built after a font change never starts as a mismatch, or the pixel font
+    /// when nothing has been selected yet.
+    /// </summary>
+    private Font EditorTextFont()
+    {
+        return _appliedFont
+            ?? UIModder.Fonts.Blasphemous
+            ?? Resources.GetBuiltinResource<Font>("Arial.ttf");
     }
 
     private void OnFreezeGameButtonClicked()
@@ -2159,8 +2769,10 @@ internal class EditorWidget : MonoBehaviour
         bool paused = UIController.instance != null
             ? UIController.instance.Paused
             : Core.Logic.IsPaused;
-        Text label = freezeGameButtonObj.GetComponentInChildren<Text>();
-        label?.text = paused ? "Resume" : "Freeze";
+        _labels.Register(
+            _freezeLabelTarget,
+            paused ? LocalizationKeys.ActionResume : LocalizationKeys.ActionFreeze);
+        ResolveLabels();
     }
 
     private sealed class PropertiesScrollViewState
@@ -2179,6 +2791,25 @@ internal class EditorWidget : MonoBehaviour
         internal int FollowCaret = -1;
         internal float FollowViewportWidth = float.NaN;
         internal float FollowContentWidth = float.NaN;
+
+        /// <summary>
+        /// Drops every cached measurement. The caches are keyed by text and pixels-per-unit only,
+        /// so a font change leaves them looking valid while the measured widths and caret
+        /// positions belong to the previous font.
+        /// </summary>
+        internal void InvalidateLayoutCache()
+        {
+            SizedText = null;
+            SizedFieldWidth = float.NaN;
+            SizedFieldHeight = float.NaN;
+            SizedPixelsPerUnit = float.NaN;
+            GeneratorText = null;
+            GeneratorPixelsPerUnit = float.NaN;
+            FollowText = null;
+            FollowCaret = -1;
+            FollowViewportWidth = float.NaN;
+            FollowContentWidth = float.NaN;
+        }
 
         internal void Dispose()
         {

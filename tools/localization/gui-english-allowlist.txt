@@ -1,0 +1,342 @@
+# GUI English allow-list
+#
+# Every quoted literal found in a scanned GUI construction or string-composition source must be
+# either a localization key resolved through Localization/IEditorLocalization or listed in the
+# group for its file below. The scanned set is every .cs file under
+# Blasphemous.EditorMode/Components/ plus the explicit string-composition sources named in
+# Blasphemous.EditorMode.Tests/GuiEnglishScanner.cs.
+#
+# Expiry rule: when a GUI surface is added or its text changes, either register the literals as
+# keys in resources/localization/Editor Mode.txt and resolve them through the seam, or add the
+# literal to this list. An entry whose literal no longer occurs in its file is a failure (a stale
+# entry), so this list cannot silently rot; a scanned file with literals but no group is a
+# failure too, which means a new GUI surface cannot quietly reintroduce hard-coded English. The
+# unkeyed report-body inventory expires the same way: an entry that no longer matches its call
+# site is a failure, and a new variable body with no entry is a failure.
+#
+# Three structural rules cover every production source, not just the files scanned above. A literal
+# operation id passed to a report publish sink must already be in the ApplyReportUiTextComposer.cs
+# group below, because an id with no display key is drawn as its own text; that group is
+# therefore the operation-name registry and must not gain an entry unless the switch maps it. An
+# unkeyed message body passed to ApplyReport.Error or ApplyReport.Warning is a violation: a body
+# containing a string literal always, and a variable body unless its call site is classified in
+# tools/localization/gui-english-unkeyed-report-bodies.txt as a framework diagnostic, a
+# pure-logic out string error, or copied runtime text. The inventory is checked by file, enclosing
+# member, normalized message expression, and occurrence, and a stale entry fails. A literal body
+# can never be justified there, because editor prose is never a framework, pure-logic, or runtime
+# diagnostic. A template argument passed to WarningKey, ErrorKey, or InfoKey may not be a domain
+# enum, an enum or operation-id string conversion, or a stable operation id; such a value must be
+# drawn through ReportTextArgument. Those rules take no entries here, so this list stays a list of
+# non-drawn text rather than a home for editor prose.
+#
+# Format:
+#   - lines starting with '#' are comments; empty lines are ignored;
+#   - 'file: <repo-relative path with forward slashes>' opens one entry group;
+#   - each following non-comment, non-blank line is one literal value, without surrounding
+#     quotes, matched case-sensitively and exactly;
+#   - C# escapes (\\, \", \n, \r, \t, \0, \uXXXX) are decoded, which is how a literal
+#     that is only whitespace or contains a control character stays on one line.
+
+file: Blasphemous.EditorMode/Components/EditorFontProvider.cs
+# Font family, resource, language, and diagnostic log names; never a rendered caption.
+Blasphemous
+Arial
+Microsoft YaHei
+MSJhengHei
+Chinese
+SimSun
+SimHei
+NSimSun
+The game language could not be read for editor text:\u0020
+:\u0020
+Editor Mode found no font for language '
+<none>
+'; the widget keeps the font it already uses.
+Editor Mode fell back to the game's own font '
+' for language '
+'; Chinese editor text may render with missing glyphs.
+The UI framework Arial font is unavailable; Chinese editor text tries the next\u0020
+candidate.
+The UI framework fonts are unavailable:\u0020
+Arial.ttf
+The built-in Arial font is unavailable:\u0020
+A dynamic Chinese font could not be created:\u0020
+No operating-system Chinese font is available; Chinese editor text tries the\u0020
+game's own font.
+The game's own Chinese font could not be resolved:\u0020
+
+file: Blasphemous.EditorMode/Components/EditorFontSelectionPolicy.cs
+# Diagnostic text and the Chinese coverage sample; never a rendered caption.
+撤销检查诊断详情重叠兼容剪贴板鼠标筛选注册
+zh
+No font candidate covers the Chinese editor sample; falling back to the game's own font '
+'.
+Font '
+' was not probed because no coverage probe exists.
+' does not cover the Chinese editor sample; trying the next candidate.
+' coverage probe failed with\u0020
+:\u0020
+
+file: Blasphemous.EditorMode/Components/EditorWidget.cs
+# GameObject/debug object names: these label hierarchy objects, never rendered text.
+Additions Page
+Original Objects Page
+Page Toggle
+Editor Status
+Recovery Report Page
+Recovery Header
+Recovery Message
+Recovery Close
+Catalog Header
+Catalog
+Overlap Candidates
+Inspector Header
+Position Label
+Rotation Label
+Scale Label
+Apply Transform
+Import
+Export
+Undo
+Redo
+Copy
+Paste
+Delete
+Lock
+History
+Reset
+Exit
+Freeze Game Button
+Pick
+Clear Preview
+History Page
+History Header
+History Close
+History Marker
+History Steps
+History Step\u0020
+Original Candidate\u0020
+Original Operations Empty
+Original Operation\u0020
+Select Original Operation\u0020
+Resolve Original Conflict\u0020
+Overlap Candidates Header
+Candidate\u0020
+Properties Section
+Properties Heading
+Properties Warning
+Properties Field
+Apply Properties
+UI
+Viewport
+Content
+Text
+Catalog Row\u0020
+Catalog Previous
+Catalog Page
+Catalog Next
+Catalog Details Header
+Catalog Details
+Catalog Preview
+Catalog Place
+Original Objects Header
+Original Inspector Header
+Original Objects Status
+Original Inspector
+Original Position Label
+Original Rotation Label
+Original Scale Label
+Original Position
+Original Rotation
+Original Scale
+Apply Original Modification
+Remove Original Edit
+Original Properties Heading
+Original Properties Warning
+Original Properties Field
+Apply Original Properties
+Original Candidate Header
+Original Candidates
+Original Operations Header
+Original Operations
+Original History
+Original Import
+Original Export
+Original Undo
+Original Redo
+Original Delete
+Original Reset
+Original Exit
+\u0020Viewport
+\u0020Content
+Editor Mode Event System
+Label
+# Transform field group names, reused as GameObject name fragments rather than as text.
+Position
+Rotation
+Scale
+# Unity input axis and pointer-control names, never visible text.
+PickPlacement
+SelectPlacement
+PlacePreview
+LeftControl
+RightControl
+CopyPlacement
+PastePlacement
+# Composition separators and single-character layout values, not prose.
+\n\n
+\u0020
+\n
+X
+Y
+Z
+# The previous input module name is logged as data; it is never a caption.
+none
+# Diagnostic log and out-parameter error text, never a rendered caption.
+Editor Mode is using the Unity StandaloneInputModule for pointer input (previous module: {0}).
+Editor Mode is unavailable while resuming gameplay.
+Resuming game...
+Pausing game...
+# Runtime font resource name.
+Arial.ttf
+
+file: Blasphemous.EditorMode/Components/HistoryPanelPresenter.cs
+# Identity tokens: compared by HistoryPanelPresenter.Classify and never drawn.
+# The widget draws editor.history.step.* keys for the classified kind.
+place
+paste
+copy
+pick
+lock
+transform
+property
+properties
+delete
+Modify Original Object
+Edit Original Object Properties
+Delete Original Object
+Resolve Original Object Conflict
+Remove Original Object Edit
+…
+
+file: Blasphemous.EditorMode/Components/RawPropertiesText.cs
+# Line-break separators, not prose.
+\r\n
+\n
+\r
+
+file: Blasphemous.EditorMode/Components/SpriteStorage.cs
+# Cursor sprite resource name.
+cursor.png
+
+file: Blasphemous.EditorMode/Components/TransformInspectorValues.cs
+# Axis token and a validation message, never a caption.
+R
+Transform values must be finite numbers.
+
+file: Blasphemous.EditorMode/Content/CreatorCatalogActionRouter.cs
+# Sentinels, report locations, and report text. The two Preview sentences are keyed for the drawn
+# actionable message; these English fragments remain only because ApplyReportEntry.Message keeps
+# the log and domain summary in English.
+\u0020
+none
+$
+Changing the selected creator could not discard the previous Preview:\u0020
+preview
+The previous Preview could not be discarded:\u0020
+Preview follows the pointer through the level view; Clear removes it. It is not part of the Room Overlay.
+place
+
+file: Blasphemous.EditorMode/Content/CreatorCatalogController.cs
+# Composition separators, not prose.
+\n
+{
+}
+\u0020|\u0020
+
+file: Blasphemous.EditorMode/Diagnostics/ApplyReport.cs
+# Report codes, status tokens, and framework/diagnostic composition, not captions.
+failed
+partial
+passed
+{0} {1}: Applied={2} successful items/operations; Skipped={3} entries; Failed={4} entries; Diagnostic={5} entries.
+$
+syntax
+does not match Room Identity
+Required top-level array
+Top-level field
+Required string field
+path
+Atomic Level Export
+export
+file could not be read
+condition
+transform
+property
+Duplicate object id
+Unknown
+
+file: Blasphemous.EditorMode/Diagnostics/ApplyReportStatusText.cs
+# Report formatting separators, not prose.
+\n
+\n…
+\u0020…
+…
+,\u0020
+\u0020x
+
+file: Blasphemous.EditorMode/Diagnostics/ApplyReportSurface.cs
+# Report surface formatting, not prose.
+[
+]\u0020
+[{0}] {1} {2}: {3}
+
+file: Blasphemous.EditorMode/Diagnostics/EditorFlowRecovery.cs
+# Recovery sentences are keyed for the drawn actionable message; these English copies remain only
+# because ApplyReportEntry.Message keeps the log and domain summary in English.
+Operation failed; attempting safe state recovery.
+Operation failed; safe editor state was restored.
+Recovery failed; editor state was reduced to RoomLoaded.
+
+file: Blasphemous.EditorMode/Diagnostics/StatusParagraphComposer.cs
+# Domain sentinels compared, never drawn.
+none
+empty
+
+file: Blasphemous.EditorMode/Diagnostics/ApplyReportUiTextComposer.cs
+# Stable operation ids used only for identity comparison; every displayed name resolves through
+# an editor.report.operation.* key.
+Clear preview
+Copy
+Creator inventory
+Creator source
+Delete
+Delete Original Object
+Framework reload
+Level export
+Level import
+Lock
+Page
+Paste
+Pick
+Pick at cursor
+Pick candidate
+Place
+Preview
+Properties
+Redo
+Remove Original Object edit
+Reset
+Resolve Original Object conflict
+Room cleanup
+Room context refresh
+Room import
+Select
+Select candidate
+Select Original Object
+Transform
+Undo
+
+file: Blasphemous.EditorMode/Editing/EditStepJumpRouter.cs
+# Report step name carried by diagnostics, not a widget caption.
+Jump to edit step
