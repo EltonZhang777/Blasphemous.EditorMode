@@ -378,7 +378,7 @@ public sealed class ApplyReportUiTextComposerTests
         Assert.Equal(
             "[" + ReportCodes.PageCommandUnavailable + "] <"
             + LocalizationKeys.ReportOperationDeleteOriginalObject + ">|<"
-            + LocalizationKeys.UiPageOriginal + ">",
+            + LocalizationKeys.UiPageOriginalName + ">",
             surface.ActionableMessage);
         Assert.DoesNotContain("Delete Original Object", surface.ActionableMessage);
         Assert.DoesNotContain(EditorPage.OriginalObjects.ToString(), surface.ActionableMessage);
@@ -403,9 +403,9 @@ public sealed class ApplyReportUiTextComposerTests
         string chinese = surface.ActionableMessage;
 
         Assert.Contains("<en:" + LocalizationKeys.ReportOperationSelectOriginalObject + ">", english);
-        Assert.Contains("<en:" + LocalizationKeys.UiPageAdditions + ">", english);
+        Assert.Contains("<en:" + LocalizationKeys.UiPageAdditionsName + ">", english);
         Assert.Contains("<zh:" + LocalizationKeys.ReportOperationSelectOriginalObject + ">", chinese);
-        Assert.Contains("<zh:" + LocalizationKeys.UiPageAdditions + ">", chinese);
+        Assert.Contains("<zh:" + LocalizationKeys.UiPageAdditionsName + ">", chinese);
         Assert.DoesNotContain("<en:", chinese);
     }
 
@@ -439,8 +439,8 @@ public sealed class ApplyReportUiTextComposerTests
         foreach (EditorPage page in pages)
         {
             string pageKey = page == EditorPage.Additions
-                ? LocalizationKeys.UiPageAdditions
-                : LocalizationKeys.UiPageOriginal;
+                ? LocalizationKeys.UiPageAdditionsName
+                : LocalizationKeys.UiPageOriginalName;
             string pageName = document.Text(LocalizationFileFixture.ChineseLanguage, pageKey);
             foreach ((string operation, string operationKey) in operations)
             {
@@ -490,11 +490,14 @@ public sealed class ApplyReportUiTextComposerTests
                     LocalizationKeys.ReportOperationSelectOriginalObject),
                 document.Text(
                     LocalizationFileFixture.EnglishLanguage,
-                    LocalizationKeys.UiPageAdditions)),
+                    LocalizationKeys.UiPageAdditionsName)),
             surface.ActionableMessage);
-        Assert.DoesNotContain(
-            "on the " + EditorPage.Additions + " page",
-            surface.ActionableMessage);
+        Assert.True(
+            surface.ActionableMessage.IndexOf(
+                "Select Original Object",
+                StringComparison.Ordinal)
+            < surface.ActionableMessage.IndexOf("Additions", StringComparison.Ordinal));
+        Assert.DoesNotContain("Page: Additions", surface.ActionableMessage);
     }
 
     [Fact]
@@ -540,7 +543,7 @@ public sealed class ApplyReportUiTextComposerTests
             + EditorLocalizationFallback.MissingText + "|" + EditorLocalizationFallback.MissingText,
             surface.ActionableMessage);
         Assert.DoesNotContain(LocalizationKeys.ReportOperationDeleteOriginalObject, surface.ActionableMessage);
-        Assert.DoesNotContain(LocalizationKeys.UiPageAdditions, surface.ActionableMessage);
+        Assert.DoesNotContain(LocalizationKeys.UiPageAdditionsName, surface.ActionableMessage);
     }
 
     [Fact]
@@ -569,7 +572,7 @@ public sealed class ApplyReportUiTextComposerTests
 
         Assert.Equal(
             "[" + ReportCodes.PageCommandUnavailable + "] Ad-hoc operation|<"
-            + LocalizationKeys.UiPageAdditions + ">",
+            + LocalizationKeys.UiPageAdditionsName + ">",
             surface.ActionableMessage);
     }
 

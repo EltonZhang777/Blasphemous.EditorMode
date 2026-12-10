@@ -222,18 +222,18 @@ internal static class ApplyReportUiTextComposer
 
     /// <summary>Display key of an editor page, or null when the page has no captioned name.</summary>
     /// <remarks>
-    /// The page captions the editor already draws are the page names: they are the text the player
-    /// reads on the page control, so reusing them adds no key and keeps a sentence that names a
-    /// page consistent with the control it points at.
+    /// A sentence names a page by its bare name, not by the page control's own caption: the caption
+    /// carries the control's prefix (<c>Page: Additions</c>), which reads as a label inside a
+    /// sentence. The name entries ship beside the captions and say the same page without it.
     /// </remarks>
     internal static string PageDisplayKey(EditorPage page)
     {
         switch (page)
         {
             case EditorPage.Additions:
-                return LocalizationKeys.UiPageAdditions;
+                return LocalizationKeys.UiPageAdditionsName;
             case EditorPage.OriginalObjects:
-                return LocalizationKeys.UiPageOriginal;
+                return LocalizationKeys.UiPageOriginalName;
             default:
                 return null;
         }

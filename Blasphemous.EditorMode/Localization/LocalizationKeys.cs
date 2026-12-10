@@ -19,6 +19,9 @@ internal static class LocalizationKeys
     internal const string UiPagePrevious = "editor.ui.page.previous";
     internal const string UiPageNext = "editor.ui.page.next";
     internal const string UiPageCounter = "editor.ui.page.counter";
+    // Bare page names drawn inside report sentences; the captions above carry the control prefix.
+    internal const string UiPageAdditionsName = "editor.ui.page.additions.name";
+    internal const string UiPageOriginalName = "editor.ui.page.original.name";
 
     // editor.ui.catalog.* - the creator catalog panel, its availability reasons, and its statuses.
     internal const string CatalogDetails = "editor.ui.catalog.details";

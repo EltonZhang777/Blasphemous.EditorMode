@@ -2,6 +2,8 @@ lang: en
 
 editor.ui.page.additions: Page: Additions
 editor.ui.page.original: Page: Original
+editor.ui.page.additions.name: Additions
+editor.ui.page.original.name: Original Objects
 editor.ui.page.previous: Previous
 editor.ui.page.next: Next
 editor.ui.page.counter: Page {0} / {1} | {2} entries
@@ -371,6 +373,8 @@ lang: zh
 
 editor.ui.page.additions: 页面：新增
 editor.ui.page.original: 页面：原始对象
+editor.ui.page.additions.name: 新增
+editor.ui.page.original.name: 原始对象
 editor.ui.page.previous: 上一页
 editor.ui.page.next: 下一页
 editor.ui.page.counter: 第 {0} / {1} 页 | 共 {2} 项
@@ -534,7 +538,7 @@ editor.report.message.flowretrying: 操作失败；正在尝试恢复到安全�
 editor.report.message.noeditableoverlay: 未加载可编辑的房间覆盖层。
 editor.report.message.originalcandidateunavailable: 原始对象候选不可用。
 editor.report.message.originaloperationtargetunavailable: 原始对象操作目标不可用。
-editor.report.message.pagecommandunavailable: {0} 命令在 {1} 页面不可用。
+editor.report.message.pagecommandunavailable: 命令「{0}」在{1}页面不可用。
 editor.report.message.picknoselection: 请先选择或放置一个可编辑覆盖层放置对象，再点击拾取。
 editor.report.message.pickpointerovereditor: 请先将指针移到房间内且避开编辑器控件，再按 P。
 editor.report.message.pickpointtoplacement: 按下 P 前请将指针移到可编辑覆盖层放置对象上。
