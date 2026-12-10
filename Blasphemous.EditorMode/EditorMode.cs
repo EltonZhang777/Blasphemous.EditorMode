@@ -894,8 +894,8 @@ internal class EditorMode : BlasMod
             ActivePage.ToString(),
             "The " + operation + " command is unavailable on the " + ActivePage + " page.",
             LocalizationKeys.ReportMessagePageCommandUnavailable,
-            operation,
-            ActivePage);
+            ReportTextArgument.Operation(operation),
+            ReportTextArgument.Page(ActivePage));
         PublishReport(operation, report);
         return false;
     }

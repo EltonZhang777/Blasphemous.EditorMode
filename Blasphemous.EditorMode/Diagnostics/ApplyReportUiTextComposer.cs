@@ -21,9 +21,15 @@ namespace Blasphemous.EditorMode.Diagnostics;
 /// operation label still composes a full sentence instead of a raw localization key.
 /// </para>
 /// <para>
-/// A missing seam, a throwing lookup, and a malformed template all degrade through
-/// <see cref="StatusParagraphComposer"/> to <see cref="EditorLocalizationFallback.MissingText"/>;
-/// this class adds no second fallback policy and never throws.
+/// A keyed report body keeps the same distinction: a slot that names a page or an operation
+/// arrives as a <see cref="ReportTextArgument"/> and is resolved here, when the body is composed,
+/// so a translated sentence never formats a domain enum or a stable id.
+/// </para>
+/// <para>
+/// A missing seam, a throwing lookup, an unmapped value, and a malformed template all degrade
+/// through <see cref="StatusParagraphComposer"/> to
+/// <see cref="EditorLocalizationFallback.MissingText"/>; this class adds no second fallback policy
+/// and never throws.
 /// </para>
 /// </remarks>
 internal static class ApplyReportUiTextComposer
@@ -66,8 +72,10 @@ internal static class ApplyReportUiTextComposer
     /// <remarks>
     /// Only an entry carrying a message key is localized. Framework diagnostics merged into the
     /// report, dependency text, and pure-logic <c>out string error</c> results carry no key and
-    /// keep the language their author produced. A key that cannot resolve, a lookup that throws,
-    /// and a template whose placeholders do not match its arguments degrade to
+    /// keep the language their author produced. A slot named through
+    /// <see cref="ReportTextArgument"/> resolves here, when the body is composed, rather than being
+    /// captured in the current language when the entry was recorded. A key that cannot resolve, a
+    /// lookup that throws, and a template whose placeholders do not match its arguments degrade to
     /// <see cref="EditorLocalizationFallback.MissingText"/> through
     /// <see cref="StatusParagraphComposer"/>; a raw key is never drawn.
     /// </remarks>
@@ -80,15 +88,56 @@ internal static class ApplyReportUiTextComposer
             return entry.Message ?? string.Empty;
 
         string template = StatusParagraphComposer.Resolve(localization, entry.MessageKey);
-        return StatusParagraphComposer.Format(template, entry.MessageArguments);
+        return StatusParagraphComposer.Format(
+            template,
+            DrawnArguments(localization, entry.MessageArguments));
+    }
+
+    /// <summary>
+    /// Resolves every drawn argument of one body and leaves authored data untouched.
+    /// </summary>
+    /// <remarks>
+    /// Only a <see cref="ReportTextArgument"/> is text the composer owes the player; a framework
+    /// diagnostic, a placement id, or a count is data whose identity an operator reads, so it is
+    /// passed to the template unchanged.
+    /// </remarks>
+    private static object[] DrawnArguments(IEditorLocalization localization, object[] arguments)
+    {
+        if (arguments == null || arguments.Length == 0)
+            return arguments;
+
+        object[] drawn = new object[arguments.Length];
+        for (int i = 0; i < arguments.Length; i++)
+        {
+            drawn[i] = arguments[i] is ReportTextArgument text
+                ? ResolveText(localization, text)
+                : arguments[i];
+        }
+
+        return drawn;
     }
 
     private static string OperationText(IEditorLocalization localization, string operation)
     {
-        string key = OperationDisplayKey(operation);
-        return key == null
-            ? operation ?? string.Empty
-            : StatusParagraphComposer.Resolve(localization, key);
+        return ResolveText(localization, ReportTextArgument.Operation(operation));
+    }
+
+    /// <summary>Resolves one drawn argument through the one fallback rule this class owns.</summary>
+    /// <remarks>
+    /// A mapped value resolves through the seam and degrades to the placeholder on a missing seam,
+    /// a missing key, or a throwing lookup. A value with no mapped name draws its own authored text
+    /// when the caller supplied one - an ad-hoc operation label - so the sentence stays complete;
+    /// a value with neither a key nor authored text, such as an unmapped page, draws the same
+    /// placeholder a missing key draws.
+    /// </remarks>
+    private static string ResolveText(IEditorLocalization localization, ReportTextArgument argument)
+    {
+        if (argument.Key != null)
+            return StatusParagraphComposer.Resolve(localization, argument.Key);
+
+        return string.IsNullOrEmpty(argument.UntranslatedText)
+            ? EditorLocalizationFallback.MissingText
+            : argument.UntranslatedText;
     }
 
     /// <summary>
@@ -100,7 +149,7 @@ internal static class ApplyReportUiTextComposer
     /// display name is localized. An id with no entry is drawn as its own text so an ad-hoc label
     /// still composes a full sentence.
     /// </remarks>
-    private static string OperationDisplayKey(string operation)
+    internal static string OperationDisplayKey(string operation)
     {
         switch (operation)
         {
@@ -168,6 +217,25 @@ internal static class ApplyReportUiTextComposer
                 return string.Equals(operation, EditStepJumpRouter.Operation, StringComparison.Ordinal)
                     ? LocalizationKeys.ReportOperationJumpToEditStep
                     : null;
+        }
+    }
+
+    /// <summary>Display key of an editor page, or null when the page has no captioned name.</summary>
+    /// <remarks>
+    /// The page captions the editor already draws are the page names: they are the text the player
+    /// reads on the page control, so reusing them adds no key and keeps a sentence that names a
+    /// page consistent with the control it points at.
+    /// </remarks>
+    internal static string PageDisplayKey(EditorPage page)
+    {
+        switch (page)
+        {
+            case EditorPage.Additions:
+                return LocalizationKeys.UiPageAdditions;
+            case EditorPage.OriginalObjects:
+                return LocalizationKeys.UiPageOriginal;
+            default:
+                return null;
         }
     }
 }
