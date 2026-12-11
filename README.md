@@ -173,11 +173,11 @@ The build writes the package folder and the canonical ZIP to `publish/`. Deploym
 dotnet build Blasphemous.EditorMode.sln -c Release -p:DeployToGame=true -p:DevFolder="<existing Modding directory>"
 ```
 
-`DeployToGame` defaults to `false`, so a normal build never writes to a game directory.
+`DeployToGame` defaults to `false`, so a normal build never writes to a game directory. The full developer reference, including package contents, formatting, CI checks, and the verified-with table, is in [docs/development.md](docs/development.md).
 
 ## Contributing
 
-Use [GitHub Issues](https://github.com/EltonZhang777/Blasphemous.EditorMode/issues) for bugs and feature requests. Pull requests target the `dev` branch. PR Validation runs the solution build, the xUnit test project, the formatting checks, and the package checks on every pull request.
+Use [GitHub Issues](https://github.com/EltonZhang777/Blasphemous.EditorMode/issues) for bugs and feature requests. Start a large change with an issue so the approach can be agreed before implementation. Pull requests target the `dev` branch. PR Validation runs two jobs on every pull request: `xUnit and package` builds the solution and checks the xUnit results, the NuGet package, and the canonical ZIP; `Formatting` checks whitespace and style.
 
 Keep documentation changes verified with `powershell -ExecutionPolicy Bypass -File tools/verify-docs.ps1`. Contributions fall under the [MIT license](LICENSE).
 
@@ -189,10 +189,11 @@ This project is released under the [MIT License](LICENSE).
 
 - [GLOSSARY.md](GLOSSARY.md) defines the project terms, including Editor Mode, Placement, Preview, Original Object, and Preserved Addition.
 - [docs/usage.md](docs/usage.md) is the full user walkthrough and troubleshooting reference.
+- [docs/development.md](docs/development.md) is the developer reference for building, testing, packaging, deployment, and CI.
 - [docs/adr/](docs/adr/) records the architecture decisions.
 - [docs/blasphemous-room-lifecycle.md](docs/blasphemous-room-lifecycle.md) maps room load and unload callbacks to the Room Overlay lifecycle.
 - [docs/blasphemous-editor-state-guard.md](docs/blasphemous-editor-state-guard.md) describes the runtime state captured on entry and restored on exit.
 - [docs/blasphemous-framework-contract.md](docs/blasphemous-framework-contract.md) records the Level Framework contract and the creator inventory.
 - [docs/blasphemous-target-profile.md](docs/blasphemous-target-profile.md) lists the target versions and the dependency policy.
 - [docs/architect-blasphemous-technical-overview.md](docs/architect-blasphemous-technical-overview.md) records the architecture and implementation plan for the port.
-- [docs/agents/](docs/agents/) documents the agent workflow, issue tracker, and triage labels.
+- [docs/agents/](docs/agents/) documents the agent workflow used to run issues, which is not human onboarding, along with the issue tracker and triage labels.
