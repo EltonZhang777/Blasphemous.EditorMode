@@ -496,6 +496,10 @@ foreach ($file in (Get-ChildItem -LiteralPath $script:RepoRoot -Filter '*.md' -F
 $docsPath = Join-Path $script:RepoRoot 'docs'
 if (Test-Path -LiteralPath $docsPath -PathType Container) {
     foreach ($file in (Get-ChildItem -LiteralPath $docsPath -Recurse -Filter '*.md' -File)) {
+        if ($file.Name.EndsWith('.local.md', [StringComparison]::OrdinalIgnoreCase)) {
+            continue
+        }
+
         if (Test-IsExcludedPath -Path $file.FullName) {
             continue
         }
