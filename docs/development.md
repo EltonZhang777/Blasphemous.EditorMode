@@ -102,7 +102,7 @@ The Build and Release workflows also verify that the canonical ZIP contains exac
 
 ## Documentation checks
 
-Validate links, anchors, README section order, and the README title:
+Validate links and anchors in the README, the other root Markdown pages, and every page under `docs/`, plus the README section order and title:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/verify-docs.ps1

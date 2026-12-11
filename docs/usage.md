@@ -27,7 +27,7 @@ A Preview is an isolated inspection instance of a chosen creator. It is not a Pl
 
 1. Select a creator and then Preview to start a Preview.
 2. Move the pointer: the Preview follows it through the level view.
-3. Select Clear Preview to discard it.
+3. Select Clear to discard it.
 4. Select a Placement to load its Position, Rotation, and Scale into the inspector.
 5. Type new values and select Apply. The Placement moves and the change is recorded in history.
 6. If the creator does not support position, rotation, or scale editing, Apply reports which group is unsupported and leaves the Placement unchanged.

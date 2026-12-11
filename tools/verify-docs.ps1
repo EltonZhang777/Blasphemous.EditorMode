@@ -2,8 +2,10 @@
 #
 # Validates the repository documentation before publishing. Checks relative
 # links and images, Markdown heading anchors, README section order, and the
-# leading README title. The media placeholder and required-media checks run
-# only when -IncludeMedia is passed.
+# leading README title in the README, the other root Markdown pages, and
+# every Markdown file under docs/. Machine-local *.local.md overlays are
+# not scanned. The media placeholder and required-media checks run only
+# when -IncludeMedia is passed.
 #
 # Image targets under docs/readme/ are media assets. While the media files are
 # still pending, a missing one is counted in the media SKIP line in default
@@ -193,7 +195,7 @@ function Get-GitHubSlug {
     $slug = $Text.ToLowerInvariant()
     $slug = [regex]::Replace($slug, '!?\[([^\]]*)\]\([^)]*\)', '$1')
     $slug = [regex]::Replace($slug, '<[^>]+>', '')
-    $slug = [regex]::Replace($slug, '[^\p{L}\p{N}\s-]', '')
+    $slug = [regex]::Replace($slug, '[^\p{L}\p{N}\p{M}\s_-]', '')
     $slug = [regex]::Replace($slug, '\s', '-')
 
     return $slug
@@ -209,7 +211,7 @@ function Get-AnchorSet {
 
     $anchors = New-Object 'System.Collections.Generic.HashSet[string]'
     $seen = New-Object 'System.Collections.Generic.Dictionary[string,int]' ([StringComparer]::Ordinal)
-    $headings = Get-MarkdownHeadings -Lines (Read-TextLines -Path $Path)
+    $headings = @(Get-MarkdownHeadings -Lines @(Read-TextLines -Path $Path))
 
     foreach ($heading in $headings) {
         $slug = Get-GitHubSlug -Text $heading.Text
@@ -275,7 +277,7 @@ function Add-LinkFindingsForFile {
     param([string]$Path)
 
     $displayPath = Get-RelativeDisplayPath -Path $Path
-    $lines = Read-TextLines -Path $Path
+    $lines = @(Read-TextLines -Path $Path)
     $inFence = $false
 
     for ($index = 0; $index -lt $lines.Count; $index++) {
@@ -363,8 +365,8 @@ function Add-LinkFindingsForFile {
                 continue
             }
 
-            $anchors = Get-AnchorSet -Path $resolved
-            if (-not $anchors.Contains($fragment)) {
+            $anchors = @(Get-AnchorSet -Path $resolved)
+            if (-not ($anchors -ccontains $fragment)) {
                 Add-Finding -File $displayPath -Line ($index + 1) -Message ("broken anchor '#{0}' in '{1}'" -f $fragment, $rawTarget)
             }
         }
@@ -375,8 +377,8 @@ function Add-ReadmeFindings {
     param([string]$ReadmePath)
 
     $displayPath = Get-RelativeDisplayPath -Path $ReadmePath
-    $lines = Read-TextLines -Path $ReadmePath
-    $headings = Get-MarkdownHeadings -Lines $lines
+    $lines = @(Read-TextLines -Path $ReadmePath)
+    $headings = @(Get-MarkdownHeadings -Lines $lines)
 
     $h1Headings = @($headings | Where-Object { $_.Level -eq 1 })
     if ($h1Headings.Count -eq 0) {
@@ -473,6 +475,22 @@ $readmePath = Join-Path $script:RepoRoot 'README.md'
 $readmeExists = Test-Path -LiteralPath $readmePath -PathType Leaf
 if ($readmeExists) {
     $script:ScannedFiles.Add($readmePath)
+}
+
+foreach ($file in (Get-ChildItem -LiteralPath $script:RepoRoot -Filter '*.md' -File)) {
+    if ($file.Name.EndsWith('.local.md', [StringComparison]::OrdinalIgnoreCase)) {
+        continue
+    }
+
+    if ($file.FullName.Equals($readmePath, [StringComparison]::OrdinalIgnoreCase)) {
+        continue
+    }
+
+    if (Test-IsExcludedPath -Path $file.FullName) {
+        continue
+    }
+
+    $script:ScannedFiles.Add($file.FullName)
 }
 
 $docsPath = Join-Path $script:RepoRoot 'docs'

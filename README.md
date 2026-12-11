@@ -6,7 +6,7 @@ Blasphemous Editor Mode is an in-game level editor for the PC version of Blasphe
 
 ## Getting the code
 
-Clone the repository and switch to the `dev` branch, which is where changes are integrated. Release validation requires the tagged commit to descend from `main`.
+Clone the repository and switch to the `dev` branch, which is where changes are integrated. Release validation requires the tagged commit to be contained in `main`.
 
 ```powershell
 git clone https://github.com/EltonZhang777/Blasphemous.EditorMode.git
@@ -68,7 +68,7 @@ If Preview or Place is disabled, the Selected Creator panel states the reason. F
 ### Preview and transform
 
 1. Select Preview in the Content Catalog to create a Preview that follows the pointer.
-2. Select Clear Preview to discard it. A Preview is not a Placement and is not exported.
+2. Select Clear to discard it. A Preview is not a Placement and is not exported.
 3. Select a Placement, enter its Position, Rotation, and Scale values, and select Apply.
 4. On the Original Objects page, the same fields and the Apply Modify button change the selected Original Object.
 
@@ -88,7 +88,7 @@ Full walkthrough: [Properties and opaque properties](docs/usage.md#properties-an
 1. Select the page button to open the Original Objects page.
 2. Click an Original Object in the room, or select a row in the Overlapping Original Objects list.
 3. Enter a new Position, Rotation, and Scale, then select Apply Modify to create a pending modification.
-4. Select Delete to hide the object and create a pending deletion, or Remove Edit to drop the pending edit and restore the authored pre-mod baseline.
+4. Select Delete to hide the object and create a pending deletion, or Remove Edit to drop the pending edit. The object returns to the imported operation when one still applies, otherwise to the authored pre-mod baseline.
 5. If a row shows `[CONFLICT]`, select Keep on the operation you want to keep. The identity stays read-only until you do.
 
 Full walkthrough: [Original Objects](docs/usage.md#original-objects).
