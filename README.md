@@ -2,7 +2,7 @@
 
 Blasphemous Editor Mode is an in-game level editor for the PC version of Blasphemous 1 on Windows. While a room is loaded you can open Editor Mode, place supported game objects from the Content Catalog, move and scale them, edit their properties, modify or hide Original Objects, and export the room content as a Level Export JSON file for the Level Framework. Edits stay in the current session until you export them, and the editor interface is available in English and Simplified Chinese. It requires a modded game with BepInEx and the mods listed under [Prerequisites](#prerequisites).
 
-<!-- media: hero | docs/readme/hero.gif | embed: docs/readme/hero.gif | Shows opening Editor Mode in a loaded room, selecting a creator in the Content Catalog, placing a Preview, and adjusting the new Placement in the inspector (10 s). | Editor Mode opening over a loaded room, with the Content Catalog on the left and a selected object Preview following the cursor before placement. -->
+![Editor Mode opening over a loaded room, with the Content Catalog on the left and a selected object Preview following the cursor before placement.](docs/readme/hero.gif)
 
 ## Getting the code
 

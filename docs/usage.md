@@ -19,7 +19,7 @@ The Content Catalog lists the Placeable Object creators that the current game an
 
 When Preview or Place is disabled, the Selected Creator panel states the reason, for example that the creator source has not loaded or that the creator has no loader or modifier.
 
-<!-- media: catalog-place | docs/readme/catalog-place.gif | embed: readme/catalog-place.gif | Shows the Content Catalog over a room, a Preview following the pointer, Place adding it, and the new Placement being selected (9 s). | The Content Catalog open over a room, with a selected object Preview following the cursor, then a Placement appearing at the cursor and becoming selected. -->
+![The Content Catalog open over a room, with a selected object Preview following the cursor, then a Placement appearing at the cursor and becoming selected.](readme/catalog-place.gif)
 
 ## Preview and transform
 
@@ -34,7 +34,7 @@ A Preview is an isolated inspection instance of a chosen creator. It is not a Pl
 
 On the Original Objects page, the same inspector fields and the Apply Modify button edit the selected Original Object instead.
 
-<!-- media: transform | docs/readme/transform.gif | embed: readme/transform.gif | Shows a selected Placement, new inspector values being typed, and Apply moving the object in the room (8 s). | A selected Placement with new Position, Rotation, and Scale values in the inspector, and the object moving to the new transform after Apply. -->
+![A selected Placement with new Position, Rotation, and Scale values in the inspector, and the object moving to the new transform after Apply.](readme/transform.gif)
 
 ## Properties and opaque properties
 
@@ -49,7 +49,7 @@ The editor keeps the lines as Opaque Properties: it stores the text and its orde
 
 To edit the properties of an Original Object, open the Original Objects page, select the object, and select Apply Modify first. Until a modification exists, Apply on the properties field reports that Apply Modify is required.
 
-<!-- media: properties | docs/readme/properties.gif | embed: readme/properties.gif | Shows a selected Placement, properties being typed one per line, and Apply storing them, with the status line reporting the result (8 s). | Typing one property per line into the Properties field of a selected Placement and selecting Apply, with the stored properties reported in the status line. -->
+![Typing one property per line into the Properties field of a selected Placement and selecting Apply, with the stored properties reported in the status line.](readme/properties.gif)
 
 ## Original Objects
 
@@ -64,7 +64,7 @@ An Original Object is a game object supplied by the packaged room. Editor Mode c
 
 Apply Modify owns at most one operation for an object identity and preserves imported fields when it updates one. Export is what makes a live preview permanent.
 
-<!-- media: original-objects | docs/readme/original-objects.gif | embed: readme/original-objects.gif | Shows the Original Objects page, selecting a room object, applying a modification, then deleting and removing the edit (10 s). | The Original Objects page with a room object selected, a modification applied to its transform, then a deletion preview and Remove Edit restoring the authored baseline. -->
+![The Original Objects page with a room object selected, a modification applied to its transform, then a deletion preview and Remove Edit restoring the authored baseline.](readme/original-objects.gif)
 
 ## Preserved Additions
 
@@ -89,7 +89,7 @@ Every applied command is recorded in the active page's edit history.
 
 Reset does not write the export file and does not write the Original Save.
 
-<!-- media: history | docs/readme/history.gif | embed: readme/history.gif | Shows several edits, the History panel opening with its step list, and a jump to an earlier step (8 s). | The History panel listing the applied steps with a current-position marker, then the cursor jumping to an earlier step and the room showing that earlier state. -->
+![The History panel listing the applied steps with a current-position marker, then the cursor jumping to an earlier step and the room showing that earlier state.](readme/history.gif)
 
 ## Import, export, and persistence
 
@@ -104,7 +104,7 @@ The file is one JSON object with three top-level arrays: `additions`, `modificat
 
 An export that fails leaves the previous valid file in place and reports the failure. Export never writes the Original Save.
 
-<!-- media: import-export | docs/readme/import-export.png | embed: readme/import-export.png | Shows the Export action reporting the written Level Export path in the status line. | The editor after selecting Export, with the status line naming the written Level Export file and the session state reported as clean. -->
+![The editor after selecting Export, with the status line naming the written Level Export file and the session state reported as clean.](readme/import-export.png)
 
 ## Localization
 
@@ -117,7 +117,7 @@ Editor UI Text follows the game's selected language and is the only text this mo
 
 Framework Diagnostic Text is authored by the Level Framework. It is surfaced in reports but keeps its original language.
 
-<!-- media: localization | docs/readme/localization.png | embed: readme/localization.png | Shows the editor interface in Simplified Chinese after the game language was changed. | The editor interface rendered in Simplified Chinese, with the page caption, catalog headers, and status line translated. -->
+![The editor interface rendered in Simplified Chinese, with the page caption, catalog headers, and status line translated.](readme/localization.png)
 
 ## Diagnostics and verbose mode
 
@@ -131,7 +131,7 @@ The status paragraph at the top of the editor reports the room, session state, s
 
 The config file is created on first launch with `VerboseDiagnostics` set to `false`. The log also records the dependency profile and the dependency gate result at startup.
 
-<!-- media: diagnostics | docs/readme/diagnostics.png | embed: readme/diagnostics.png | Shows the editor status paragraph and a report entry naming a failed operation and its cause. | The editor status paragraph over a room, with a report entry below it naming the failed operation and the reason the command was not applied. -->
+![The editor status paragraph over a room, with a report entry below it naming the failed operation and the reason the command was not applied.](readme/diagnostics.png)
 
 ## Entering and exiting Editor Mode
 
