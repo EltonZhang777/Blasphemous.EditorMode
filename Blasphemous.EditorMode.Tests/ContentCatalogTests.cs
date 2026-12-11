@@ -1,4 +1,5 @@
 using Blasphemous.EditorMode.Content;
+using Blasphemous.EditorMode.Localization;
 using System;
 using Xunit;
 
@@ -7,45 +8,50 @@ namespace Blasphemous.EditorMode.Tests;
 public sealed class ContentCatalogTests
 {
     [Fact]
-    public void ProbeBuildsACuratedCatalogWithCreatorMetadata()
+    public void Runtime_inventory_drives_membership_and_preserves_case_variants()
     {
-        ContentCatalog catalog = ContentCatalog.FromProbe(
-            CreatorProbe.Evaluate(
-                new[] { BaseCreatorCatalog.BellIron },
-                new[] { BaseCreatorCatalog.BellIronType }));
+        RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+            new[]
+            {
+                new RuntimeCreatorRegistryEntry("bell-iron", true, true),
+                new RuntimeCreatorRegistryEntry("Uncurated", true, true),
+                new RuntimeCreatorRegistryEntry("uncurated", false, true)
+            });
+        ContentCatalog catalog = ContentCatalog.FromInventory(inventory);
 
-        CreatorMetadata entry = Assert.Single(catalog.Entries);
-        Assert.Equal("Iron Bell", entry.DisplayName);
-        Assert.Equal("Traps", entry.Category);
-        Assert.Equal(CreatorOrigin.BaseFramework, entry.Origin);
-        Assert.Equal("D03Z02S06_LOGIC", entry.SourceScene);
-        Assert.NotEqual(TransformCapabilities.None, entry.TransformCapabilities);
+        Assert.Equal(
+            new[] { "bell-iron", "Uncurated", "uncurated" },
+            Array.ConvertAll([.. catalog.Entries], entry => entry.Type));
+        Assert.True(catalog.TryGet("Uncurated", out CreatorMetadata upper));
+        Assert.True(catalog.TryGet("uncurated", out CreatorMetadata lower));
+        Assert.NotSame(upper, lower);
+        Assert.False(catalog.TryGet("UNCURATED", out _));
     }
 
     [Fact]
-    public void MissingOrOptionalEntriesAreNotPlaceableAndRemainDiagnosed()
+    public void Missing_exact_key_reports_the_runtime_inventory_boundary()
     {
-        CreatorMetadata optional = new CreatorMetadata(
-            "optional-object",
-            "Optional object",
-            "Optional",
-            CreatorOrigin.OptionalExtension,
-            "scene",
-            "path",
-            TransformCapabilities.Position,
-            new string[0],
-            false);
-        ContentCatalog catalog = ContentCatalog.FromProbe(
-            CreatorProbe.Evaluate(
-                new[] { BaseCreatorCatalog.BellIron, optional },
-                new[] { BaseCreatorCatalog.BellIronType }));
-
-        Assert.Single(catalog.Entries);
-        Assert.Single(catalog.Unavailable);
+        ContentCatalog catalog = ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron });
         PreviewInstance preview;
         string error;
-        Assert.False(catalog.TryCreatePreview(optional.Type, out preview, out error));
-        Assert.Contains("unavailable", error);
+
+        Assert.False(catalog.TryCreatePreview("BELL-IRON", out preview, out error));
+        Assert.Null(preview);
+        Assert.Contains("runtime creator inventory", error);
+    }
+
+    [Fact]
+    public void UnavailableRegistryExposesNoMembershipOrPreviewBoundary()
+    {
+        ContentCatalog catalog = ContentCatalog.FromInventory(
+            RuntimeCreatorInventory.RegistryUnavailable("registry denied"));
+
+        Assert.True(catalog.RegistryUnavailable);
+        Assert.Empty(catalog.Entries);
+        Assert.False(catalog.TryGet("bell-iron", out _));
+        Assert.False(catalog.TryCreatePreview("bell-iron", out PreviewInstance preview, out string error));
+        Assert.Null(preview);
+        Assert.Contains("runtime creator inventory", error);
     }
 
     [Fact]
@@ -53,12 +59,14 @@ public sealed class ContentCatalogTests
     {
         int disposed = 0;
         ContentCatalog catalog = ContentCatalog.FromEntries(
-            new[] { BaseCreatorCatalog.BellIron },
+            new[] { CreatorFixtures.BellIron },
             metadata => new PreviewInstance(metadata, () => disposed++));
 
         PreviewInstance preview;
         string error;
-        Assert.True(catalog.TryCreatePreview(BaseCreatorCatalog.BellIronType, out preview, out error), error);
+        Assert.True(
+            catalog.TryCreatePreview(CreatorFixtures.BellIronType, out preview, out error),
+            error);
         Assert.True(preview.IsGameplayIsolated);
         Assert.False(preview.AffectsRoomOverlay);
         preview.Dispose();
@@ -71,7 +79,10 @@ public sealed class ContentCatalogTests
     public void PreviewFollowsCursorUntilDisposed()
     {
         int updates = 0;
-        PreviewInstance preview = new PreviewInstance(BaseCreatorCatalog.BellIron, null, () => updates++);
+        PreviewInstance preview = new(
+            CreatorFixtures.BellIron,
+            null,
+            () => updates++);
 
         preview.FollowCursor();
         Assert.Equal(1, updates);
@@ -82,12 +93,24 @@ public sealed class ContentCatalogTests
     }
 
     [Fact]
-    public void SearchFiltersByDisplayTextAndCategory()
+    public void Source_preview_requires_the_source_aware_factory()
     {
-        ContentCatalog catalog = ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron });
+        ContentCatalog catalog = ContentCatalog.FromEntries(
+            new[] { CreatorFixtures.BellIron },
+            metadata => new PreviewInstance(metadata, null));
+        object source = new();
 
-        Assert.Single(catalog.Search("iron", "Traps"));
-        Assert.Empty(catalog.Search("iron", "Platforms"));
-        Assert.Empty(catalog.Search("missing", null));
+        Assert.False(catalog.TryCreatePreview(
+            CreatorFixtures.BellIronType,
+            source,
+            out PreviewInstance preview,
+            out CreatorFailure failure));
+
+        Assert.Null(preview);
+        Assert.Equal(
+            LocalizationKeys.ReportMessageCreatorPreviewSourceFactoryUnavailable,
+            failure.Key);
+        Assert.Contains("source-aware", failure.Message);
     }
+
 }

@@ -1,5 +1,6 @@
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Editing;
+using Blasphemous.EditorMode.Framework;
 using Blasphemous.Framework.Levels;
 using Blasphemous.Framework.Levels.Modifiers;
 using Blasphemous.ModdingAPI;
@@ -17,20 +18,26 @@ namespace Blasphemous.EditorMode.Runtime;
 /// <summary>Creates and adopts owned Unity projections from the base Framework registry.</summary>
 internal sealed class UnityRuntimePlacementFactory :
     IRuntimePlacementFactory,
+    IRuntimePlacementSourceFactory,
     IRuntimePlacementConditionFilter,
     IRuntimePlacementAdopter,
     IRuntimePlacementAdoptionPass
 {
     private readonly Func<Transform> _holderProvider;
     private readonly bool _verboseDiagnostics;
+    private readonly Action<string, string> _creatorLookupFailed;
     private bool _adoptionPassActive;
     private Transform _adoptionPassHolder;
     private Dictionary<string, Dictionary<string, Queue<RuntimePlacementMarker>>> _adoptionMarkers;
 
-    internal UnityRuntimePlacementFactory(Func<Transform> holderProvider, bool verboseDiagnostics)
+    internal UnityRuntimePlacementFactory(
+        Func<Transform> holderProvider,
+        bool verboseDiagnostics,
+        Action<string, string> creatorLookupFailed = null)
     {
         _holderProvider = holderProvider ?? FindCurrentObjectHolder;
         _verboseDiagnostics = verboseDiagnostics;
+        _creatorLookupFailed = creatorLookupFailed;
     }
 
     public void BeginAdoptionPass()
@@ -59,18 +66,57 @@ internal sealed class UnityRuntimePlacementFactory :
             throw new InvalidOperationException(error);
         }
 
-        if (creator.Loader == null || creator.Loader.Result == null)
+        if (creator.Loader == null)
         {
             throw new InvalidOperationException(
                 "Creator '" + placement.Type + "' has no loaded source object. "
-                + "The Framework creator preload has not completed.");
+                + "Select the creator in the Content Catalog to load its source.");
+        }
+
+        CreatorSourceProbeResult source = CreatorSourceProbe.Inspect(
+            () => creator.Loader.Result,
+            value => value is UnityEngine.Object unityObject && unityObject == null);
+        if (source.State != CreatorSourceProbeState.Ready || source.Source == null)
+        {
+            throw new InvalidOperationException(
+                source.FailureReason
+                ?? "Creator '" + placement.Type + "' has no loaded source object. "
+                    + "Select the creator in the Content Catalog to load its source.");
+        }
+
+        return Create(placement, creator, source.Source);
+    }
+
+    public IRuntimePlacementHandle Create(PlacementRecord placement, object source)
+    {
+        if (placement == null)
+            throw new ArgumentNullException(nameof(placement));
+
+        if (!RuntimeCreatorRegistry.TryGet(placement.Type, out ObjectCreator creator, out string error))
+            throw new InvalidOperationException(error);
+
+        return Create(placement, creator, source);
+    }
+
+    private IRuntimePlacementHandle Create(
+        PlacementRecord placement,
+        ObjectCreator creator,
+        object source)
+    {
+        if (source is not UnityEngine.Object sourceObject || sourceObject == null)
+        {
+            throw new InvalidOperationException(
+                "Creator '" + placement.Type + "' has no loaded source object. "
+                + "Select the creator in the Content Catalog to load its source.");
         }
 
         Transform holder = _holderProvider() ?? throw new InvalidOperationException("Current LevelInitializer object holder is unavailable.");
         GameObject clone = null;
         try
         {
-            clone = UnityEngine.Object.Instantiate(creator.Loader.Result, holder);
+            clone = UnityEngine.Object.Instantiate(sourceObject, holder) as GameObject
+                ?? throw new InvalidOperationException(
+                    "Creator '" + placement.Type + "' source is not a GameObject.");
             UnityRuntimePlacementHandle handle = new(
                 placement.Id,
                 placement.Type,
@@ -107,10 +153,10 @@ internal sealed class UnityRuntimePlacementFactory :
             return false;
         }
 
-        if (!RuntimeCreatorRegistry.TryGet(placement.Type, out ObjectCreator creator, out error))
-        {
-            return false;
-        }
+        ResolveCreatorForFallback(
+            placement.Type,
+            out ObjectCreator creator,
+            out string creatorLookupFailure);
 
         Transform holder = _adoptionPassActive ? _adoptionPassHolder : _holderProvider();
         if (holder == null)
@@ -130,7 +176,8 @@ internal sealed class UnityRuntimePlacementFactory :
             placement.Id,
             placement.Type,
             marker.gameObject,
-            creator);
+            creator,
+            creatorLookupFailure);
         if (!adopted.TryApply(placement, out string applyError))
         {
             error = applyError ?? "Framework projection rejected adoption.";
@@ -167,7 +214,7 @@ internal sealed class UnityRuntimePlacementFactory :
 
             if (!lookup.TryGetValue(marker.PlacementId, out Dictionary<string, Queue<RuntimePlacementMarker>> byType))
             {
-                byType = new Dictionary<string, Queue<RuntimePlacementMarker>>(StringComparer.OrdinalIgnoreCase);
+                byType = FrameworkMarkerRouting.CreateCreatorTypeBuckets<Queue<RuntimePlacementMarker>>();
                 lookup.Add(marker.PlacementId, byType);
             }
 
@@ -195,8 +242,11 @@ internal sealed class UnityRuntimePlacementFactory :
             return false;
         }
 
-        if (!lookup.TryGetValue(placement.Id, out Dictionary<string, Queue<RuntimePlacementMarker>> byType)
-            || !byType.TryGetValue(placement.Type, out Queue<RuntimePlacementMarker> candidates))
+        if (!FrameworkMarkerRouting.TryGetCreatorTypeBuckets(
+                lookup,
+                placement.Id,
+                placement.Type,
+                out Queue<RuntimePlacementMarker> candidates))
         {
             return false;
         }
@@ -208,7 +258,7 @@ internal sealed class UnityRuntimePlacementFactory :
                 || !candidate.transform.IsChildOf(holder)
                 || !string.Equals(candidate.Source, "Framework", StringComparison.OrdinalIgnoreCase)
                 || !string.Equals(candidate.PlacementId, placement.Id, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(candidate.Type, placement.Type, StringComparison.OrdinalIgnoreCase))
+                || !FrameworkMarkerRouting.AreExactCreatorTypes(candidate.Type, placement.Type))
             {
                 continue;
             }
@@ -219,8 +269,9 @@ internal sealed class UnityRuntimePlacementFactory :
 
         if (candidates.Count == 0)
         {
-            byType.Remove(placement.Type);
-            if (byType.Count == 0)
+            if (lookup.TryGetValue(placement.Id, out Dictionary<string, Queue<RuntimePlacementMarker>> byType))
+                byType.Remove(placement.Type);
+            if (byType != null && byType.Count == 0)
             {
                 lookup.Remove(placement.Id);
             }
@@ -269,12 +320,12 @@ internal sealed class UnityRuntimePlacementFactory :
         }
     }
 
-    internal bool TryFindAtScreenPoint(
+    internal bool TryFindAllAtScreenPoint(
         Vector2 screenPoint,
-        out IRuntimePlacementHandle handle,
+        out IList<IRuntimePlacementHandle> handles,
         out string error)
     {
-        handle = null;
+        handles = new IRuntimePlacementHandle[0];
         error = null;
         Transform holder = _holderProvider();
         if (holder == null)
@@ -293,7 +344,7 @@ internal sealed class UnityRuntimePlacementFactory :
         Vector2 cameraPixels = UnityScreenCoordinateMapper.ToCameraPixels(camera, screenPoint);
         Vector3 world = UnityScreenCoordinateMapper.ToWorldPosition(camera, cameraPixels);
         Ray screenRay = camera.ScreenPointToRay(cameraPixels);
-        RuntimePlacementMarker marker = FindMarkerAtScreenPoint(
+        IList<RuntimePlacementMarker> markers = FindMarkersAtScreenPoint(
             holder,
             new Vector2(world.x, world.y),
             screenRay);
@@ -313,24 +364,64 @@ internal sealed class UnityRuntimePlacementFactory :
                 + " pixelRect=" + camera.pixelRect
                 + " rayOrigin=" + screenRay.origin
                 + " rayDirection=" + screenRay.direction
-                + " result=" + (marker == null ? "<none>" : marker.PlacementId));
+                + " result=" + DescribeMarkers(markers));
         }
-        if (marker == null)
+        if (markers.Count == 0)
+            return false;
+
+        List<IRuntimePlacementHandle> found = [];
+        List<string> rejected = [];
+        foreach (RuntimePlacementMarker marker in markers)
         {
+            if (!RuntimeCreatorRegistry.TryGet(marker.Type, out ObjectCreator creator, out string creatorError))
+            {
+                rejected.Add(marker.Type + ": " + creatorError);
+                continue;
+            }
+
+            found.Add(new UnityRuntimePlacementHandle(
+                marker.PlacementId,
+                marker.Type,
+                marker.gameObject,
+                creator));
+        }
+
+        if (found.Count == 0)
+        {
+            error = rejected.Count == 0
+                ? null
+                : "Overlapping editor projections could not resolve their creators: "
+                    + string.Join("; ", rejected.ToArray());
             return false;
         }
 
-        if (!RuntimeCreatorRegistry.TryGet(marker.Type, out ObjectCreator creator, out error))
-        {
-            return false;
-        }
-
-        handle = new UnityRuntimePlacementHandle(
-            marker.PlacementId,
-            marker.Type,
-            marker.gameObject,
-            creator);
+        handles = found;
         return true;
+    }
+
+    private void ResolveCreatorForFallback(
+        string type,
+        out ObjectCreator creator,
+        out string creatorLookupFailure)
+    {
+        if (RuntimeCreatorRegistry.TryGet(type, out creator, out string error))
+        {
+            creatorLookupFailure = null;
+            return;
+        }
+
+        creator = null;
+        creatorLookupFailure =
+            "Creator '" + type + "' could not be resolved; transform-only fallback is active "
+            + "and its creator-specific modifier is unavailable. " + error;
+        try
+        {
+            _creatorLookupFailed?.Invoke(type, creatorLookupFailure);
+        }
+        catch (Exception callbackError)
+        {
+            ModLog.Warn("Creator lookup failure could not update the content catalog: " + callbackError.Message);
+        }
     }
 
     private static void MarkEditorProjection(GameObject obj, PlacementRecord placement)
@@ -341,23 +432,23 @@ internal sealed class UnityRuntimePlacementFactory :
         marker.Source = "EditorMode";
     }
 
-    private static RuntimePlacementMarker FindMarkerAtScreenPoint(
+    private static IList<RuntimePlacementMarker> FindMarkersAtScreenPoint(
         Transform holder,
         Vector2 worldPoint,
         Ray screenRay)
     {
+        List<RuntimePlacementMarker> markers = [];
+        HashSet<string> identities = new(StringComparer.OrdinalIgnoreCase);
         Collider2D[] hits = Physics2D.OverlapPointAll(worldPoint);
         foreach (Collider2D hit in hits)
         {
             RuntimePlacementMarker marker = hit?.GetComponentInParent<RuntimePlacementMarker>();
             if (IsSelectableMarker(marker, holder))
-            {
-                return marker;
-            }
+                AddMarker(markers, identities, marker);
         }
 
-        RuntimePlacementMarker[] markers = holder.GetComponentsInChildren<RuntimePlacementMarker>(true);
-        foreach (RuntimePlacementMarker marker in markers)
+        RuntimePlacementMarker[] candidates = holder.GetComponentsInChildren<RuntimePlacementMarker>(true);
+        foreach (RuntimePlacementMarker marker in candidates)
         {
             if (!IsSelectableMarker(marker, holder))
             {
@@ -381,12 +472,34 @@ internal sealed class UnityRuntimePlacementFactory :
                     && renderer.bounds.IntersectRay(screenRay);
                 if (rayHit)
                 {
-                    return marker;
+                    AddMarker(markers, identities, marker);
+                    break;
                 }
             }
         }
 
-        return null;
+        return markers;
+    }
+
+    private static void AddMarker(
+        List<RuntimePlacementMarker> markers,
+        HashSet<string> identities,
+        RuntimePlacementMarker marker)
+    {
+        string identity = marker.Type + "/" + marker.PlacementId;
+        if (identities.Add(identity))
+            markers.Add(marker);
+    }
+
+    private static string DescribeMarkers(IList<RuntimePlacementMarker> markers)
+    {
+        if (markers == null || markers.Count == 0)
+            return "<none>";
+
+        string[] identities = new string[markers.Count];
+        for (int index = 0; index < markers.Count; index++)
+            identities[index] = markers[index].Type + "/" + markers[index].PlacementId;
+        return string.Join(", ", identities);
     }
 
     private static bool IsSelectableMarker(RuntimePlacementMarker marker, Transform holder)
@@ -405,7 +518,9 @@ internal sealed class UnityRuntimePlacementFactory :
 }
 
 /// <summary>Unity projection for one Editable Overlay Placement.</summary>
-internal sealed class UnityRuntimePlacementHandle : IRuntimePlacementHandle
+internal sealed class UnityRuntimePlacementHandle :
+    IRuntimePlacementHandle,
+    IRuntimePlacementCreatorFallback
 {
     private readonly string _type;
     private readonly ObjectCreator _creator;
@@ -416,15 +531,18 @@ internal sealed class UnityRuntimePlacementHandle : IRuntimePlacementHandle
         string placementId,
         string type,
         GameObject obj,
-        ObjectCreator creator)
+        ObjectCreator creator,
+        string creatorLookupFailure = null)
     {
         PlacementId = placementId;
         _type = type;
         _object = obj;
         _creator = creator;
+        CreatorLookupFailure = creatorLookupFailure;
     }
 
     public string PlacementId { get; }
+    public string CreatorLookupFailure { get; }
     public bool IsOriginal { get { return false; } }
     public bool IsAlive { get { return _object != null; } }
 
@@ -489,16 +607,49 @@ internal static class RuntimeObjectData
 {
     internal static ObjectData Create(PlacementRecord placement)
     {
+        return Create(
+            placement.Type,
+            placement.Id,
+            placement.Transform,
+            placement.Condition,
+            placement.Properties);
+    }
+
+    internal static ObjectData Create(FrameworkObjectData modification)
+    {
+        return Create(
+            modification.Type,
+            modification.Id,
+            PlacementTransform.FromFramework(modification),
+            modification.Condition,
+            modification.Properties,
+            modification.Scene,
+            modification.Path);
+    }
+
+    private static ObjectData Create(
+        string type,
+        string id,
+        PlacementTransform transform,
+        string condition,
+        IEnumerable<string> properties,
+        string scene = null,
+        string path = null)
+    {
         JObject json = new()
         {
-            ["type"] = placement.Type,
-            ["id"] = placement.Id,
-            ["position"] = Vector(placement.Transform.PositionX, placement.Transform.PositionY, placement.Transform.PositionZ),
-            ["rotation"] = Vector(placement.Transform.RotationX, placement.Transform.RotationY, placement.Transform.RotationZ),
-            ["scale"] = Vector(placement.Transform.ScaleX, placement.Transform.ScaleY, placement.Transform.ScaleZ),
-            ["condition"] = placement.Condition,
-            ["properties"] = new JArray(placement.Properties)
+            ["type"] = type,
+            ["id"] = id,
+            ["position"] = Vector(transform.PositionX, transform.PositionY, transform.PositionZ),
+            ["rotation"] = Vector(transform.RotationX, transform.RotationY, transform.RotationZ),
+            ["scale"] = Vector(transform.ScaleX, transform.ScaleY, transform.ScaleZ),
+            ["condition"] = condition,
+            ["properties"] = new JArray(properties)
         };
+        if (scene != null)
+            json["scene"] = scene;
+        if (path != null)
+            json["path"] = path;
         return json.ToObject<ObjectData>();
     }
 
@@ -549,10 +700,8 @@ internal static class RuntimeCreatorRegistry
                 PropertyInfo key = entryType.GetProperty("Key");
                 PropertyInfo value = entryType.GetProperty("Value");
                 if (key == null || value == null
-                    || !string.Equals(key.GetValue(entry, null) as string, type, StringComparison.OrdinalIgnoreCase))
-                {
+                    || !string.Equals(key.GetValue(entry, null) as string, type, StringComparison.Ordinal))
                     continue;
-                }
 
                 creator = value.GetValue(entry, null) as ObjectCreator;
                 if (creator == null)

@@ -1,5 +1,8 @@
+using Blasphemous.EditorMode.Components;
 using Blasphemous.EditorMode.Content;
 using Blasphemous.EditorMode.Diagnostics;
+using Blasphemous.EditorMode.Framework;
+using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -22,6 +25,11 @@ internal interface IRuntimePlacementFactory
     IRuntimePlacementHandle Create(PlacementRecord placement);
 }
 
+internal interface IRuntimePlacementSourceFactory
+{
+    IRuntimePlacementHandle Create(PlacementRecord placement, object source);
+}
+
 /// <summary>Optional runtime condition seam for Framework-compatible placements.</summary>
 internal interface IRuntimePlacementConditionFilter
 {
@@ -37,10 +45,35 @@ internal interface IRuntimePlacementAdopter
         out string error);
 }
 
+internal interface IRuntimePlacementCreatorFallback
+{
+    string CreatorLookupFailure { get; }
+}
+
 internal interface IRuntimePlacementAdoptionPass
 {
     void BeginAdoptionPass();
     void EndAdoptionPass();
+}
+
+/// <summary>One concrete addition hit that may be selected from the active page.</summary>
+internal sealed class PlacementCandidate
+{
+    internal PlacementCandidate(
+        PlacementRecord placement,
+        IRuntimePlacementHandle handle)
+    {
+        Placement = placement ?? throw new ArgumentNullException(nameof(placement));
+        Handle = handle ?? throw new ArgumentNullException(nameof(handle));
+    }
+
+    internal EditorPage Page { get { return EditorPage.Additions; } }
+    internal PlacementRecord Placement { get; }
+    internal IRuntimePlacementHandle Handle { get; }
+    internal string Id { get { return Placement.Id; } }
+    internal string Type { get { return Placement.Type; } }
+    internal string Identity { get { return Placement.Type + "/" + Placement.Id; } }
+    internal string DisplayText { get { return Placement.Type + " / " + Placement.Id; } }
 }
 
 /// <summary>Creates deterministic, non-conflicting IDs for one session.</summary>
@@ -102,6 +135,7 @@ internal sealed class RuntimePlacementManager
     private readonly Dictionary<string, IRuntimePlacementHandle> _projections =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly EditCommandHistory _history = new();
+    private readonly List<PlacementCandidate> _candidates = [];
     private PlacementManagerSnapshot _initialSnapshot;
 
     internal RuntimePlacementManager(
@@ -128,6 +162,101 @@ internal sealed class RuntimePlacementManager
     internal PlacementRecord Selected { get; private set; }
     internal PlacementRecord Clipboard { get; private set; }
     internal EditCommandHistory History { get { return _history; } }
+    internal LevelEditSession Session { get { return _session; } }
+    internal ReadOnlyCollection<PlacementCandidate> Candidates
+    {
+        get { return new ReadOnlyCollection<PlacementCandidate>(_candidates); }
+    }
+
+    internal bool TryPresentCandidates(
+        IEnumerable<IRuntimePlacementHandle> hits,
+        ApplyReport report)
+    {
+        if (report == null)
+            throw new ArgumentNullException(nameof(report));
+
+        Dictionary<string, PlacementCandidate> unique = new(StringComparer.OrdinalIgnoreCase);
+        foreach (IRuntimePlacementHandle handle in hits ?? [])
+        {
+            if (handle == null
+                || handle.IsOriginal
+                || !handle.IsAlive
+                || !_projections.ContainsKey(handle.PlacementId)
+                || !_session.TryGetPlacement(handle.PlacementId, out PlacementRecord placement))
+                continue;
+
+            PlacementCandidate candidate = new(placement, handle);
+            if (!unique.ContainsKey(candidate.Identity))
+                unique.Add(candidate.Identity, candidate);
+        }
+
+        List<PlacementCandidate> ordered = [.. unique.Values];
+        ordered.Sort(CompareCandidates);
+        _candidates.Clear();
+        _candidates.AddRange(ordered);
+
+        if (ordered.Count == 0)
+        {
+            report.WarningKey(
+                ReportCodes.SelectionNoCandidates,
+                EditorPage.Additions.ToString(),
+                "No overlapping Additions candidates were found at the pointer.",
+                LocalizationKeys.ReportMessageNoAdditionsCandidatesAtPointer);
+            return false;
+        }
+
+        if (ordered.Count == 1)
+        {
+            if (!TrySelect(ordered[0].Id, report, out _))
+                return false;
+
+            report.Info(
+                ReportCodes.SelectionCandidateSelected,
+                ordered[0].Identity,
+                "Selected the only Additions candidate.");
+            return true;
+        }
+
+        report.Info(
+            ReportCodes.SelectionCandidatesAvailable,
+            EditorPage.Additions.ToString(),
+            string.Format(
+                "{0} overlapping Additions candidates require a list-row choice.",
+                ordered.Count));
+        return true;
+    }
+
+    internal bool TryChooseCandidate(
+        string identity,
+        ApplyReport report,
+        out PlacementRecord selected)
+    {
+        selected = null;
+        if (report == null)
+            throw new ArgumentNullException(nameof(report));
+
+        foreach (PlacementCandidate candidate in _candidates)
+        {
+            if (!string.Equals(candidate.Identity, identity, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            if (!TrySelect(candidate.Id, report, out selected))
+                return false;
+
+            report.Info(
+                ReportCodes.SelectionCandidateSelected,
+                candidate.Identity,
+                "Selected Additions candidate " + candidate.DisplayText + ".");
+            return true;
+        }
+
+        report.ErrorKey(
+            ReportCodes.SelectionCandidateNotFound,
+            identity ?? "$",
+            "The selected Additions candidate is no longer available.",
+            LocalizationKeys.ReportMessageSelectedAdditionsCandidateGone);
+        return false;
+    }
 
     internal bool TryPlace(
         string type,
@@ -136,7 +265,7 @@ internal sealed class RuntimePlacementManager
         ApplyReport report,
         out PlacementRecord placement)
     {
-        return TryPlace(type, transform, properties, string.Empty, report, out placement);
+        return TryPlace(type, transform, properties, string.Empty, null, report, out placement);
     }
 
     internal bool TryPlace(
@@ -147,7 +276,28 @@ internal sealed class RuntimePlacementManager
         ApplyReport report,
         out PlacementRecord placement)
     {
-        return TryPlaceCore(type, transform, properties, report, "place", condition, true, out placement);
+        return TryPlace(type, transform, properties, condition, null, report, out placement);
+    }
+
+    internal bool TryPlace(
+        string type,
+        PlacementTransform transform,
+        IEnumerable<string> properties,
+        string condition,
+        object source,
+        ApplyReport report,
+        out PlacementRecord placement)
+    {
+        return TryPlaceCore(
+            type,
+            transform,
+            properties,
+            report,
+            "place",
+            condition,
+            source,
+            true,
+            out placement);
     }
 
     private bool TryPlaceCore(
@@ -157,6 +307,7 @@ internal sealed class RuntimePlacementManager
         ApplyReport report,
         string commandName,
         string condition,
+        object source,
         bool validatePropertySchema,
         out PlacementRecord placement)
     {
@@ -164,7 +315,7 @@ internal sealed class RuntimePlacementManager
         placement = null;
         if (!_catalog.TryGet(type, out CreatorMetadata creator))
         {
-            report.Error(ReportCodes.CreatorUnsupported, type, "Creator is unavailable or unsupported.");
+            report.ErrorKey(ReportCodes.CreatorUnsupported, type, "Creator is unavailable or unsupported.", LocalizationKeys.ReportMessageCreatorUnavailableUnsupported);
             return false;
         }
 
@@ -175,7 +326,7 @@ internal sealed class RuntimePlacementManager
                 id,
                 creator.Type,
                 transform,
-                properties,
+                LevelFrameworkProperties.Normalize(properties),
                 PlacementOwnership.EditableOverlayPlacement,
                 false,
                 condition);
@@ -189,6 +340,7 @@ internal sealed class RuntimePlacementManager
 
         bool placementValid = validatePropertySchema
             ? PlacementValidation.Validate(placement, creator, report)
+                && PlacementValidation.ValidateProperties(placement, creator, report)
             : PlacementValidation.ValidateTransform(placement.Transform, creator, id, report);
         if (!placementValid)
         {
@@ -204,11 +356,13 @@ internal sealed class RuntimePlacementManager
         if (_factory is IRuntimePlacementConditionFilter conditionFilter
             && !conditionFilter.ShouldProject(placement, out string conditionReason))
         {
-            report.Warning(
+            report.WarningFallbackKey(
                 ReportCodes.ConditionUnmet,
                 id,
-                conditionReason ?? "Placement condition is not active in the current runtime.",
-                true);
+                "Placement condition is not active in the current runtime.",
+                true,
+                LocalizationKeys.ReportMessageConditionNotActiveRuntime,
+                conditionReason);
             placement = null;
             return false;
         }
@@ -216,7 +370,25 @@ internal sealed class RuntimePlacementManager
         IRuntimePlacementHandle handle;
         try
         {
-            handle = _factory.Create(placement);
+            if (source != null)
+            {
+                if (_factory is not IRuntimePlacementSourceFactory sourceFactory)
+                {
+                    report.ErrorKey(
+                        ReportCodes.RuntimeCreateFailed,
+                        id,
+                        "Runtime factory does not support the loaded creator source.",
+                        LocalizationKeys.ReportMessageRuntimeFactorySourceUnsupported);
+                    placement = null;
+                    return false;
+                }
+
+                handle = sourceFactory.Create(placement, source);
+            }
+            else
+            {
+                handle = _factory.Create(placement);
+            }
         }
         catch (Exception exception)
         {
@@ -234,7 +406,7 @@ internal sealed class RuntimePlacementManager
             {
                 handle.TryDestroy(out _);
             }
-            report.Error(ReportCodes.OwnershipRejected, id, "Runtime factory did not return an Editable Overlay Placement projection.");
+            report.ErrorKey(ReportCodes.OwnershipRejected, id, "Runtime factory did not return an Editable Overlay Placement projection.", LocalizationKeys.ReportMessageRuntimeFactoryNoEditableProjection);
             placement = null;
             return false;
         }
@@ -262,7 +434,7 @@ internal sealed class RuntimePlacementManager
             || !handle.IsAlive
             || !_session.TryGetPlacement(id, out placement))
         {
-            report.Error(ReportCodes.OwnershipRejected, id, "Only live Editable Overlay Placement projections are selectable.");
+            report.ErrorKey(ReportCodes.OwnershipRejected, id, "Only live Editable Overlay Placement projections are selectable.", LocalizationKeys.ReportMessageOnlyLiveProjectionsSelectable);
             placement = null;
             return false;
         }
@@ -279,7 +451,11 @@ internal sealed class RuntimePlacementManager
         placement = null;
         if (handle == null || handle.IsOriginal)
         {
-            report.Error(ReportCodes.OwnershipRejected, "$", "Original game objects are read-only and cannot be selected.");
+            report.ErrorKey(
+                ReportCodes.OwnershipRejected,
+                "$",
+                "Original game objects are selected and edited through the Original Objects page.",
+                LocalizationKeys.ReportMessageOriginalViaOriginalPage);
             return false;
         }
 
@@ -292,10 +468,11 @@ internal sealed class RuntimePlacementManager
             || placement.Ownership != PlacementOwnership.EditableOverlayPlacement
             || !_session.TryGetPlacement(placement.Id, out PlacementRecord sessionPlacement))
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.OwnershipRejected,
                 placement == null ? "$" : placement.Id,
-                "Only Editable Overlay Placements from the current session can be projected.");
+                "Only Editable Overlay Placements from the current session can be projected.",
+                LocalizationKeys.ReportMessageOnlyCurrentSessionPlacementsProjected);
             return false;
         }
 
@@ -309,10 +486,12 @@ internal sealed class RuntimePlacementManager
             {
                 if (!inactiveHandle.TryDestroy(out string destroyError))
                 {
-                    report.Error(
+                    report.ErrorFallbackKey(
                         ReportCodes.RuntimeClearFailed,
                         placement.Id,
-                        destroyError ?? "Inactive projection rejected cleanup.");
+                        "Inactive projection rejected cleanup.",
+                        LocalizationKeys.ReportMessageInactiveProjectionCleanupRejected,
+                        destroyError);
                     return false;
                 }
             }
@@ -321,11 +500,13 @@ internal sealed class RuntimePlacementManager
             {
                 Selected = null;
             }
-            report.Warning(
+            report.WarningFallbackKey(
                 ReportCodes.ConditionUnmet,
                 placement.Id,
-                conditionReason ?? "Placement condition is not active in the current runtime.",
-                true);
+                "Placement condition is not active in the current runtime.",
+                true,
+                LocalizationKeys.ReportMessageConditionNotActiveRuntime,
+                conditionReason);
             return true;
         }
 
@@ -333,13 +514,18 @@ internal sealed class RuntimePlacementManager
         {
             if (existing == null || existing.IsOriginal || !existing.IsAlive)
             {
-                report.Error(ReportCodes.RuntimeCreateFailed, placement.Id, "Existing runtime projection is not live.");
+                report.ErrorKey(ReportCodes.RuntimeCreateFailed, placement.Id, "Existing runtime projection is not live.", LocalizationKeys.ReportMessageExistingProjectionNotLive);
                 return false;
             }
 
             if (!existing.TryApply(sessionPlacement, out string existingError))
             {
-                report.Error(ReportCodes.RuntimeApplyFailed, placement.Id, existingError ?? "Projection rejected reconciliation.");
+                report.ErrorFallbackKey(
+                    ReportCodes.RuntimeApplyFailed,
+                    placement.Id,
+                    "Projection rejected reconciliation.",
+                    LocalizationKeys.ReportMessageProjectionRejectedReconciliation,
+                    existingError);
                 return false;
             }
 
@@ -361,13 +547,15 @@ internal sealed class RuntimePlacementManager
                     {
                         handle.TryDestroy(out _);
                     }
-                    report.Error(
+                    report.ErrorKey(
                         ReportCodes.OwnershipRejected,
                         placement.Id,
-                        "Runtime adopter returned an invalid reconciliation projection.");
+                        "Runtime adopter returned an invalid reconciliation projection.",
+                        LocalizationKeys.ReportMessageAdopterInvalidReconciliation);
                     return false;
                 }
 
+                ReportCreatorLookupFallback(handle, report);
                 _projections.Add(placement.Id, handle);
                 report.Applied();
                 return true;
@@ -399,13 +587,28 @@ internal sealed class RuntimePlacementManager
             {
                 handle.TryDestroy(out _);
             }
-            report.Error(ReportCodes.OwnershipRejected, placement.Id, "Runtime factory returned an invalid reconciliation projection.");
+            report.ErrorKey(ReportCodes.OwnershipRejected, placement.Id, "Runtime factory returned an invalid reconciliation projection.", LocalizationKeys.ReportMessageFactoryInvalidReconciliation);
             return false;
         }
 
         _projections.Add(placement.Id, handle);
         report.Applied();
         return true;
+    }
+
+    internal static void ReportCreatorLookupFallback(
+        IRuntimePlacementHandle handle,
+        ApplyReport report)
+    {
+        if (report == null
+            || handle is not IRuntimePlacementCreatorFallback fallback
+            || string.IsNullOrEmpty(fallback.CreatorLookupFailure))
+            return;
+
+        report.Warning(
+            ReportCodes.CreatorUnsupported,
+            handle.PlacementId,
+            fallback.CreatorLookupFailure);
     }
 
     internal bool TryCopy(string id, ApplyReport report, out PlacementRecord copied)
@@ -447,7 +650,7 @@ internal sealed class RuntimePlacementManager
         pasted = null;
         if (Clipboard == null)
         {
-            report.Error(ReportCodes.ClipboardEmpty, "$", "The editor cursor has no Placement.");
+            report.ErrorKey(ReportCodes.ClipboardEmpty, "$", "The editor cursor has no Placement.", LocalizationKeys.ReportMessageCursorNoPlacement);
             return false;
         }
 
@@ -458,6 +661,7 @@ internal sealed class RuntimePlacementManager
             report,
             "paste",
             Clipboard.Condition,
+            null,
             false,
             out pasted);
     }
@@ -497,7 +701,12 @@ internal sealed class RuntimePlacementManager
             {
                 if (!handle.TryDestroy(out string error))
                 {
-                    report.Error(ReportCodes.RuntimeClearFailed, id, error ?? "Runtime projection rejected cleanup.");
+                    report.ErrorFallbackKey(
+                        ReportCodes.RuntimeClearFailed,
+                        id,
+                        "Runtime projection rejected cleanup.",
+                        LocalizationKeys.ReportMessageProjectionRejectedCleanup,
+                        error);
                     success = false;
                     continue;
                 }
@@ -509,6 +718,7 @@ internal sealed class RuntimePlacementManager
         if (success)
         {
             Selected = null;
+            _candidates.Clear();
         }
         return success;
     }
@@ -527,7 +737,7 @@ internal sealed class RuntimePlacementManager
         }
         if (current.IsLocked)
         {
-            report.Error(ReportCodes.PlacementLocked, id, "Locked placement cannot be moved.");
+            report.ErrorKey(ReportCodes.PlacementLocked, id, "Locked placement cannot be moved.", LocalizationKeys.ReportMessageLockedPlacementCannotMove);
             return false;
         }
         if (!PlacementValidation.ValidateTransform(transform, creator, id, report))
@@ -536,16 +746,18 @@ internal sealed class RuntimePlacementManager
         }
 
         PlacementRecord changed = current.WithTransform(transform);
-        if (!handle.TryApply(changed, out string error))
+        if (!TryCommitAndApplyPlacement(
+            before,
+            current,
+            changed,
+            id,
+            handle,
+            "Runtime projection rejected the transform.",
+            LocalizationKeys.ReportMessageRuntimeProjectionRejectedTransform,
+            "Runtime projection threw ",
+            LocalizationKeys.ReportMessageRuntimeProjectionThrew,
+            report))
         {
-            RestoreRuntime(handle, current, report);
-            report.Error(ReportCodes.RuntimeApplyFailed, id, error ?? "Runtime projection rejected the transform.");
-            return false;
-        }
-
-        if (!_session.TryReplacePlacement(changed, report))
-        {
-            RestoreRuntime(handle, current, report);
             return false;
         }
 
@@ -570,13 +782,13 @@ internal sealed class RuntimePlacementManager
         }
         if (current.IsLocked)
         {
-            report.Error(ReportCodes.PlacementLocked, id, "Locked placement cannot be edited.");
+            report.ErrorKey(ReportCodes.PlacementLocked, id, "Locked placement cannot be edited.", LocalizationKeys.ReportMessageLockedPlacementCannotEdit);
             return false;
         }
 
         if (!creator.TryGetProperty(key, out CreatorPropertyDefinition definition))
         {
-            report.Error(ReportCodes.PropertyUnsupported, id, "Property key '" + key + "' is not supported.");
+            report.ErrorKey(ReportCodes.PropertyUnsupported, id, "Property key '" + key + "' is not supported.", LocalizationKeys.ReportMessagePropertyKeyUnsupported, key);
             return false;
         }
 
@@ -606,16 +818,18 @@ internal sealed class RuntimePlacementManager
         }
 
         PlacementRecord changed = current.WithProperties(properties);
-        if (!handle.TryApply(changed, out error))
+        if (!TryCommitAndApplyPlacement(
+            before,
+            current,
+            changed,
+            id,
+            handle,
+            "Runtime projection rejected the property.",
+            LocalizationKeys.ReportMessageRuntimeProjectionRejectedProperty,
+            "Runtime projection threw ",
+            LocalizationKeys.ReportMessageRuntimeProjectionThrew,
+            report))
         {
-            RestoreRuntime(handle, current, report);
-            report.Error(ReportCodes.RuntimeApplyFailed, id, error ?? "Runtime projection rejected the property.");
-            return false;
-        }
-
-        if (!_session.TryReplacePlacement(changed, report))
-        {
-            RestoreRuntime(handle, current, report);
             return false;
         }
 
@@ -638,7 +852,7 @@ internal sealed class RuntimePlacementManager
         }
         if (current.IsLocked)
         {
-            report.Error(ReportCodes.PlacementLocked, id, "Locked placement cannot be edited.");
+            report.ErrorKey(ReportCodes.PlacementLocked, id, "Locked placement cannot be edited.", LocalizationKeys.ReportMessageLockedPlacementCannotEdit);
             return false;
         }
         if (!ValidateCommittedProperties(current, report))
@@ -646,43 +860,26 @@ internal sealed class RuntimePlacementManager
             return false;
         }
 
-        List<string> properties = NormalizeRawProperties(rawText);
-        if (PropertiesEqual(current.Properties, properties))
+        List<string> properties = RawPropertiesText.Normalize(rawText);
+        if (RawPropertiesText.SequenceEqual(current.Properties, properties))
         {
             report.Applied();
             return true;
         }
 
         PlacementRecord changed = current.WithProperties(properties);
-        bool applied;
-        string error;
-        try
+        if (!TryCommitAndApplyPlacement(
+            before,
+            current,
+            changed,
+            id,
+            handle,
+            "Runtime projection rejected the properties.",
+            LocalizationKeys.ReportMessageRuntimeProjectionRejectedProperties,
+            "Runtime modifier threw ",
+            LocalizationKeys.ReportMessageRuntimeModifierThrew,
+            report))
         {
-            applied = handle.TryApply(changed, out error);
-        }
-        catch (Exception exception)
-        {
-            RestoreRuntime(handle, current, report);
-            report.Error(
-                ReportCodes.RuntimeApplyFailed,
-                id,
-                "Runtime modifier threw " + exception.GetType().Name + ": " + exception.Message);
-            return false;
-        }
-
-        if (!applied)
-        {
-            RestoreRuntime(handle, current, report);
-            report.Error(
-                ReportCodes.RuntimeApplyFailed,
-                id,
-                error ?? "Runtime projection rejected the properties.");
-            return false;
-        }
-
-        if (!_session.TryReplacePlacement(changed, report))
-        {
-            RestoreRuntime(handle, current, report);
             return false;
         }
 
@@ -700,18 +897,32 @@ internal sealed class RuntimePlacementManager
             || handle.IsOriginal
             || !_session.TryGetPlacement(id, out PlacementRecord current))
         {
-            report.Error(ReportCodes.OwnershipRejected, id, "Only Editable Overlay Placements can be removed.");
+            report.ErrorKey(ReportCodes.OwnershipRejected, id, "Only Editable Overlay Placements can be removed.", LocalizationKeys.ReportMessageOnlyEditablePlacementsRemovable);
             return false;
         }
         if (current.IsLocked)
         {
-            report.Error(ReportCodes.PlacementLocked, id, "Locked placement cannot be removed.");
+            report.ErrorKey(ReportCodes.PlacementLocked, id, "Locked placement cannot be removed.", LocalizationKeys.ReportMessageLockedPlacementCannotRemove);
+            return false;
+        }
+        if (_catalog.RegistryUnavailable)
+        {
+            report.ErrorKey(
+                ReportCodes.CreatorRegistryUnavailable,
+                id,
+                "Placements cannot be removed while the Level Framework creator registry is unavailable; undo would require recreating the removed object.",
+                LocalizationKeys.ReportMessageRegistryUnavailableCannotRemove);
             return false;
         }
 
         if (!handle.TryDestroy(out string error))
         {
-            report.Error(ReportCodes.RuntimeRemoveFailed, id, error ?? "Runtime projection rejected removal.");
+            report.ErrorFallbackKey(
+                ReportCodes.RuntimeRemoveFailed,
+                id,
+                "Runtime projection rejected removal.",
+                LocalizationKeys.ReportMessageProjectionRejectedRemoval,
+                error);
             return false;
         }
 
@@ -721,6 +932,8 @@ internal sealed class RuntimePlacementManager
         }
 
         _projections.Remove(id);
+        _candidates.RemoveAll(candidate =>
+            string.Equals(candidate.Id, id, StringComparison.OrdinalIgnoreCase));
         if (Selected != null && string.Equals(Selected.Id, id, StringComparison.OrdinalIgnoreCase))
         {
             Selected = null;
@@ -738,6 +951,19 @@ internal sealed class RuntimePlacementManager
     internal bool TryRedo(ApplyReport report)
     {
         return _history.Redo(report);
+    }
+
+    /// <summary>
+    /// Moves the Additions history cursor to <paramref name="index"/> as one operation that
+    /// reports through one <paramref name="report"/>. A failing step stops the jump at the
+    /// last successful step, leaves the recorded steps intact, and reports the failure.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="index"/> is outside the recorded steps.
+    /// </exception>
+    internal bool TryJumpTo(int index, ApplyReport report)
+    {
+        return _history.TryJumpTo(index, report);
     }
 
     internal bool TryReset(ApplyReport report)
@@ -793,11 +1019,13 @@ internal sealed class RuntimePlacementManager
             if (_factory is IRuntimePlacementConditionFilter conditionFilter
                 && !conditionFilter.ShouldProject(target.Value, out string conditionReason))
             {
-                report.Warning(
+                report.WarningFallbackKey(
                     ReportCodes.ConditionUnmet,
                     target.Key,
-                    conditionReason ?? "Placement condition is not active in the current runtime.",
-                    true);
+                    "Placement condition is not active in the current runtime.",
+                    true,
+                    LocalizationKeys.ReportMessageConditionNotActiveRuntime,
+                    conditionReason);
                 continue;
             }
 
@@ -818,14 +1046,19 @@ internal sealed class RuntimePlacementManager
             {
                 if (!_session.TryGetPlacement(target.Key, out PlacementRecord previous))
                 {
-                    report.Error(ReportCodes.HistoryRestoreFailed, target.Key, "Projection has no session Placement.");
+                    report.ErrorKey(ReportCodes.HistoryRestoreFailed, target.Key, "Projection has no session Placement.", LocalizationKeys.ReportMessageProjectionNoSessionPlacement);
                     Rollback(applied, created, destroyed, report);
                     return false;
                 }
 
                 if (!handle.TryApply(target.Value, out string error))
                 {
-                    report.Error(ReportCodes.HistoryRestoreFailed, target.Key, error ?? "Runtime projection rejected history restore.");
+                    report.ErrorFallbackKey(
+                        ReportCodes.HistoryRestoreFailed,
+                        target.Key,
+                        "Runtime projection rejected history restore.",
+                        LocalizationKeys.ReportMessageProjectionRejectedHistoryRestore,
+                        error);
                     Rollback(applied, created, destroyed, report);
                     return false;
                 }
@@ -854,14 +1087,16 @@ internal sealed class RuntimePlacementManager
                 {
                     if (!handle.TryDestroy(out string cleanupError))
                     {
-                        report.Error(
+                        report.ErrorFallbackKey(
                             ReportCodes.HistoryRollbackFailed,
                             target.Key,
-                            cleanupError ?? "Invalid runtime projection could not be removed.");
+                            "Invalid runtime projection could not be removed.",
+                            LocalizationKeys.ReportMessageInvalidProjectionNotRemoved,
+                            cleanupError);
                     }
                 }
 
-                report.Error(ReportCodes.HistoryRestoreFailed, target.Key, "Runtime factory returned an invalid projection.");
+                report.ErrorKey(ReportCodes.HistoryRestoreFailed, target.Key, "Runtime factory returned an invalid projection.", LocalizationKeys.ReportMessageFactoryInvalidProjection);
                 Rollback(applied, created, destroyed, report);
                 return false;
             }
@@ -884,7 +1119,7 @@ internal sealed class RuntimePlacementManager
 
             if (!_session.TryGetPlacement(id, out PlacementRecord previous))
             {
-                report.Error(ReportCodes.HistoryRestoreFailed, id, "Projection has no session Placement.");
+                report.ErrorKey(ReportCodes.HistoryRestoreFailed, id, "Projection has no session Placement.", LocalizationKeys.ReportMessageProjectionNoSessionPlacement);
                 Rollback(applied, created, destroyed, report);
                 return false;
             }
@@ -903,7 +1138,12 @@ internal sealed class RuntimePlacementManager
 
             if (!destroySucceeded)
             {
-                report.Error(ReportCodes.HistoryRestoreFailed, id, error ?? "Runtime projection rejected removal.");
+                report.ErrorFallbackKey(
+                    ReportCodes.HistoryRestoreFailed,
+                    id,
+                    "Runtime projection rejected removal.",
+                    LocalizationKeys.ReportMessageProjectionRejectedRemoval,
+                    error);
                 if (!handle.IsAlive)
                 {
                     destroyed.Add(new KeyValuePair<string, PlacementRecord>(id, previous));
@@ -927,6 +1167,8 @@ internal sealed class RuntimePlacementManager
             _projections[createdProjection.Key] = createdProjection.Value;
 
         Clipboard = snapshot.Clipboard;
+        _candidates.RemoveAll(candidate =>
+            !snapshot.Projections.ContainsKey(candidate.Id));
         Selected = null;
         if (snapshot.SelectedId != null)
         {
@@ -951,10 +1193,12 @@ internal sealed class RuntimePlacementManager
             {
                 if (!change.Key.TryApply(change.Value, out string error))
                 {
-                    report.Error(
+                    report.ErrorFallbackKey(
                         ReportCodes.HistoryRollbackFailed,
                         change.Value.Id,
-                        error ?? "Runtime projection could not be restored.");
+                        "Runtime projection could not be restored.",
+                        LocalizationKeys.ReportMessageProjectionNotRestored,
+                        error);
                 }
             }
             catch (Exception exception)
@@ -969,10 +1213,12 @@ internal sealed class RuntimePlacementManager
             {
                 if (!projection.Value.TryDestroy(out string error))
                 {
-                    report.Error(
+                    report.ErrorFallbackKey(
                         ReportCodes.HistoryRollbackFailed,
                         projection.Key,
-                        error ?? "Created runtime projection could not be removed.");
+                        "Created runtime projection could not be removed.",
+                        LocalizationKeys.ReportMessageCreatedProjectionNotRemoved,
+                        error);
                 }
             }
             catch (Exception exception)
@@ -1006,10 +1252,12 @@ internal sealed class RuntimePlacementManager
                     {
                         if (!handle.TryDestroy(out string cleanupError))
                         {
-                            report.Error(
+                            report.ErrorFallbackKey(
                                 ReportCodes.HistoryRollbackFailed,
                                 projection.Key,
-                                cleanupError ?? "Invalid restored projection could not be removed.");
+                                "Invalid restored projection could not be removed.",
+                                LocalizationKeys.ReportMessageInvalidRestoredProjectionNotRemoved,
+                                cleanupError);
                         }
                     }
                     catch (Exception exception)
@@ -1019,15 +1267,83 @@ internal sealed class RuntimePlacementManager
                 }
 
                 _projections.Remove(projection.Key);
-                report.Error(
+                report.ErrorKey(
                     ReportCodes.HistoryRollbackFailed,
                     projection.Key,
-                    "Previously destroyed runtime projection could not be restored.");
+                    "Previously destroyed runtime projection could not be restored.",
+                    LocalizationKeys.ReportMessagePreviouslyDestroyedProjectionUnrestorable);
                 continue;
             }
 
             _projections[projection.Key] = handle;
         }
+    }
+
+    private bool TryCommitAndApplyPlacement(
+        PlacementManagerSnapshot before,
+        PlacementRecord current,
+        PlacementRecord changed,
+        string location,
+        IRuntimePlacementHandle handle,
+        string rejectionMessage,
+        string rejectionMessageKey,
+        string exceptionMessagePrefix,
+        string exceptionMessageKey,
+        ApplyReport report)
+    {
+        if (!_session.TryReplacePlacement(changed, report))
+            return false;
+
+        bool applied;
+        string error;
+        try
+        {
+            applied = handle.TryApply(changed, out error);
+        }
+        catch (Exception exception)
+        {
+            RestoreFailedPlacementMutation(before, current, handle, report);
+            report.ErrorKey(
+                ReportCodes.RuntimeApplyFailed,
+                location,
+                exceptionMessagePrefix + exception.GetType().Name + ": " + exception.Message,
+                exceptionMessageKey,
+                exception.GetType().Name,
+                exception.Message);
+            return false;
+        }
+
+        if (!applied)
+        {
+            RestoreFailedPlacementMutation(before, current, handle, report);
+            report.ErrorFallbackKey(
+                ReportCodes.RuntimeApplyFailed,
+                location,
+                rejectionMessage,
+                rejectionMessageKey,
+                error);
+            return false;
+        }
+
+        return true;
+    }
+
+    private void RestoreFailedPlacementMutation(
+        PlacementManagerSnapshot before,
+        PlacementRecord current,
+        IRuntimePlacementHandle handle,
+        ApplyReport report)
+    {
+        _session.RestorePlacements(before.Placements, before.State, report);
+        _session.SetState(before.State, report);
+        Selected = null;
+        if (before.SelectedId != null
+            && _session.TryGetPlacement(before.SelectedId, out PlacementRecord selected))
+        {
+            Selected = selected;
+        }
+
+        RestoreRuntime(handle, current, report);
     }
 
     private static void RestoreRuntime(
@@ -1042,17 +1358,22 @@ internal sealed class RuntimePlacementManager
                 return;
             }
 
-            report.Error(
+            report.ErrorFallbackKey(
                 ReportCodes.RuntimeRollbackFailed,
                 placement.Id,
-                error ?? "Runtime projection could not be restored.");
+                "Runtime projection could not be restored.",
+                LocalizationKeys.ReportMessageProjectionNotRestored,
+                error);
         }
         catch (Exception exception)
         {
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.RuntimeRollbackFailed,
                 placement.Id,
-                "Runtime rollback threw " + exception.GetType().Name + ": " + exception.Message);
+                "Runtime rollback threw " + exception.GetType().Name + ": " + exception.Message,
+                LocalizationKeys.ReportMessageRuntimeRollbackThrew,
+                exception.GetType().Name,
+                exception.Message);
         }
     }
 
@@ -1087,10 +1408,11 @@ internal sealed class RuntimePlacementManager
                 continue;
             }
 
-            report.Error(
+            report.ErrorKey(
                 ReportCodes.PropertyInvalid,
                 "additions[" + placement.Id + "].properties[" + index + "]",
-                "Committed property contains an embedded CR or LF and cannot be replaced as raw text.");
+                "Committed property contains an embedded CR or LF and cannot be replaced as raw text.",
+                LocalizationKeys.ReportMessageCommittedPropertyEmbeddedCrLfRaw);
             valid = false;
         }
 
@@ -1175,9 +1497,26 @@ internal sealed class RuntimePlacementManager
 
     private IEnumerable<string> AllIds()
     {
+        foreach (string id in _session.IssuedIds())
+            yield return id;
         foreach (PlacementRecord placement in _session.Placements)
             yield return placement.Id;
         foreach (string id in _projections.Keys)
             yield return id;
+        foreach (FrameworkObjectData modification in _session.Modifications)
+        {
+            if (modification != null && !string.IsNullOrEmpty(modification.Id))
+                yield return modification.Id;
+        }
+        foreach (FrameworkObjectData addition in _session.ImportedDocument.Additions)
+            yield return addition.Id;
+    }
+
+    private static int CompareCandidates(PlacementCandidate left, PlacementCandidate right)
+    {
+        int type = StringComparer.Ordinal.Compare(left.Type, right.Type);
+        return type != 0
+            ? type
+            : StringComparer.Ordinal.Compare(left.Id, right.Id);
     }
 }

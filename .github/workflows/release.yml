@@ -125,6 +125,8 @@ jobs:
         $packageDestinationPattern = '^\$\(PackageStagingFolder\)(?:[/\\]|$)'
         $packageRootPattern = '^\$\(PackageStagingFolder\)[\\/]?$'
         $publishRootPattern = '^\$\(PublishFolder\)[\\/]?$'
+        $publishPackagePathPattern = '^\$\(PublishFolder\)[\\/]\$\(TargetName\)(?:[\\/]|$)'
+        $publishPackageRootPattern = '^\$\(PublishFolder\)[\\/]\$\(TargetName\)[\\/]?$'
         $zipDestinationPattern = '^\$\(PublishFolder\)[\\/]\$\(TargetName\)\.zip$'
         $gamePathPattern = '(?i)\$\(DevFolder\)|steamapps|(?:^|[\\/])Blasphemous(?:[\\/]|$)'
         $deploymentCopies = 0
@@ -150,6 +152,10 @@ jobs:
             (Test-PropertyDefinitions $buildXml 'RepositoryRoot' '\$\(MSBuildProjectDirectory\)\\\.\.' '(?i)\$\(DevFolder\)|steamapps') -and
             (Test-PropertyDefinitions $buildXml 'PackageStagingFolder' '^\$\(IntermediateOutputPath\)package[\\/]$') -and
             (Test-PropertyDefinitions $buildXml 'PublishFolder' '^\$\(RepositoryRoot\)[\\/]publish$')
+          # TargetName now placeholder-expands into a removal path, so it needs its own validation.
+          # The character set is the one the release flow already uses; the lookahead additionally
+          # rejects all-dot values such as '..', which would widen the removal beyond the package root.
+          $safeTargetName = Test-PropertyDefinitions $buildXml 'TargetName' '^(?=.*[A-Za-z0-9_-])[A-Za-z0-9._-]+$'
           $safeGeneratedFile = Test-PropertyDefinitions $buildXml 'GeneratedFilePath' '^\$\(IntermediateOutputPath\)'
 
           $operations = @($buildXml.SelectNodes('//*') | Where-Object {
@@ -170,6 +176,8 @@ jobs:
                     $safe = $condition -ceq $devCopyCondition
                   } elseif ($destination -match $packageDestinationPattern) {
                     $safe = [string]::IsNullOrWhiteSpace($condition) -and $safePackagePaths
+                  } elseif ($destination -match $publishPackagePathPattern) {
+                    $safe = [string]::IsNullOrWhiteSpace($condition) -and $safePackagePaths -and $safeTargetName
                   }
                 }
                 if ($safe -and $destination -match $devDestinationPattern) {
@@ -177,10 +185,12 @@ jobs:
                 }
               }
               'removedir' {
+                $directories = Get-BuildAttribute $operation 'Directories'
                 $safe =
                   [string]::IsNullOrWhiteSpace($condition) -and
                   $safePackagePaths -and
-                  (Get-BuildAttribute $operation 'Directories') -match $packageRootPattern
+                  ($directories -match $packageRootPattern -or
+                    ($safeTargetName -and $directories -match $publishPackageRootPattern))
               }
               'makedir' {
                 $directories = @((Get-BuildAttribute $operation 'Directories').Split(';') |
@@ -200,10 +210,12 @@ jobs:
                   (Get-BuildAttribute $operation 'File') -ceq '$(GeneratedFilePath)'
               }
               'zipdirectory' {
+                $source = Get-BuildAttribute $operation 'SourceDirectory'
                 $safe =
                   [string]::IsNullOrWhiteSpace($condition) -and
                   $safePackagePaths -and
-                  (Get-BuildAttribute $operation 'SourceDirectory') -match $packageRootPattern -and
+                  ($source -match $packageRootPattern -or
+                    ($safeTargetName -and $source -match $publishPackageRootPattern)) -and
                   (Get-BuildAttribute $operation 'DestinationFile') -match $zipDestinationPattern
               }
             }
@@ -315,8 +327,10 @@ jobs:
 
         $resourceRoot = Join-Path $PWD 'resources'
         $expectedDeploymentEntries = @('plugins/EditorMode.dll') + @(
-          Get-ChildItem -LiteralPath (Join-Path $resourceRoot 'data') -File -Recurse |
-            ForEach-Object { [IO.Path]::GetRelativePath($resourceRoot, $_.FullName).Replace('\', '/') }
+          foreach ($resourceFolder in @('data', 'localization')) {
+            Get-ChildItem -LiteralPath (Join-Path $resourceRoot $resourceFolder) -File -Recurse |
+              ForEach-Object { [IO.Path]::GetRelativePath($resourceRoot, $_.FullName).Replace('\', '/') }
+          }
         )
         $actualDeploymentEntries = @(
           Get-ChildItem -LiteralPath $deployProbe -File -Recurse |
@@ -404,8 +418,10 @@ jobs:
         }
 
         $expectedEntries = @('plugins/EditorMode.dll') + @(
-          Get-ChildItem -LiteralPath (Join-Path $resourceRoot 'data') -File -Recurse |
-            ForEach-Object { [IO.Path]::GetRelativePath($resourceRoot, $_.FullName).Replace('\', '/') }
+          foreach ($resourceFolder in @('data', 'localization')) {
+            Get-ChildItem -LiteralPath (Join-Path $resourceRoot $resourceFolder) -File -Recurse |
+              ForEach-Object { [IO.Path]::GetRelativePath($resourceRoot, $_.FullName).Replace('\', '/') }
+          }
         )
         $zipArchive = [IO.Compression.ZipFile]::OpenRead($zipPath)
         try {

@@ -36,4 +36,12 @@ internal static class BaseModifier_MarkFrameworkAddition_Patch
         marker.Type = data.type;
         marker.Source = "Framework";
     }
+
+    internal static bool IsFrameworkAddition(ObjectData data)
+    {
+        return data != null
+            && string.IsNullOrEmpty(data.scene)
+            && string.IsNullOrEmpty(data.path)
+            && !string.IsNullOrEmpty(data.id);
+    }
 }
