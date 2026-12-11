@@ -108,7 +108,7 @@ Validate links and anchors in the README, the other root Markdown pages, and eve
 powershell -ExecutionPolicy Bypass -File tools/verify-docs.ps1
 ```
 
-The default mode skips the media checks and reports them as `SKIP` lines. Pass `-IncludeMedia` for the strict check, which also requires the media assets under `docs/readme/` and rejects unresolved media placeholder comments. Until those assets land, the strict mode reports the missing files and the unresolved README placeholder. The script is read-only: it never writes to the repository.
+The default mode skips the media checks and reports them as `SKIP` lines. Pass `-IncludeMedia` for the strict check, which also requires the media assets under `docs/readme/` and rejects unresolved media placeholder comments. Until those assets land, strict mode reports the seven missing required files and the embeds that point at them. The script is read-only: it never writes to the repository; machine-local `*.local.md` overlays are not scanned.
 
 | Exit code | Meaning |
 | --- | --- |
@@ -142,4 +142,4 @@ Verified on 2026-12-11 (Asia/Shanghai) on Windows 11 Home 26H2 (`10.0.26300`) wi
 | `dotnet format style Blasphemous.EditorMode.sln --no-restore --severity warn --verify-no-changes` | Exit `0`. |
 | Package inspection of `publish/EditorMode/` and `publish/EditorMode.zip` | Three files: `plugins/EditorMode.dll`, `data/Editor Mode/cursor.png`, `localization/Editor Mode.txt`. |
 | Deploy build with `-p:DeployToGame=true -p:DevFolder=<temporary directory>` | Exit `0`; the same three files were copied into the temporary directory, which was then removed. |
-| `powershell -ExecutionPolicy Bypass -File tools/verify-docs.ps1` | `0 failure(s)`, 28 Markdown files scanned, exit `0`. |
+| `powershell -ExecutionPolicy Bypass -File tools/verify-docs.ps1` | `0 failure(s)`, 31 Markdown files scanned, exit `0`. |

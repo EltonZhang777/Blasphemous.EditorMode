@@ -1,10 +1,10 @@
 # Usage: powershell -ExecutionPolicy Bypass -File tools\verify-docs.ps1 [-RepoRoot <path>] [-IncludeMedia]
 #
 # Validates the repository documentation before publishing. Checks relative
-# links and images, Markdown heading anchors, README section order, and the
-# leading README title in the README, the other root Markdown pages, and
-# every Markdown file under docs/. Machine-local *.local.md overlays are
-# not scanned. The media placeholder and required-media checks run only
+# links and images plus Markdown heading anchors in the README, the other
+# root Markdown pages, and every Markdown file under docs/, and checks the
+# README section order and leading title. Machine-local *.local.md overlays
+# are not scanned. The media placeholder and required-media checks run only
 # when -IncludeMedia is passed.
 #
 # Image targets under docs/readme/ are media assets. While the media files are
