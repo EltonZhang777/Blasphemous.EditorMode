@@ -28,10 +28,9 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $script:RequiredHeadings = @(
+    'Prerequisites & Getting started',
+    'Using the Editor',
     'Getting the code',
-    'Prerequisites',
-    'Getting started',
-    'Using Editor Mode',
     'Build, test, and deploy',
     'Contributing',
     'License',
