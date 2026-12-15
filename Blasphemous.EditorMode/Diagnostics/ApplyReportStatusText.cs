@@ -1,15 +1,26 @@
+using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
 using System.Text;
 
 namespace Blasphemous.EditorMode.Diagnostics;
 
+/// <summary>
+/// Fits the status paragraph and its diagnostic code groups into the space the widget reserved.
+/// </summary>
+/// <remarks>
+/// Every candidate this class returns ends with a visible marker when it had to drop content, so a
+/// narrow paragraph never loses a diagnostic silently. The omission marker is editor wording and is
+/// localized through the seam; the bare <c>…</c> stays a symbol because Chinese and English draw
+/// the same character, so it needs no entry of its own.
+/// </remarks>
 internal static class ApplyReportStatusText
 {
     internal static string AppendCodeGroups(
         string statusText,
         string actionableMessage,
         ApplyReport report,
+        IEditorLocalization localization,
         Func<string, bool> fits)
     {
         string baseText = statusText;
@@ -24,6 +35,9 @@ internal static class ApplyReportStatusText
             return baseText;
         }
 
+        string omissionTemplate = StatusParagraphComposer.Resolve(
+            localization,
+            LocalizationKeys.StatusMarkerMore);
         string candidate = baseText + "\n" + FormatGroups(groups, groups.Count);
         if (fits(candidate))
         {
@@ -33,7 +47,7 @@ internal static class ApplyReportStatusText
         for (int included = groups.Count - 1; included >= 0; included--)
         {
             int omitted = groups.Count - included;
-            string marker = "+" + omitted + " more…";
+            string marker = StatusParagraphComposer.Format(omissionTemplate, omitted);
             candidate = included == 0
                 ? baseText + "\n" + marker
                 : baseText + "\n" + FormatGroups(groups, included) + "\n" + marker;

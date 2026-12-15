@@ -9,7 +9,7 @@
     <Authors>NewbieElton</Authors>
     <Company>NewbieElton</Company>
     <Description>A Blasphemous 1 mod that adds an in-game editor mode to tweak level layout on the spot.</Description>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
 
     <TargetName>EditorMode</TargetName>
     <DeployToGame Condition="'$(DeployToGame)' == ''">false</DeployToGame>
@@ -59,7 +59,16 @@
     <MakeDir Directories="$(PackageStagingFolder);$(PublishFolder)" />
     <Copy SourceFiles="@(Resources)" DestinationFolder="$(PackageStagingFolder)\%(RecursiveDir)" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(PluginDll)" DestinationFolder="$(PackageStagingFolder)\plugins" SkipUnchangedFiles="true" />
-    <ZipDirectory SourceDirectory="$(PackageStagingFolder)" DestinationFile="$(PublishFolder)\$(TargetName).zip" Overwrite="true" />
+
+    <!-- Materialise the published package directory from the staged content -->
+    <ItemGroup>
+      <StagedPackageFiles Include="$(PackageStagingFolder)**\*.*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(PublishFolder)\$(TargetName)" />
+    <Copy SourceFiles="@(StagedPackageFiles)" DestinationFolder="$(PublishFolder)\$(TargetName)\%(RecursiveDir)" SkipUnchangedFiles="true" />
+
+    <!-- Write the archive from the published package directory -->
+    <ZipDirectory SourceDirectory="$(PublishFolder)\$(TargetName)" DestinationFile="$(PublishFolder)\$(TargetName).zip" Overwrite="true" />
 
     <!-- Deploy only through the explicit opt-in -->
     <Copy SourceFiles="@(Resources)" DestinationFolder="$(DevFolder)\%(RecursiveDir)" SkipUnchangedFiles="true" Condition="'$(DeployToGame)' == 'true'" />

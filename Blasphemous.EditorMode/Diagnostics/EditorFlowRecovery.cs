@@ -1,3 +1,4 @@
+using Blasphemous.EditorMode.Localization;
 using System;
 
 namespace Blasphemous.EditorMode.Diagnostics;
@@ -46,7 +47,11 @@ internal sealed class EditorFlowRecovery
             return true;
         }
 
-        report.Error(ReportCodes.FlowFailed, operation, "Operation failed; attempting safe state recovery.");
+        report.ErrorKey(
+            ReportCodes.FlowFailed,
+            operation,
+            "Operation failed; attempting safe state recovery.",
+            LocalizationKeys.ReportMessageFlowRetrying);
         bool recovered = false;
         try
         {
@@ -60,12 +65,20 @@ internal sealed class EditorFlowRecovery
         if (recovered)
         {
             State = previous;
-            report.Warning(ReportCodes.FlowRecovered, operation, "Operation failed; safe editor state was restored.");
+            report.WarningKey(
+                ReportCodes.FlowRecovered,
+                operation,
+                "Operation failed; safe editor state was restored.",
+                LocalizationKeys.ReportMessageFlowRecovered);
         }
         else
         {
             State = EditorFlowState.RoomLoaded;
-            report.Error(ReportCodes.FlowRecoveryFailed, operation, "Recovery failed; editor state was reduced to RoomLoaded.");
+            report.ErrorKey(
+                ReportCodes.FlowRecoveryFailed,
+                operation,
+                "Recovery failed; editor state was reduced to RoomLoaded.",
+                LocalizationKeys.ReportMessageFlowRecoveryFailed);
         }
 
         return false;

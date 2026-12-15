@@ -1,0 +1,795 @@
+lang: en
+
+editor.ui.page.additions: Page: Additions
+editor.ui.page.original: Page: Original
+editor.ui.page.additions.name: Additions
+editor.ui.page.original.name: Original Objects
+editor.ui.page.previous: Previous
+editor.ui.page.next: Next
+editor.ui.page.counter: Page {0} / {1} | {2} entries
+
+editor.ui.catalog.details: {0} [{1}] - {2} {3}\nCategory: {4} | Source: {5}\nScene: {6} | Path: {7}\nTransform: {8}\nPreview: {9}\nPlace: {10}
+editor.ui.catalog.details.retry: (select again to retry)
+editor.ui.catalog.details.empty: Select a creator from the list.
+editor.ui.catalog.registry.empty: No creators registered.
+editor.ui.catalog.registry.unavailable: Registry unavailable.
+editor.ui.catalog.diagnostics: Diagnostics: {0} | {1}
+editor.ui.catalog.status.unavailable: Unavailable
+editor.ui.catalog.status.notrequested: Not requested
+editor.ui.catalog.status.loading: Loading
+editor.ui.catalog.status.ready: Ready
+editor.ui.catalog.status.failed: Failed
+editor.ui.catalog.action.available: available
+editor.ui.catalog.action.disabled: disabled - {0}
+editor.ui.catalog.action.unavailable: Action is unavailable.
+editor.ui.catalog.reason.select: Select a creator from the catalog.
+editor.ui.catalog.reason.notloaded: Source has not been loaded yet.
+editor.ui.catalog.reason.loading: Source is loading.
+editor.ui.catalog.reason.cancelled: Source load was cancelled; select the creator to retry.
+editor.ui.catalog.reason.inventory: Creator is not available in the runtime inventory.
+editor.ui.catalog.reason.loader: Creator has no loader; Preview and Place are unavailable.
+editor.ui.catalog.reason.modifier: Creator has no modifier; Place is unavailable.
+editor.ui.catalog.reason.registry: Level Framework creator registry is unavailable.
+editor.ui.catalog.reason.source: Creator source is unavailable.
+editor.ui.catalog.reason.sourceretry: Creator source is unavailable; select the creator to retry.
+editor.ui.catalog.reason.loadfailure: Creator source failed to load.
+editor.ui.catalog.reason.readfailure: Creator source result could not be read: {0}
+editor.ui.catalog.reason.placement: Placement editing is not ready.
+editor.ui.catalog.placement.room: No editable Room Overlay is loaded.
+editor.ui.catalog.placement.overlay: The editable Room Overlay is not ready.
+editor.ui.catalog.preview.suffix: (follows the pointer)
+editor.ui.catalog.title: Content Catalog
+editor.ui.catalog.selected: Selected Creator
+editor.ui.catalog.row: {0}  [{1}]  {2}
+editor.ui.catalog.preview: Preview
+editor.ui.catalog.place: Place
+
+editor.ui.action.apply: Apply
+editor.ui.action.import: Import
+editor.ui.action.export: Export
+editor.ui.action.undo: Undo
+editor.ui.action.redo: Redo
+editor.ui.action.copy: Copy Ctrl+C
+editor.ui.action.paste: Paste Ctrl+V
+editor.ui.action.delete: Delete
+editor.ui.action.lock: Lock
+editor.ui.action.reset: Reset
+editor.ui.action.exit: Exit
+editor.ui.action.freeze: Freeze
+editor.ui.action.resume: Resume
+editor.ui.action.pick: Pick P
+editor.ui.action.clear: Clear
+editor.ui.action.close: Close
+editor.ui.action.select: Select
+editor.ui.action.keep: Keep
+
+editor.ui.inspector.selection: Inspector / Selection
+editor.ui.inspector.original: Inspector / Original Object
+editor.ui.inspector.position: Position
+editor.ui.inspector.rotation: Rotation
+editor.ui.inspector.scale: Scale
+editor.ui.inspector.properties: Properties
+editor.ui.inspector.readonly: Stored CR/LF: read-only
+editor.ui.inspector.overlap.additions: Overlapping Additions
+
+editor.ui.original.title: Original Objects
+editor.ui.original.candidates.header: Overlapping Original Objects — choose a row
+editor.ui.original.operations.header: Imported / pending operations — select a row
+editor.ui.original.operations.empty: No imported or pending modifications/deletions.
+editor.ui.original.inspector.empty: No Original Object selected.\nUse P or click an object in the room.\nMultiple overlaps require a row click.
+editor.ui.original.inspector.summary: Identity: {0}\nActive at baseline: {1}   Active now: {2}\nRuntime key: {3}\nEdit: {4}
+editor.ui.original.active.yes: yes
+editor.ui.original.active.no: no
+editor.ui.original.active.targeted: no (targeted)
+editor.ui.original.edit.conflict: conflict; resolve duplicate imported operations
+editor.ui.original.edit.deletion: deletion preview
+editor.ui.original.edit.baseline: baseline; Apply Modify creates a pending transform edit
+editor.ui.original.edit.modification: modification {0} / {1}
+editor.ui.original.apply: Apply Modify
+editor.ui.original.remove: Remove Edit
+editor.ui.original.operation.modify: MODIFY
+editor.ui.original.operation.delete: DELETE
+editor.ui.original.operation.imported: [imported]
+editor.ui.original.operation.pending: [pending]
+editor.ui.original.operation.unknown: [unknown status]
+editor.ui.original.operation.locatable: [LOCATABLE]
+editor.ui.original.operation.unlocatable: [UNLOCATABLE]
+editor.ui.original.operation.conflict: [CONFLICT]
+editor.ui.original.operation.type: type={0}
+editor.ui.original.operation.id: id={0}
+
+editor.status.paragraph: Room: {0}   Session: {1}\nSelected: {2}   Locked: {3}   Dependencies: {4}   Preview: {5}\nClipboard: {6}   Last: {7}
+editor.status.none: <none>
+editor.status.last.none: —
+editor.status.sessionstate.clean: Clean
+editor.status.sessionstate.partial: Partial
+editor.status.sessionstate.dirty: Dirty
+editor.status.sessionstate.failed: Failed
+editor.status.sessionstate.notready: not ready
+editor.status.preview.none: none
+editor.status.clipboard.empty: empty
+editor.status.dependency.unknown: unknown
+editor.status.dependency.compatible: compatible
+editor.status.dependency.blocked: blocked
+editor.status.locked.none: —
+editor.status.locked.yes: yes
+editor.status.locked.no: no
+editor.status.marker.more: +{0} more…
+editor.status.original.paragraph: Room: {0}   Session: {1}\nCatalog: {2} locatable   Visible: {3}   Overlap candidates: {4}\nSelected Original Object: {5}
+editor.status.original.last: Last: {0}
+
+editor.report.recovery.title: Room Import Recovery
+editor.report.recovery.empty: No recovery report is available.
+editor.report.summary: {0} {1}: Applied={2} successful items/operations; Skipped={3} entries; Failed={4} entries; Diagnostic={5} entries.
+editor.report.status.passed: passed
+editor.report.status.partial: partial
+editor.report.status.failed: failed
+editor.report.provenance.baseline: baseline
+editor.report.provenance.levelframework: Level Framework
+editor.report.provenance.editormode: Editor Mode
+editor.report.provenance.levelframeworkextended: Level Framework extension
+editor.report.provenance.thirdparty: third-party
+editor.report.provenance.postbaseline: post-baseline
+editor.report.provenance.clone: clone
+editor.report.provenance.unknown: unknown
+editor.report.operation.clearpreview: Clear preview
+editor.report.operation.copy: Copy
+editor.report.operation.creatorinventory: Creator inventory
+editor.report.operation.creatorsource: Creator source
+editor.report.operation.delete: Delete
+editor.report.operation.deleteoriginalobject: Delete Original Object
+editor.report.operation.frameworkreload: Framework reload
+editor.report.operation.jumptoeditstep: Jump to edit step
+editor.report.operation.levelexport: Level export
+editor.report.operation.levelimport: Level import
+editor.report.operation.lock: Lock
+editor.report.operation.page: Page
+editor.report.operation.paste: Paste
+editor.report.operation.pick: Pick
+editor.report.operation.pickatcursor: Pick at cursor
+editor.report.operation.pickcandidate: Pick candidate
+editor.report.operation.place: Place
+editor.report.operation.preview: Preview
+editor.report.operation.properties: Properties
+editor.report.operation.redo: Redo
+editor.report.operation.removeoriginalobjectedit: Remove Original Object edit
+editor.report.operation.reset: Reset
+editor.report.operation.resolveoriginalobjectconflict: Resolve Original Object conflict
+editor.report.operation.roomcleanup: Room cleanup
+editor.report.operation.roomcontextrefresh: Room context refresh
+editor.report.operation.roomimport: Room import
+editor.report.operation.select: Select
+editor.report.operation.selectcandidate: Select candidate
+editor.report.operation.selectoriginalobject: Select Original Object
+editor.report.operation.transform: Transform
+editor.report.operation.undo: Undo
+
+editor.report.message.additionscandidateunavailable: The Additions candidate is unavailable.
+editor.report.message.changingcreatorpreviewfailed: Changing the selected creator could not discard the previous Preview: {0}
+editor.report.message.creatorcatalognotready: The creator catalog is not ready.
+editor.report.message.creatorinventoryempty: Level Framework creator registry is available but contains no creators.
+editor.report.message.creatorinventoryfailed: Level Framework creator inventory failed safely: {0}
+editor.report.message.creatorinventorymissingcollection: Level Framework creator registry does not expose its Creators collection.
+editor.report.message.creatorinventorynoentrycollection: Level Framework creator registry returned no entry collection.
+editor.report.message.creatorinventoryreadernotsupplied: Level Framework creator registry reader was not supplied.
+editor.report.message.creatorinventorysummary: Level Framework creator registry contains {0} creator(s) and {1} diagnostic(s).
+editor.report.message.creatorloadermissing: Creator '{0}' has no loader; Preview and Place are unavailable.
+editor.report.message.creatormodifiermissing: Creator '{0}' has no modifier; Place is unavailable.
+editor.report.message.creatorpreviewcreationfailed: Preview creation failed: {0}
+editor.report.message.creatorpreviewgameplayaffecting: Preview factory returned a gameplay-affecting instance.
+editor.report.message.creatorpreviewinventorymissing: Creator '{0}' is not present in the runtime creator inventory.
+editor.report.message.creatorpreviewnotisolated: Preview factory returned no isolated preview.
+editor.report.message.creatorpreviewsourcefactoryunavailable: Preview source-aware factory is unavailable.
+editor.report.message.creatorregistryentryinvalid: A Level Framework creator registry entry had no usable key and was skipped.
+editor.report.message.creatorsourceloadcouldnotstart: Creator source load could not start: {0}
+editor.report.message.creatorsourceloadfaileddetail: Creator source load failed: {0}
+editor.report.message.creatorsourceloadinterrupted: Creator source load was interrupted.
+editor.report.message.creatorsourceloadnoenumerator: Creator source load returned no enumerator.
+editor.report.message.creatorsourcenoobject: Creator source load returned no object.
+editor.report.message.creatorsourcereadfailed: Creator source result could not be read.
+editor.report.message.cursorlookupfailed: The cursor Placement lookup failed: {0}
+editor.report.message.cursornoplacement: The editor cursor has no Placement.
+editor.report.message.flowrecovered: Operation failed; safe editor state was restored.
+editor.report.message.flowrecoveryfailed: Recovery failed; editor state was reduced to RoomLoaded.
+editor.report.message.flowretrying: Operation failed; attempting safe state recovery.
+editor.report.message.noeditableoverlay: No editable Room Overlay is loaded.
+editor.report.message.originalcandidateunavailable: The Original Object candidate is unavailable.
+editor.report.message.originaloperationtargetunavailable: The Original Object operation target is unavailable.
+editor.report.message.pagecommandunavailable: The {0} command is unavailable on the {1} page.
+editor.report.message.picknoselection: Select or place an Editable Overlay Placement before clicking Pick.
+editor.report.message.pickpointerovereditor: Move the pointer over the room and outside editor controls before pressing P.
+editor.report.message.placementnotready: Placement editing is not ready.
+editor.report.message.previewdiscardfailed: The isolated preview could not be discarded: {0}
+editor.report.message.previouspreviewnotdiscarded: The previous Preview could not be discarded: {0}
+editor.report.message.redoempty: There is no edit command to redo.
+editor.report.message.roomcontextnoeffectsstore: The active room has no LevelEffectsStore component; its context was not refreshed.
+editor.report.message.selectlocatableoriginal: Select a locatable Original Object before applying a modification.
+editor.report.message.transformninevalues: Exactly nine transform values are required.
+editor.report.message.undoempty: There is no edit command to undo.
+
+editor.history.title: Edit History
+editor.history.undo: Undo
+editor.history.redo: Redo
+editor.history.open: History
+editor.history.close: Close
+editor.history.step.row: {0}. {1}
+editor.history.step.place: Placed object
+editor.history.step.paste: Pasted object
+editor.history.step.copy: Copied object
+editor.history.step.pick: Picked object
+editor.history.step.lock: Toggled lock
+editor.history.step.transform: Changed transform
+editor.history.step.property: Changed property
+editor.history.step.properties: Changed properties
+editor.history.step.delete: Deleted object
+editor.history.step.modifyoriginal: Modified original object
+editor.history.step.editoriginalproperties: Edited original properties
+editor.history.step.deleteoriginal: Deleted original object
+editor.history.step.resolveconflict: Resolved original conflict
+editor.history.step.removeoriginaledit: Removed original edit
+editor.history.step.other: Unknown edit
+editor.history.marker.empty: No edits yet.
+editor.history.marker.beforefirst: Before the first edit.
+editor.history.marker.current: Current step: {0}
+
+editor.report.message.originalmodificationrequired: Original Object modification is required.
+editor.report.message.originalliveprojectionunavailable: Original Object live projection is unavailable.
+editor.report.message.originalmodifierunresolved: Modifier '{0}' could not be resolved: {1}; the Original Object modification was not applied.
+editor.report.message.originalmodifierunavailable: Modifier '{0}' is unavailable; the Original Object modification was not applied.
+editor.report.message.originalstatecapturefailed: Original Object state could not be captured: {0}
+editor.report.message.originalbasemodifierfailed: BaseModifier failed; the transform was rolled back: {0}
+editor.report.message.originalmodifierfailed: Modifier '{0}' failed; the live state was rolled back: {1}
+editor.report.message.originallivestaterestorefailed: The previous live state could not be restored: {0}
+editor.report.message.placementorcreatorinvalid: Placement or creator is invalid.
+editor.report.message.creatornopositionediting: Creator does not support position editing.
+editor.report.message.creatornorotationediting: Creator does not support rotation editing.
+editor.report.message.creatornoscaleediting: Creator does not support scale editing.
+editor.report.message.transformrequired: Transform is required.
+editor.report.message.transformfiniterequired: Transform values must be finite.
+editor.report.message.conditionformat: Condition must use flag:<id>, penitence:<id>, or gamemode:<id>.
+editor.report.message.conditionkindunsupported: Unsupported condition kind: {0}
+editor.report.message.conditionvalueblank: Condition value cannot be blank.
+editor.report.message.creatorpropertyunsupported: Creator does not support property '{0}': {1}
+editor.report.message.creatorregistryunavailableadditionspreserved: Level Framework creator registry is unavailable; additions are preserved unchanged and Preview and Place are disabled.
+editor.report.message.creatorunresolvedregistryunavailable: Creator '{0}' cannot be resolved while the Level Framework creator registry is unavailable.
+editor.report.message.roundtripsessionsrequired: Both round-trip sessions are required.
+editor.report.message.roundtriproomidentitychanged: Room Identity changed during round-trip.
+editor.report.message.roundtripplacementcountchanged: Placement count changed during round-trip.
+editor.report.message.roundtripplacementidentitylost: Placement identity was not preserved.
+editor.report.message.roundtripplacementstatechanged: Placement transform, properties, ownership, lock, or condition changed.
+editor.report.message.snapshotstoreunavailablenoreload: Level Framework snapshot store is unavailable; no reload was attempted.
+editor.report.message.snapshotroomkeyrequired: Room key is required before reloading the Level Framework snapshot.
+editor.report.message.snapshotdocumentrequired: The exported Level Framework document is required before reloading.
+editor.report.message.snapshotcapturefailed: The previous Level Framework snapshot could not be captured; no reload was attempted: {0}
+editor.report.message.snapshotreloadfailed: The Level Framework snapshot could not be reloaded: {0}
+editor.report.message.snapshotrestoredcommitted: The previous Level Framework snapshot was restored; the canonical Level Export remains committed.
+editor.report.message.snapshotrestorefailedrestart: The previous Level Framework snapshot could not be restored ({0}). Restart the game before editing or relying on a later room preload; the snapshot used by later preloads is unknown.
+editor.report.message.snapshotreloadnosnapshot: The Level Framework reload returned no snapshot.
+editor.report.message.snapshotreloadmatchcount: Reloaded Level Framework snapshot contains {0} matching entries; exactly one was expected.
+editor.report.message.snapshotstoreunavailable: Level Framework snapshot store is unavailable.
+editor.report.message.originalcapturenolevelkey: Cannot capture Original Objects without a Framework level key.
+editor.report.message.originalcapturefailed: Pre-mod Original Object capture failed: {0}
+editor.report.message.roomidentityrequired: Current Room Identity is required.
+editor.report.message.levelexportfilerequired: A Level Export file is required.
+editor.report.message.levelexportroommismatch: Level Export does not match the current Room Identity.
+editor.report.message.levelexportnotimportable: Level Export cannot be imported; the source remains unchanged.
+editor.report.message.creatorsourceunavailableretained: Creator '{0}' source is unavailable; the source addition was retained unchanged. {1}
+editor.report.message.creatorloadermissingretained: Creator '{0}' has no loader; the source addition was retained unchanged.
+editor.report.message.placementidduplicatedretained: Placement id is duplicated in the session; the source addition was retained unchanged.
+editor.report.message.legacyoriginaltypepreserved: Legacy Original Object modification type '{0}' is preserved without conversion; new modifications use '{1}'.
+editor.report.message.placementrequired: Placement is required.
+editor.report.message.onlyeditableplacementseditable: Only Editable Overlay Placements can be edited.
+editor.report.message.placementidexists: Placement id already exists.
+editor.report.message.placementnoteditable: Placement is not editable.
+editor.report.message.placementnotinsession: Placement is not present in the session.
+editor.report.message.originalnotremovable: Original objects cannot be removed.
+editor.report.message.originalconflictresolvebeforeedit: Multiple imported operations target this identity; resolve the conflict before editing.
+editor.report.message.originalidentityrequired: Original Object identity is required.
+editor.report.message.originalconflictcannotrestore: Multiple operations target this identity and cannot be restored as one operation.
+editor.report.message.originalconflictcannotrestoreimported: Multiple imported operations target this identity and cannot be restored as one operation.
+editor.report.message.originalimportedremainingmissing: No imported Original Object operation remains for this identity.
+editor.report.message.originaloperationmissing: No Original Object operation targets this identity.
+editor.report.message.originalconflictresolvebeforeremoval: Multiple operations target this identity and must be resolved before removal.
+editor.report.message.originalchosenoperationrequired: The chosen Original Object operation is required.
+editor.report.message.originalchosenoperationmissing: The chosen Original Object operation is not present in the session.
+editor.report.message.originalnounresolvedconflict: No unresolved conflict exists for this Original Object identity.
+editor.report.message.originalnotimportedconflict: The chosen Original Object operation is not an imported conflict entry.
+editor.report.message.failedsessioncannotexport: A failed session cannot be exported.
+editor.report.message.exportfailedpreviouskept: Export failed; the previous valid file remains available.
+editor.report.message.originalmodificationtypeandidrequired: Original Object modification type and id are required.
+editor.report.message.originaldeletionidentityrequired: Original Object deletion identity is required.
+editor.report.message.noadditionscandidatesatpointer: No overlapping Additions candidates were found at the pointer.
+editor.report.message.selectedadditionscandidategone: The selected Additions candidate is no longer available.
+editor.report.message.creatorunavailableunsupported: Creator is unavailable or unsupported.
+editor.report.message.runtimefactorysourceunsupported: Runtime factory does not support the loaded creator source.
+editor.report.message.runtimefactorynoeditableprojection: Runtime factory did not return an Editable Overlay Placement projection.
+editor.report.message.onlyliveprojectionsselectable: Only live Editable Overlay Placement projections are selectable.
+editor.report.message.originalviaoriginalpage: Original game objects are selected and edited through the Original Objects page.
+editor.report.message.onlycurrentsessionplacementsprojected: Only Editable Overlay Placements from the current session can be projected.
+editor.report.message.existingprojectionnotlive: Existing runtime projection is not live.
+editor.report.message.adopterinvalidreconciliation: Runtime adopter returned an invalid reconciliation projection.
+editor.report.message.factoryinvalidreconciliation: Runtime factory returned an invalid reconciliation projection.
+editor.report.message.lockedplacementcannotmove: Locked placement cannot be moved.
+editor.report.message.lockedplacementcannotedit: Locked placement cannot be edited.
+editor.report.message.propertykeyunsupported: Property key '{0}' is not supported.
+editor.report.message.onlyeditableplacementsremovable: Only Editable Overlay Placements can be removed.
+editor.report.message.lockedplacementcannotremove: Locked placement cannot be removed.
+editor.report.message.registryunavailablecannotremove: Placements cannot be removed while the Level Framework creator registry is unavailable; undo would require recreating the removed object.
+editor.report.message.projectionnosessionplacement: Projection has no session Placement.
+editor.report.message.factoryinvalidprojection: Runtime factory returned an invalid projection.
+editor.report.message.previouslydestroyedprojectionunrestorable: Previously destroyed runtime projection could not be restored.
+editor.report.message.runtimerollbackthrew: Runtime rollback threw {0}: {1}
+editor.report.message.committedpropertyembeddedcrlfraw: Committed property contains an embedded CR or LF and cannot be replaced as raw text.
+editor.report.message.originalbaselinetargetrequired: Original Object baseline target is required.
+editor.report.message.originalmodificationbaselinemismatch: The Original Object modification does not match the baseline target.
+editor.report.message.originalstatecaptureaftermodificationfailed: Original Object state could not be captured after modification: {0}
+editor.report.message.originaldeletionrecoverablestaterequired: Original Object recoverable authored state is required for deletion.
+editor.report.message.originaldeletionstateotherobject: The recoverable deletion state belongs to a different Original Object.
+editor.report.message.originaldeletionpreviewfailed: Original Object deletion preview failed: {0}
+editor.report.message.originalidentityandlivestaterequired: Original Object identity and recoverable live state are required.
+editor.report.message.originallivestateotherobject: The recoverable live state belongs to a different Original Object.
+editor.report.message.originallivestaterestorefailedgeneric: Original Object live state could not be restored: {0}
+editor.report.message.originalscenepathdifferentobject: The scene/path resolves to a different object than the Original Object captured in the baseline.
+editor.report.message.originalbaselinemissingforroom: No pre-mod Original Object baseline was captured for this room.
+editor.report.message.originalbaselinenolevelkey: The captured Original Object baseline has no Framework level key.
+editor.report.message.originalprovenanceexcluded: Excluded {0} object from the Original Object catalog.
+editor.report.message.originalscenepathdifferentobjectshort: The scene/path resolves to a different object.
+editor.report.message.originalscenepathclaimed: Another baseline object already claims this scene/path.
+editor.report.message.originalgameobjectclaimed: Another baseline identity already claims this GameObject.
+editor.report.message.originalbaselineotherroom: The captured Original Object baseline belongs to a different room.
+editor.report.message.originalidentitynotincatalog: The Original Object identity is not present in the locatable baseline catalog.
+editor.report.message.originalinactivenooperation: The inactive Original Object has no imported or pending operation targeting it.
+editor.report.message.originalrownotinoverlap: The Original Object row is not in the current overlap list.
+editor.report.message.originalhitsourceunavailable: The Original Object hit source is unavailable.
+editor.report.message.originalhitcollectionfailed: Original Object hit collection failed: {0}
+editor.report.message.originalinactivebaselinenooperation: The inactive baseline object has no imported or pending operation targeting it.
+editor.report.message.noaddressablevanillaunderpointer: No addressable vanilla Original Object is under the pointer; the existing selection was preserved.
+editor.report.message.noeditableleveleditsession: No editable Level Edit Session is available.
+editor.report.message.livepreviewrollbackaftermodificationfailed: The live preview could not be rolled back after the modification failed.
+editor.report.message.livepreviewrollbacksessionrejectedmodification: The live preview could not be rolled back after the session rejected the modification.
+editor.report.message.selectlocatablebeforeproperties: Select a locatable Original Object before applying properties.
+editor.report.message.originalconflictresolvebeforeeditingproperties: Multiple imported operations target this identity; resolve the conflict before editing properties.
+editor.report.message.applymodifybeforerawproperties: Apply Modify before editing raw properties.
+editor.report.message.livepreviewrollbacksessionrejectedproperty: The live preview could not be rolled back after the session rejected the property change.
+editor.report.message.modifierunavailablerawpropertiescommitted: Modifier '{0}' is unavailable; raw properties were committed to the session but were not applied in this session.
+editor.report.message.committedpropertycrlflineeditor: Committed property contains an embedded CR or LF and cannot be replaced through the line editor.
+editor.report.message.selectlocatablebeforedelete: Select a locatable Original Object before deleting it.
+editor.report.message.originalconflictresolvebeforedeleting: Multiple imported operations target this identity; resolve the conflict before deleting.
+editor.report.message.originalpendingdeletionexists: The Original Object already has a pending deletion.
+editor.report.message.livepreviewrollbacksessionrejecteddeletion: The live preview could not be rolled back after the session rejected the deletion.
+editor.report.message.selectedoperationnolongerpresent: The selected Original Object operation is no longer present in the session.
+editor.report.message.unlocatableoperationreadonlyconflict: An unlocatable Original Object operation is read-only and cannot resolve a conflict.
+editor.report.message.modifierunavailableconflictpreviewnotapplied: Modifier '{0}' is unavailable; the conflict was resolved in the session but its live preview was not applied.
+editor.report.message.selectoperationbeforeremove: Select an Original Object operation before removing it.
+editor.report.message.livepreviewrollbacksessionrejectededitremoval: The live preview could not be rolled back after the session rejected the edit removal.
+editor.report.message.originalliveprojectionunavailableduringteardown: Original Object live projection is unavailable during teardown.
+editor.report.message.originalpreviewcannotreapplyconflict: The Original Object preview cannot be reapplied while its operations conflict.
+editor.report.message.originalpreviewsrestoredrollbackfailed: The Original Object previews restored before the failure could not be rolled back.
+editor.report.message.originalhistorysnapshotmissing: Original Object history snapshot is missing.
+editor.report.message.livepreviewrollbackhistoryrestorefailed: The live preview could not be rolled back after the history restore failed.
+editor.report.message.originalnotinbaselinecatalog: The Original Object is not present in the locatable baseline catalog.
+editor.report.message.pendingoperationnolongerresolves: The pending Original Object operation no longer resolves to the baseline object.
+editor.report.message.operationinexportnovanilla: The operation remains in the export but does not locate a vanilla baseline Original Object.
+editor.report.message.originalconflictreadonlyuntilresolved: Multiple imported operations target this identity; the entries remain read-only until resolved.
+editor.report.message.originalpreviewrestoreafterresetfailed: The Original Object preview could not be restored after the global Reset failed.
+editor.report.message.p0targetgameevidencepending: Target-game smoke evidence is pending; P0 is not release-ready.
+editor.report.message.nocurrentobjectresolves: No current object resolves from this scene/path.
+editor.report.message.objectnotrepresentablebyscenepath: The object cannot be represented by a Framework scene/path.
+editor.report.message.pointerhitdiffersbaseline: The pointer hit is not the same object captured in the pre-mod baseline.
+editor.report.message.nopendingoriginaloperation: No pending Original Object operation targets this identity.
+editor.report.message.identityconflictcannotremove: The identity has an unresolved conflict and cannot be removed as one operation.
+editor.report.message.originalmodifierunavailablewithreason: Modifier '{0}' is unavailable: {1}; the Original Object modification was not applied.
+editor.report.message.conditionnotactiveruntime: Placement condition is not active in the current runtime.
+editor.report.message.inactiveprojectioncleanuprejected: Inactive projection rejected cleanup.
+editor.report.message.projectionrejectedreconciliation: Projection rejected reconciliation.
+editor.report.message.projectionrejectedcleanup: Runtime projection rejected cleanup.
+editor.report.message.projectionrejectedremoval: Runtime projection rejected removal.
+editor.report.message.projectionrejectedhistoryrestore: Runtime projection rejected history restore.
+editor.report.message.invalidprojectionnotremoved: Invalid runtime projection could not be removed.
+editor.report.message.projectionnotrestored: Runtime projection could not be restored.
+editor.report.message.createdprojectionnotremoved: Created runtime projection could not be removed.
+editor.report.message.invalidrestoredprojectionnotremoved: Invalid restored projection could not be removed.
+editor.report.message.originaltargetnotresolved: Original Object target could not be resolved.
+editor.report.message.p0checknopassingevidence: {0} has no passing evidence.
+editor.report.message.runtimeprojectionrejectedtransform: Runtime projection rejected the transform.
+editor.report.message.runtimeprojectionrejectedproperty: Runtime projection rejected the property.
+editor.report.message.runtimeprojectionrejectedproperties: Runtime projection rejected the properties.
+editor.report.message.runtimeprojectionthrew: Runtime projection threw {0}: {1}
+editor.report.message.runtimemodifierthrew: Runtime modifier threw {0}: {1}
+lang: zh
+
+editor.ui.page.additions: 页面：新增
+editor.ui.page.original: 页面：原始对象
+editor.ui.page.additions.name: 新增
+editor.ui.page.original.name: 原始对象
+editor.ui.page.previous: 上一页
+editor.ui.page.next: 下一页
+editor.ui.page.counter: 第 {0} / {1} 页 | 共 {2} 项
+
+editor.ui.catalog.details: {0} [{1}] - {2} {3}\n类别：{4} | 来源：{5}\n场景：{6} | 路径：{7}\n变换：{8}\n预览：{9}\n放置：{10}
+editor.ui.catalog.details.retry: （再次选择以重试）
+editor.ui.catalog.details.empty: 请从列表中选择一个创建器。
+editor.ui.catalog.registry.empty: 没有已注册的创建器。
+editor.ui.catalog.registry.unavailable: 注册表不可用。
+editor.ui.catalog.diagnostics: 诊断：{0} | {1}
+editor.ui.catalog.status.unavailable: 不可用
+editor.ui.catalog.status.notrequested: 未请求
+editor.ui.catalog.status.loading: 加载中
+editor.ui.catalog.status.ready: 就绪
+editor.ui.catalog.status.failed: 失败
+editor.ui.catalog.action.available: 可用
+editor.ui.catalog.action.disabled: 不可用 - {0}
+editor.ui.catalog.action.unavailable: 该操作不可用。
+editor.ui.catalog.reason.select: 请从创建器目录中选择一个创建器。
+editor.ui.catalog.reason.notloaded: 来源尚未加载。
+editor.ui.catalog.reason.loading: 正在加载来源。
+editor.ui.catalog.reason.cancelled: 来源加载已取消；请选择该创建器以重试。
+editor.ui.catalog.reason.inventory: 运行时清单中没有该创建器。
+editor.ui.catalog.reason.loader: 创建器没有加载器；预览与放置均不可用。
+editor.ui.catalog.reason.modifier: 创建器没有修饰器；放置不可用。
+editor.ui.catalog.reason.registry: 关卡框架创建器注册表不可用。
+editor.ui.catalog.reason.source: 创建器来源不可用。
+editor.ui.catalog.reason.sourceretry: 创建器来源不可用；请选择该创建器以重试。
+editor.ui.catalog.reason.loadfailure: 创建器来源加载失败。
+editor.ui.catalog.reason.readfailure: 无法读取创建器来源结果：{0}
+editor.ui.catalog.reason.placement: 放置编辑尚未就绪。
+editor.ui.catalog.placement.room: 未加载可编辑的房间覆盖层。
+editor.ui.catalog.placement.overlay: 可编辑的房间覆盖层尚未就绪。
+editor.ui.catalog.preview.suffix: （跟随指针）
+editor.ui.catalog.title: 内容目录
+editor.ui.catalog.selected: 已选创建器
+editor.ui.catalog.row: {0}  [{1}]  {2}
+editor.ui.catalog.preview: 预览
+editor.ui.catalog.place: 放置
+
+editor.ui.action.apply: 应用
+editor.ui.action.import: 导入
+editor.ui.action.export: 导出
+editor.ui.action.undo: 撤销
+editor.ui.action.redo: 重做
+editor.ui.action.copy: 复制 Ctrl+C
+editor.ui.action.paste: 粘贴 Ctrl+V
+editor.ui.action.delete: 删除
+editor.ui.action.lock: 锁定
+editor.ui.action.reset: 重置
+editor.ui.action.exit: 退出
+editor.ui.action.freeze: 冻结
+editor.ui.action.resume: 恢复
+editor.ui.action.pick: 拾取 P
+editor.ui.action.clear: 清除
+editor.ui.action.close: 关闭
+editor.ui.action.select: 选择
+editor.ui.action.keep: 保留
+
+editor.ui.inspector.selection: 检查器 / 选择
+editor.ui.inspector.original: 检查器 / 原始对象
+editor.ui.inspector.position: 位置
+editor.ui.inspector.rotation: 旋转
+editor.ui.inspector.scale: 缩放
+editor.ui.inspector.properties: 属性
+editor.ui.inspector.readonly: 存储的 CR/LF：只读
+editor.ui.inspector.overlap.additions: 重叠的新增对象
+
+editor.ui.original.title: 原始对象
+editor.ui.original.candidates.header: 重叠的原始对象——请选择一行
+editor.ui.original.operations.header: 已导入 / 待定操作——请选择一行
+editor.ui.original.operations.empty: 没有已导入或待定的修改/删除。
+editor.ui.original.inspector.empty: 未选择原始对象。\n按 P 或点击房间中的对象。\n存在多个重叠时请点击一行。
+editor.ui.original.inspector.summary: 标识：{0}\n基线激活：{1}   当前激活：{2}\n运行时键：{3}\n编辑：{4}
+editor.ui.original.active.yes: 是
+editor.ui.original.active.no: 否
+editor.ui.original.active.targeted: 否（有操作指向）
+editor.ui.original.edit.conflict: 冲突；请解决重复的导入操作
+editor.ui.original.edit.deletion: 删除预览
+editor.ui.original.edit.baseline: 基线；应用修改将创建待定的变换编辑
+editor.ui.original.edit.modification: 修改 {0} / {1}
+editor.ui.original.apply: 应用修改
+editor.ui.original.remove: 移除编辑
+editor.ui.original.operation.modify: 修改
+editor.ui.original.operation.delete: 删除
+editor.ui.original.operation.imported: [已导入]
+editor.ui.original.operation.pending: [待定]
+editor.ui.original.operation.unknown: [未知状态]
+editor.ui.original.operation.locatable: [可定位]
+editor.ui.original.operation.unlocatable: [不可定位]
+editor.ui.original.operation.conflict: [冲突]
+editor.ui.original.operation.type: 类型={0}
+editor.ui.original.operation.id: 标识={0}
+
+editor.status.paragraph: 房间：{0}   会话：{1}\n已选中：{2}   锁定：{3}   依赖：{4}   预览：{5}\n剪贴板：{6}   最近：{7}
+editor.status.none: <无>
+editor.status.last.none: —
+editor.status.sessionstate.clean: 无改动
+editor.status.sessionstate.partial: 部分完成
+editor.status.sessionstate.dirty: 有改动
+editor.status.sessionstate.failed: 失败
+editor.status.sessionstate.notready: 未就绪
+editor.status.preview.none: 无
+editor.status.clipboard.empty: 空
+editor.status.dependency.unknown: 未知
+editor.status.dependency.compatible: 兼容
+editor.status.dependency.blocked: 受阻
+editor.status.locked.none: —
+editor.status.locked.yes: 是
+editor.status.locked.no: 否
+editor.status.marker.more: 另有 {0} 项…
+editor.status.original.paragraph: 房间：{0}   会话：{1}\n目录：{2} 个可定位   可见：{3}   重叠候选：{4}\n选中的原始对象：{5}
+editor.status.original.last: 最近：{0}
+
+editor.report.recovery.title: 房间导入恢复
+editor.report.recovery.empty: 暂无恢复报告。
+editor.report.summary: {0} {1}：已应用 {2} 项/操作；已跳过 {3} 项；失败 {4} 项；诊断 {5} 项。
+editor.report.status.passed: 已通过
+editor.report.status.partial: 部分完成
+editor.report.status.failed: 失败
+editor.report.provenance.baseline: 基线
+editor.report.provenance.levelframework: 关卡框架
+editor.report.provenance.editormode: 编辑模式
+editor.report.provenance.levelframeworkextended: 关卡框架扩展
+editor.report.provenance.thirdparty: 第三方
+editor.report.provenance.postbaseline: 基线后
+editor.report.provenance.clone: 克隆
+editor.report.provenance.unknown: 未知
+editor.report.operation.clearpreview: 清除预览
+editor.report.operation.copy: 复制
+editor.report.operation.creatorinventory: 创建器清单
+editor.report.operation.creatorsource: 创建器来源
+editor.report.operation.delete: 删除
+editor.report.operation.deleteoriginalobject: 删除原始对象
+editor.report.operation.frameworkreload: 框架重新加载
+editor.report.operation.jumptoeditstep: 跳转到编辑步骤
+editor.report.operation.levelexport: 关卡导出
+editor.report.operation.levelimport: 关卡导入
+editor.report.operation.lock: 锁定
+editor.report.operation.page: 页面
+editor.report.operation.paste: 粘贴
+editor.report.operation.pick: 拾取
+editor.report.operation.pickatcursor: 在光标处拾取
+editor.report.operation.pickcandidate: 拾取候选
+editor.report.operation.place: 放置
+editor.report.operation.preview: 预览
+editor.report.operation.properties: 属性
+editor.report.operation.redo: 重做
+editor.report.operation.removeoriginalobjectedit: 移除原始对象编辑
+editor.report.operation.reset: 重置
+editor.report.operation.resolveoriginalobjectconflict: 解决原始对象冲突
+editor.report.operation.roomcleanup: 房间清理
+editor.report.operation.roomcontextrefresh: 房间上下文刷新
+editor.report.operation.roomimport: 房间导入
+editor.report.operation.select: 选择
+editor.report.operation.selectcandidate: 选择候选
+editor.report.operation.selectoriginalobject: 选择原始对象
+editor.report.operation.transform: 变换
+editor.report.operation.undo: 撤销
+
+editor.report.message.additionscandidateunavailable: 新增候选不可用。
+editor.report.message.changingcreatorpreviewfailed: 切换所选创建器时无法丢弃上一个预览：{0}
+editor.report.message.creatorcatalognotready: 创建器目录尚未就绪。
+editor.report.message.creatorinventoryempty: 关卡框架创建器注册表可用，但不包含任何创建器。
+editor.report.message.creatorinventoryfailed: 关卡框架创建器清单读取失败（已安全处理）：{0}
+editor.report.message.creatorinventorymissingcollection: 关卡框架创建器注册表未提供其 Creators 集合。
+editor.report.message.creatorinventorynoentrycollection: 关卡框架创建器注册表未返回条目集合。
+editor.report.message.creatorinventoryreadernotsupplied: 未提供关卡框架创建器注册表读取器。
+editor.report.message.creatorinventorysummary: 关卡框架创建器注册表包含 {0} 个创建器和 {1} 条诊断。
+editor.report.message.creatorloadermissing: 创建器“{0}”没有加载器；预览与放置均不可用。
+editor.report.message.creatormodifiermissing: 创建器“{0}”没有修饰器；放置不可用。
+editor.report.message.creatorpreviewcreationfailed: 预览创建失败：{0}
+editor.report.message.creatorpreviewgameplayaffecting: 预览工厂返回了会影响游戏玩法的实例。
+editor.report.message.creatorpreviewinventorymissing: 创建器“{0}”不在运行时创建器清单中。
+editor.report.message.creatorpreviewnotisolated: 预览工厂未返回隔离预览。
+editor.report.message.creatorpreviewsourcefactoryunavailable: 能识别来源的预览工厂不可用。
+editor.report.message.creatorregistryentryinvalid: 关卡框架创建器注册表的一个条目没有可用的键，已跳过。
+editor.report.message.creatorsourceloadcouldnotstart: 无法启动创建器来源加载：{0}
+editor.report.message.creatorsourceloadfaileddetail: 创建器来源加载失败：{0}
+editor.report.message.creatorsourceloadinterrupted: 创建器来源加载已中断。
+editor.report.message.creatorsourceloadnoenumerator: 创建器来源加载未返回枚举器。
+editor.report.message.creatorsourcenoobject: 创建器来源加载未返回对象。
+editor.report.message.creatorsourcereadfailed: 无法读取创建器来源结果。
+editor.report.message.cursorlookupfailed: 查找光标处的放置对象失败：{0}
+editor.report.message.cursornoplacement: 编辑器光标处没有放置对象。
+editor.report.message.flowrecovered: 操作失败；已恢复安全的编辑器状态。
+editor.report.message.flowrecoveryfailed: 恢复失败；编辑器状态已回退到 RoomLoaded。
+editor.report.message.flowretrying: 操作失败；正在尝试恢复到安全状态。
+editor.report.message.noeditableoverlay: 未加载可编辑的房间覆盖层。
+editor.report.message.originalcandidateunavailable: 原始对象候选不可用。
+editor.report.message.originaloperationtargetunavailable: 原始对象操作的目标不可用。
+editor.report.message.pagecommandunavailable: 命令“{0}”在{1}页面不可用。
+editor.report.message.picknoselection: 请先选择或放置一个可编辑覆盖层放置对象，再点击“拾取”。
+editor.report.message.pickpointerovereditor: 请先将指针移到房间内并避开编辑器控件，再按 P。
+editor.report.message.placementnotready: 放置编辑尚未就绪。
+editor.report.message.previewdiscardfailed: 无法丢弃隔离预览：{0}
+editor.report.message.previouspreviewnotdiscarded: 无法丢弃上一个预览：{0}
+editor.report.message.redoempty: 没有可重做的编辑命令。
+editor.report.message.roomcontextnoeffectsstore: 当前房间没有 LevelEffectsStore 组件；其上下文未刷新。
+editor.report.message.selectlocatableoriginal: 请先选择一个可定位的原始对象，再应用修改。
+editor.report.message.transformninevalues: 必须提供恰好九个变换值。
+editor.report.message.undoempty: 没有可撤销的编辑命令。
+
+editor.history.title: 编辑历史
+editor.history.undo: 撤销
+editor.history.redo: 重做
+editor.history.open: 历史
+editor.history.close: 关闭
+editor.history.step.row: {0}. {1}
+editor.history.step.place: 放置对象
+editor.history.step.paste: 粘贴对象
+editor.history.step.copy: 复制对象
+editor.history.step.pick: 拾取对象
+editor.history.step.lock: 切换锁定
+editor.history.step.transform: 修改变换
+editor.history.step.property: 修改属性
+editor.history.step.properties: 修改多项属性
+editor.history.step.delete: 删除对象
+editor.history.step.modifyoriginal: 修改原始对象
+editor.history.step.editoriginalproperties: 编辑原始对象属性
+editor.history.step.deleteoriginal: 删除原始对象
+editor.history.step.resolveconflict: 解决原始对象冲突
+editor.history.step.removeoriginaledit: 移除原始对象编辑
+editor.history.step.other: 未知编辑
+editor.history.marker.empty: 尚无编辑。
+editor.history.marker.beforefirst: 位于第一个编辑之前。
+editor.history.marker.current: 当前步骤：{0}
+editor.report.message.originalmodificationrequired: 必须提供原始对象修改。
+editor.report.message.originalliveprojectionunavailable: 原始对象的实时投影不可用。
+editor.report.message.originalmodifierunresolved: 无法解析修饰器“{0}”：{1}；未应用原始对象修改。
+editor.report.message.originalmodifierunavailable: 修饰器“{0}”不可用；未应用原始对象修改。
+editor.report.message.originalstatecapturefailed: 无法捕获原始对象状态：{0}
+editor.report.message.originalbasemodifierfailed: BaseModifier 失败；变换已回滚：{0}
+editor.report.message.originalmodifierfailed: 修饰器“{0}”失败；实时状态已回滚：{1}
+editor.report.message.originallivestaterestorefailed: 无法恢复先前的实时状态：{0}
+editor.report.message.placementorcreatorinvalid: 放置对象或创建器无效。
+editor.report.message.creatornopositionediting: 创建器不支持位置编辑。
+editor.report.message.creatornorotationediting: 创建器不支持旋转编辑。
+editor.report.message.creatornoscaleediting: 创建器不支持缩放编辑。
+editor.report.message.transformrequired: 必须提供变换。
+editor.report.message.transformfiniterequired: 变换值必须是有限数值。
+editor.report.message.conditionformat: 条件必须使用 flag:<id>、penitence:<id> 或 gamemode:<id>。
+editor.report.message.conditionkindunsupported: 不支持的条件类型：{0}
+editor.report.message.conditionvalueblank: 条件值不能为空。
+editor.report.message.creatorpropertyunsupported: 创建器不支持属性“{0}”：{1}
+editor.report.message.creatorregistryunavailableadditionspreserved: 关卡框架创建器注册表不可用；新增内容保持原样，预览和放置已禁用。
+editor.report.message.creatorunresolvedregistryunavailable: 在关卡框架创建器注册表不可用时，无法解析创建器“{0}”。
+editor.report.message.roundtripsessionsrequired: 必须提供两个往返会话。
+editor.report.message.roundtriproomidentitychanged: 往返过程中房间标识发生变化。
+editor.report.message.roundtripplacementcountchanged: 往返过程中放置对象数量发生变化。
+editor.report.message.roundtripplacementidentitylost: 放置对象标识未被保留。
+editor.report.message.roundtripplacementstatechanged: 放置对象的变换、属性、归属、锁定或条件发生变化。
+editor.report.message.snapshotstoreunavailablenoreload: 关卡框架快照存储不可用；未尝试重新加载。
+editor.report.message.snapshotroomkeyrequired: 重新加载关卡框架快照前必须提供房间键。
+editor.report.message.snapshotdocumentrequired: 重新加载前必须提供导出的关卡框架文档。
+editor.report.message.snapshotcapturefailed: 无法捕获先前的关卡框架快照；未尝试重新加载：{0}
+editor.report.message.snapshotreloadfailed: 无法重新加载关卡框架快照：{0}
+editor.report.message.snapshotrestoredcommitted: 先前的关卡框架快照已恢复；正式关卡导出仍保持已提交状态。
+editor.report.message.snapshotrestorefailedrestart: 无法恢复先前的关卡框架快照（{0}）。请在编辑或依赖后续房间预加载前重启游戏；后续预加载使用的快照未知。
+editor.report.message.snapshotreloadnosnapshot: 关卡框架重新加载未返回快照。
+editor.report.message.snapshotreloadmatchcount: 重新加载的关卡框架快照包含 {0} 个匹配条目；预期恰好一个。
+editor.report.message.snapshotstoreunavailable: 关卡框架快照存储不可用。
+editor.report.message.originalcapturenolevelkey: 没有关卡框架键时无法捕获原始对象。
+editor.report.message.originalcapturefailed: 捕获修改前的原始对象失败：{0}
+editor.report.message.roomidentityrequired: 必须提供当前房间标识。
+editor.report.message.levelexportfilerequired: 必须提供关卡导出文件。
+editor.report.message.levelexportroommismatch: 关卡导出与当前房间标识不匹配。
+editor.report.message.levelexportnotimportable: 无法导入关卡导出；源文件保持不变。
+editor.report.message.creatorsourceunavailableretained: 创建器“{0}”的来源不可用；来源中的新增内容保持原样。{1}
+editor.report.message.creatorloadermissingretained: 创建器“{0}”没有加载器；来源中的新增内容保持原样。
+editor.report.message.placementidduplicatedretained: 会话中放置对象标识重复；来源中的新增内容保持原样。
+editor.report.message.legacyoriginaltypepreserved: 遗留的原始对象修改类型“{0}”保留且不转换；新修改使用“{1}”。
+editor.report.message.placementrequired: 必须提供放置对象。
+editor.report.message.onlyeditableplacementseditable: 只有可编辑覆盖层放置对象才能编辑。
+editor.report.message.placementidexists: 放置对象标识已存在。
+editor.report.message.placementnoteditable: 放置对象不可编辑。
+editor.report.message.placementnotinsession: 会话中没有该放置对象。
+editor.report.message.originalnotremovable: 原始对象不可移除。
+editor.report.message.originalconflictresolvebeforeedit: 多个导入操作指向同一标识；编辑前请解决冲突。
+editor.report.message.originalidentityrequired: 必须提供原始对象标识。
+editor.report.message.originalconflictcannotrestore: 多个操作指向同一标识，无法作为单个操作恢复。
+editor.report.message.originalconflictcannotrestoreimported: 多个导入操作指向同一标识，无法作为单个操作恢复。
+editor.report.message.originalimportedremainingmissing: 该标识已没有剩余的导入原始对象操作。
+editor.report.message.originaloperationmissing: 没有原始对象操作指向该标识。
+editor.report.message.originalconflictresolvebeforeremoval: 多个操作指向同一标识，移除前必须解决冲突。
+editor.report.message.originalchosenoperationrequired: 必须提供所选的原始对象操作。
+editor.report.message.originalchosenoperationmissing: 会话中没有所选的原始对象操作。
+editor.report.message.originalnounresolvedconflict: 该原始对象标识不存在未解决的冲突。
+editor.report.message.originalnotimportedconflict: 所选原始对象操作不是导入的冲突条目。
+editor.report.message.failedsessioncannotexport: 失败的会话无法导出。
+editor.report.message.exportfailedpreviouskept: 导出失败；先前的有效文件仍然可用。
+editor.report.message.originalmodificationtypeandidrequired: 必须提供原始对象修改的类型和标识。
+editor.report.message.originaldeletionidentityrequired: 必须提供原始对象删除标识。
+editor.report.message.noadditionscandidatesatpointer: 指针处没有重叠的新增候选。
+editor.report.message.selectedadditionscandidategone: 所选新增候选已不可用。
+editor.report.message.creatorunavailableunsupported: 创建器不可用或不受支持。
+editor.report.message.runtimefactorysourceunsupported: 运行时工厂不支持已加载的创建器来源。
+editor.report.message.runtimefactorynoeditableprojection: 运行时工厂未返回可编辑覆盖层放置对象的投影。
+editor.report.message.onlyliveprojectionsselectable: 只能选择实时的可编辑覆盖层放置对象的投影。
+editor.report.message.originalviaoriginalpage: 原始游戏对象请通过原始对象页面选择和编辑。
+editor.report.message.onlycurrentsessionplacementsprojected: 只能投影当前会话中的可编辑覆盖层放置对象。
+editor.report.message.existingprojectionnotlive: 现有运行时投影不是实时的。
+editor.report.message.adopterinvalidreconciliation: 运行时接管器返回的协调投影无效。
+editor.report.message.factoryinvalidreconciliation: 运行时工厂返回的协调投影无效。
+editor.report.message.lockedplacementcannotmove: 锁定的放置对象无法移动。
+editor.report.message.lockedplacementcannotedit: 锁定的放置对象无法编辑。
+editor.report.message.propertykeyunsupported: 不支持属性键“{0}”。
+editor.report.message.onlyeditableplacementsremovable: 只有可编辑覆盖层放置对象才能移除。
+editor.report.message.lockedplacementcannotremove: 锁定的放置对象无法移除。
+editor.report.message.registryunavailablecannotremove: 关卡框架创建器注册表不可用时无法移除放置对象；撤销需要重新创建已移除的对象。
+editor.report.message.projectionnosessionplacement: 投影没有对应的会话放置对象。
+editor.report.message.factoryinvalidprojection: 运行时工厂返回了无效的投影。
+editor.report.message.previouslydestroyedprojectionunrestorable: 先前销毁的运行时投影无法恢复。
+editor.report.message.runtimerollbackthrew: 运行时回滚抛出 {0}：{1}
+editor.report.message.committedpropertyembeddedcrlfraw: 已提交的属性包含嵌入的 CR 或 LF，无法作为原始文本替换。
+editor.report.message.originalbaselinetargetrequired: 必须提供原始对象基线目标。
+editor.report.message.originalmodificationbaselinemismatch: 原始对象修改与基线目标不匹配。
+editor.report.message.originalstatecaptureaftermodificationfailed: 修改后无法捕获原始对象状态：{0}
+editor.report.message.originaldeletionrecoverablestaterequired: 删除原始对象需要可恢复的创作状态。
+editor.report.message.originaldeletionstateotherobject: 可恢复的删除状态属于另一个原始对象。
+editor.report.message.originaldeletionpreviewfailed: 原始对象删除预览失败：{0}
+editor.report.message.originalidentityandlivestaterequired: 必须提供原始对象标识和可恢复的实时状态。
+editor.report.message.originallivestateotherobject: 可恢复的实时状态属于另一个原始对象。
+editor.report.message.originallivestaterestorefailedgeneric: 无法恢复原始对象的实时状态：{0}
+editor.report.message.originalscenepathdifferentobject: 场景/路径解析到的对象与基线中捕获的原始对象不同。
+editor.report.message.originalbaselinemissingforroom: 未为此房间捕获修改前的原始对象基线。
+editor.report.message.originalbaselinenolevelkey: 捕获的原始对象基线没有关卡框架键。
+editor.report.message.originalprovenanceexcluded: 已将 {0} 对象排除在原始对象目录之外。
+editor.report.message.originalscenepathdifferentobjectshort: 场景/路径解析到另一个对象。
+editor.report.message.originalscenepathclaimed: 另一个基线对象已占用此场景/路径。
+editor.report.message.originalgameobjectclaimed: 另一个基线标识已占用此游戏对象。
+editor.report.message.originalbaselineotherroom: 捕获的原始对象基线属于另一个房间。
+editor.report.message.originalidentitynotincatalog: 可定位基线目录中没有该原始对象标识。
+editor.report.message.originalinactivenooperation: 没有导入或待定操作指向该未激活的原始对象。
+editor.report.message.originalrownotinoverlap: 当前重叠列表中没有该原始对象行。
+editor.report.message.originalhitsourceunavailable: 原始对象的命中来源不可用。
+editor.report.message.originalhitcollectionfailed: 收集原始对象命中项失败：{0}
+editor.report.message.originalinactivebaselinenooperation: 没有导入或待定操作指向该未激活的基线对象。
+editor.report.message.noaddressablevanillaunderpointer: 指针下没有可寻址的原版原始对象；已保留现有选择。
+editor.report.message.noeditableleveleditsession: 没有可用的关卡编辑会话。
+editor.report.message.livepreviewrollbackaftermodificationfailed: 修改失败后无法回滚实时预览。
+editor.report.message.livepreviewrollbacksessionrejectedmodification: 会话拒绝修改后无法回滚实时预览。
+editor.report.message.selectlocatablebeforeproperties: 应用属性前请选择可定位的原始对象。
+editor.report.message.originalconflictresolvebeforeeditingproperties: 多个导入操作指向同一标识；编辑属性前请解决冲突。
+editor.report.message.applymodifybeforerawproperties: 编辑原始属性前请先执行“应用修改”。
+editor.report.message.livepreviewrollbacksessionrejectedproperty: 会话拒绝属性更改后无法回滚实时预览。
+editor.report.message.modifierunavailablerawpropertiescommitted: 修饰器“{0}”不可用；原始属性已提交到会话，但未在本会话中应用。
+editor.report.message.committedpropertycrlflineeditor: 已提交的属性包含嵌入的 CR 或 LF，无法通过行编辑器替换。
+editor.report.message.selectlocatablebeforedelete: 删除前请选择可定位的原始对象。
+editor.report.message.originalconflictresolvebeforedeleting: 多个导入操作指向同一标识；删除前请解决冲突。
+editor.report.message.originalpendingdeletionexists: 该原始对象已有待定删除。
+editor.report.message.livepreviewrollbacksessionrejecteddeletion: 会话拒绝删除后无法回滚实时预览。
+editor.report.message.selectedoperationnolongerpresent: 所选原始对象操作已不在会话中。
+editor.report.message.unlocatableoperationreadonlyconflict: 不可定位的原始对象操作是只读的，无法解决冲突。
+editor.report.message.modifierunavailableconflictpreviewnotapplied: 修饰器“{0}”不可用；冲突已在会话中解决，但未应用其实时预览。
+editor.report.message.selectoperationbeforeremove: 移除前请选择原始对象操作。
+editor.report.message.livepreviewrollbacksessionrejectededitremoval: 会话拒绝移除编辑后无法回滚实时预览。
+editor.report.message.originalliveprojectionunavailableduringteardown: 清理期间，原始对象的实时投影不可用。
+editor.report.message.originalpreviewcannotreapplyconflict: 操作冲突时无法重新应用原始对象预览。
+editor.report.message.originalpreviewsrestoredrollbackfailed: 失败前已恢复的原始对象预览无法回滚。
+editor.report.message.originalhistorysnapshotmissing: 原始对象历史快照缺失。
+editor.report.message.livepreviewrollbackhistoryrestorefailed: 历史恢复失败后无法回滚实时预览。
+editor.report.message.originalnotinbaselinecatalog: 可定位基线目录中没有该原始对象。
+editor.report.message.pendingoperationnolongerresolves: 待定的原始对象操作不再解析到基线对象。
+editor.report.message.operationinexportnovanilla: 该操作仍保留在导出中，但未能定位到原版基线中的原始对象。
+editor.report.message.originalconflictreadonlyuntilresolved: 多个导入操作指向同一标识；解决前这些条目保持只读。
+editor.report.message.originalpreviewrestoreafterresetfailed: 全局重置失败后无法恢复原始对象预览。
+editor.report.message.p0targetgameevidencepending: 目标游戏冒烟测试证据仍待提供；P0 尚未达到可发布状态。
+editor.report.message.nocurrentobjectresolves: 此场景/路径没有解析到当前对象。
+editor.report.message.objectnotrepresentablebyscenepath: 该对象无法用关卡框架场景/路径表示。
+editor.report.message.pointerhitdiffersbaseline: 指针命中的对象与修改前基线中捕获的对象不同。
+editor.report.message.nopendingoriginaloperation: 没有待定的原始对象操作指向该标识。
+editor.report.message.identityconflictcannotremove: 该标识存在未解决的冲突，无法作为单个操作移除。
+editor.report.message.originalmodifierunavailablewithreason: 修饰器“{0}”不可用：{1}；未应用原始对象修改。
+editor.report.message.conditionnotactiveruntime: 放置条件在当前运行时中未激活。
+editor.report.message.inactiveprojectioncleanuprejected: 未激活的投影拒绝了清理。
+editor.report.message.projectionrejectedreconciliation: 投影拒绝协调。
+editor.report.message.projectionrejectedcleanup: 运行时投影拒绝了清理。
+editor.report.message.projectionrejectedremoval: 运行时投影拒绝了移除。
+editor.report.message.projectionrejectedhistoryrestore: 运行时投影拒绝了历史恢复。
+editor.report.message.invalidprojectionnotremoved: 无法移除无效的运行时投影。
+editor.report.message.projectionnotrestored: 无法恢复运行时投影。
+editor.report.message.createdprojectionnotremoved: 无法移除已创建的运行时投影。
+editor.report.message.invalidrestoredprojectionnotremoved: 无法移除无效的已恢复投影。
+editor.report.message.originaltargetnotresolved: 无法解析原始对象目标。
+editor.report.message.p0checknopassingevidence: {0} 尚无通过的验证证据。
+editor.report.message.runtimeprojectionrejectedtransform: 运行时投影拒绝了变换。
+editor.report.message.runtimeprojectionrejectedproperty: 运行时投影拒绝了属性。
+editor.report.message.runtimeprojectionrejectedproperties: 运行时投影拒绝了这些属性。
+editor.report.message.runtimeprojectionthrew: 运行时投影抛出 {0}：{1}
+editor.report.message.runtimemodifierthrew: 运行时修饰器抛出 {0}：{1}

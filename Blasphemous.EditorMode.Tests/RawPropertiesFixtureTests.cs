@@ -38,7 +38,7 @@ public sealed class RawPropertiesFixtureTests
         FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D01Z02S01");
         Assert.True(file.IsValid, Messages(file.Diagnostics));
         CreatorMetadata creator = new(
-            BaseCreatorCatalog.BellIronType,
+            CreatorFixtures.BellIronType,
             "Iron Bell",
             "Traps",
             CreatorOrigin.BaseFramework,
@@ -71,23 +71,6 @@ public sealed class RawPropertiesFixtureTests
         Assert.Equal("note=first\r\nsecond", lineBreakProperties.Text);
         Assert.True(lineBreakProperties.ContainsLineBreak);
     }
-
-#if DEBUG
-    [Fact]
-    public void DebugCatalogDoesNotExposeSmokeFixtureKeysWithoutActivation()
-    {
-        Assert.Empty(BaseCreatorCatalog.BellIron.PropertyKeys);
-    }
-
-    [Fact]
-    public void RawPropertiesSmokeActivationResolvesTheFixtureKeys()
-    {
-        Assert.Equal(
-            FixturePropertyKeys,
-            RawPropertiesSmokeFixture.ResolveBellIronPropertyKeys(
-                RawPropertiesSmokeFixture.ActivationValue));
-    }
-#endif
 
     private static string Messages(System.Collections.Generic.IEnumerable<FrameworkDiagnostic> diagnostics)
     {

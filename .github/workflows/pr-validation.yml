@@ -123,11 +123,13 @@ jobs:
 
           $resourceRoot = (Resolve-Path -LiteralPath 'resources').Path
           $dataFiles = @(
-            Get-ChildItem -LiteralPath (Join-Path $resourceRoot 'data') -Recurse -File |
-              ForEach-Object { [IO.Path]::GetRelativePath($resourceRoot, $_.FullName).Replace('\', '/') }
+            foreach ($resourceFolder in @('data', 'localization')) {
+              Get-ChildItem -LiteralPath (Join-Path $resourceRoot $resourceFolder) -Recurse -File |
+                ForEach-Object { [IO.Path]::GetRelativePath($resourceRoot, $_.FullName).Replace('\', '/') }
+            }
           )
           if ($dataFiles.Count -eq 0) {
-            throw 'No data files were found to compare with the canonical ZIP.'
+            throw 'No data or localization files were found to compare with the canonical ZIP.'
           }
 
           $required = @('plugins/EditorMode.dll') + $dataFiles
