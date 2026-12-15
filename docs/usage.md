@@ -104,7 +104,7 @@ The file is one JSON object with three top-level arrays: `additions`, `modificat
 
 An export that fails leaves the previous valid file in place and reports the failure. Export never writes the Original Save.
 
-![The editor after selecting Export, with the status line naming the written Level Export file and the session state reported as clean.](readme/import-export.png)
+![The editor after selecting Export, with the status line naming the written Level Export file and the session state reported as clean.](readme/import-export.gif)
 
 ## Localization
 
@@ -117,7 +117,7 @@ Editor UI Text follows the game's selected language and is the only text this mo
 
 Framework Diagnostic Text is authored by the Level Framework. It is surfaced in reports but keeps its original language.
 
-![The editor interface rendered in Simplified Chinese, with the page caption, catalog headers, and status line translated.](readme/localization.png)
+![The editor interface rendered in Simplified Chinese, with the page caption, catalog headers, and status line translated.](readme/localization.gif)
 
 ## Diagnostics and verbose mode
 

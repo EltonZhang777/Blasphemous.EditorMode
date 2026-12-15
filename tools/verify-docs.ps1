@@ -44,7 +44,7 @@ $script:RequiredMedia = @(
     'docs/readme/transform.gif',
     'docs/readme/properties.gif',
     'docs/readme/original-objects.gif',
-    'docs/readme/localization.png',
+    'docs/readme/localization.gif',
     'docs/readme/diagnostics.png'
 )
 
