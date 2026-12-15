@@ -4,6 +4,18 @@ This page is the full walkthrough for Editor Mode. Start with the [README](../RE
 
 The editor has two pages. Additions holds your Placements; Original Objects holds the room's own objects. The page button at the top of the editor shows the active page; select it to switch. Undo, Redo, and History act on the active page.
 
+## Entering and exiting Editor Mode
+
+Editor Mode is a controlled in-game state. Entering it pauses gameplay and takes over input; exiting restores the state that was captured on entry.
+
+1. Load a save and wait until the room is fully loaded.
+2. Press `;` to enter. Gameplay pauses, player control is blocked, the gameplay HUD hides, and the cursor appears.
+3. Select Exit, or press `;` again, to leave.
+4. The editor restores the pause and time scale, the gameplay HUD, the cursor state, and the player control, collision, damage, and invulnerability state captured on entry.
+5. Select Freeze on the Additions page to pause gameplay while staying in the editor, and Resume to resume it.
+
+The editor does not open when no room is ready: on the title screen, during a room transition, or in an unsupported room. Pressing `;` then writes the reason to the log. When a required mod is missing or too old, the mod logs the dependency failure at startup and does not start, so `;` has no effect. When a recovery report is pending, pressing `;` opens that report with a Close button instead of the editor.
+
 ## Catalog and placement
 
 The Content Catalog lists the Placeable Object creators that the current game and mod runtime expose. Selecting a creator shows its details, including the action state for Preview and Place.
@@ -23,7 +35,9 @@ When Preview or Place is disabled, the Selected Creator panel states the reason,
 
 ## Preview and transform
 
-A Preview is an isolated inspection instance of a chosen creator. It is not a Placement and it is not part of the Room Overlay, so clearing it changes nothing in the session.
+A Preview is an isolated inspection instance of a chosen creator. It is not a Placement and it is not part of the Room Overlay. (i.e. Preview is visuals-only, does not interact with the game in any form)
+
+To preview and place a level object:
 
 1. Select a creator and then Preview to start a Preview.
 2. Move the pointer: the Preview follows it through the level view.
@@ -38,7 +52,7 @@ On the Original Objects page, the same inspector fields and the Apply Modify but
 
 ## Properties and opaque properties
 
-The Properties field edits the property strings of the selected object. Each property is one line of raw text.
+The Properties field edits the `properties` field of the selected object in the `LevelFramework`-defined JSON files. Each property is one line of raw text.
 
 1. Select a Placement.
 2. Edit the Properties field. Put one property per line.
@@ -132,18 +146,6 @@ The status paragraph at the top of the editor reports the room, session state, s
 The config file is created on first launch with `VerboseDiagnostics` set to `false`. The log also records the dependency profile and the dependency gate result at startup.
 
 ![The editor status paragraph over a room, with a report entry below it naming the failed operation and the reason the command was not applied.](readme/diagnostics.png)
-
-## Entering and exiting Editor Mode
-
-Editor Mode is a controlled in-game state. Entering it pauses gameplay and takes over input; exiting restores the state that was captured on entry.
-
-1. Load a save and wait until the room is fully loaded.
-2. Press `;` to enter. Gameplay pauses, player control is blocked, the gameplay HUD hides, and the cursor appears.
-3. Select Exit, or press `;` again, to leave.
-4. The editor restores the pause and time scale, the gameplay HUD, the cursor state, and the player control, collision, damage, and invulnerability state captured on entry.
-5. Select Freeze on the Additions page to pause gameplay while staying in the editor, and Resume to resume it.
-
-The editor does not open when no room is ready: on the title screen, during a room transition, or in an unsupported room. Pressing `;` then writes the reason to the log. When a required mod is missing or too old, the mod logs the dependency failure at startup and does not start, so `;` has no effect. When a recovery report is pending, pressing `;` opens that report with a Close button instead of the editor.
 
 ## Troubleshooting
 

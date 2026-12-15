@@ -1,69 +1,73 @@
 # Blasphemous Editor Mode
 
-Blasphemous Editor Mode is an in-game level editor for the PC version of Blasphemous 1 on Windows. While a room is loaded you can open Editor Mode, place supported game objects from the Content Catalog, move and scale them, edit their properties, modify or hide Original Objects, and export the room content as a Level Export JSON file for the Level Framework. Edits stay in the current session until you export them, and the editor interface is available in English and Simplified Chinese. It requires a modded game with BepInEx and the mods listed under [Prerequisites](#prerequisites).
+An in-game level editor for _Blasphemous 1_. 
+
+You can open the Editor using default keybinding `;` and use the following editing tools: 
+
+- place all game objects registered through the `Level Framework` system.
+- modify or hide Original Objects
+- move and scale all level objects
+- edit the properties of placed level objects
+- export the room content as a Level Export JSON file for the Level Framework. 
+
+Edits stay in the current session (and can be reset manually or exiting the room) until you export them.
 
 ![Editor Mode opening over a loaded room, with the Content Catalog on the left and a selected object Preview following the cursor before placement.](docs/readme/hero.gif)
 
-## Getting the code
+## Prerequisites & Getting started
 
-Clone the repository and switch to the `dev` branch, which is where changes are integrated. Release validation requires the tagged commit to be contained in `main`.
+This mod is available on the [Blasphemous Mod Installer](https://github.com/BrandenEK/Blasphemous.Modding.Installer/) with the following dependencies (which will be auto-installed by the mod installer).
 
-```powershell
-git clone https://github.com/EltonZhang777/Blasphemous.EditorMode.git
-cd Blasphemous.EditorMode
-git switch dev
-```
+| Mod | Minimum version |
+| --- | --- |
+| [Blasphemous.ModdingAPI](https://github.com/BrandenEK/Blasphemous.ModdingAPI) | 3.0.1 |
+| [Blasphemous.Framework.Levels](https://github.com/BrandenEK/Blasphemous.Framework.Levels) | 0.2.0 |
+| [Blasphemous.Framework.UI](https://github.com/BrandenEK/Blasphemous.Framework.UI) | 0.2.0 |
 
-## Prerequisites
+### Manual install guide
 
-You need a modded PC copy of Blasphemous 1 on Windows, with BepInEx and the three mods below. These are the minimum versions; install each mod with its own instructions.
-
-| Mod | Minimum version | Where to get it |
-| --- | --- | --- |
-| Blasphemous.ModdingAPI | 3.0.1 | [NuGet](https://www.nuget.org/packages/Blasphemous.ModdingAPI/3.0.1) |
-| Blasphemous.Framework.Levels | 0.2.0 | [NuGet](https://www.nuget.org/packages/Blasphemous.Framework.Levels/0.2.0) |
-| Blasphemous.Framework.UI | 0.2.0 | [NuGet](https://www.nuget.org/packages/Blasphemous.Framework.UI/0.2.0) |
-
-Custom level support comes from Blasphemous.Framework.Levels. If the Level Framework is missing or older than 0.2.0, Editor Mode writes the dependency failure to the BepInEx log and does not start.
-
-`Blasphemous.GameLibs` and `UnityEngine.Modules` are compile-time references for building the mod. They are not player prerequisites.
-
-## Getting started
+In case you need to manually install the mod, follow these steps: 
 
 1. Download the latest `EditorMode.zip` from the repository's Releases page.
-2. Close Blasphemous.
-3. Install the archive with your mod installer, or extract it into the `Modding` folder inside your Blasphemous installation.
-4. Check that the release added exactly these files:
+2. Install the archive with your mod installer, or extract it into the `Modding` folder inside your Blasphemous installation.
+3. Check that all the dependencies of this mod are also installed.
 
-   ```text
-   Modding/
-   ├── plugins/
-   │   └── EditorMode.dll
-   ├── data/
-   │   └── Editor Mode/
-   │       └── cursor.png
-   └── localization/
-       └── Editor Mode.txt
-   ```
+## Using the Editor
 
-5. Start the game, load a save, and enter a room.
-6. Press `;` to open Editor Mode.
+### Entering and exiting Editor Mode
 
-## Using Editor Mode
+1. Load a save and wait until a room is fully loaded.
+2. Press `;` to enter. Gameplay pauses, player control is blocked, the gameplay HUD hides, and the cursor appears.
+3. Press `;` again, or select Exit, to leave and restore the game state captured on entry.
+4. Use Freeze and Resume on the Additions page to pause or resume gameplay without leaving the editor.
 
-The editor has two pages: Additions for your Placements, and Original Objects for the objects the room already contains. The page button at the top of the editor shows the active page; select it to switch pages. The default keybindings are listed at the end of this section, and the full walkthrough for every feature is in [docs/usage.md](docs/usage.md).
+Full walkthrough: [Entering and exiting Editor Mode](docs/usage.md#entering-and-exiting-editor-mode).
 
-### Catalog and placement
+### Pages of the Editor
 
-1. Open the Additions page.
+The editor has two pages: 
+- `Additions` page for your Placements
+- `Original Objects` page for the objects the vanilla game already contains
+
+The page button at the top of the editor shows the active page; select it to switch pages. The default keybindings are listed at the end of this section, and the full walkthrough for every feature is in [docs/usage.md](docs/usage.md).
+
+### Viewing and placing new objects
+
+New level objects are registered by the `LevelFramwork` mod's API. The Editor reads all the registered objects and present them in the "Content Catalog".
+
+To view and place them:
+
+1. Open the `Additions` page.
 2. Select a creator in the Content Catalog list.
-3. Select Preview to show an isolated Preview that follows the pointer.
-4. Select Place, or press `E`, to add the selected creator at the pointer as a Placement.
+3. Select `Preview` to show an isolated Preview that follows the pointer.
+4. Select `Place`, or press `E`, to add the selected creator at the pointer as a Placement.
 5. Click a Placement to select it, or press `P` to pick the object under the pointer.
 6. Press `Ctrl` + `C` to copy the selected Placement and `Ctrl` + `V` to paste it at the pointer.
 7. Select Lock to stop a Placement from moving, changing, or being deleted, or Delete to remove it.
 
 If Preview or Place is disabled, the Selected Creator panel states the reason. Full walkthrough: [Catalog and placement](docs/usage.md#catalog-and-placement).
+
+![A selected Placement with new Position, Rotation, and Scale values in the inspector, and the object moving to the new transform after Apply.](docs/readme/transform.gif)
 
 ### Preview and transform
 
@@ -74,18 +78,21 @@ If Preview or Place is disabled, the Selected Creator panel states the reason. F
 
 Full walkthrough: [Preview and transform](docs/usage.md#preview-and-transform).
 
-### Properties and opaque properties
+![A selected Placement with new Position, Rotation, and Scale values in the inspector, and the object moving to the new transform after Apply.](docs/readme/transform.gif)
+
+### Editing properties
 
 1. Select a Placement.
 2. Edit the Properties field, one property per line.
 3. Select Apply.
-4. Read the result in the status line. The editor stores each line as an Opaque Property: order and duplicates are kept, and the text is not interpreted.
 
 Full walkthrough: [Properties and opaque properties](docs/usage.md#properties-and-opaque-properties).
 
+![Typing one property per line into the Properties field of a selected Placement and selecting Apply, with the stored properties reported in the status line.](docs/readme/properties.gif)
+
 ### Original Objects
 
-1. Select the page button to open the Original Objects page.
+1. Select the page button to open the `Original Objects` page.
 2. Click an Original Object in the room, or select a row in the Overlapping Original Objects list.
 3. Enter a new Position, Rotation, and Scale, then select Apply Modify to create a pending modification.
 4. Select Delete to hide the object and create a pending deletion, or Remove Edit to drop the pending edit. The object returns to the imported operation when one still applies, otherwise to the authored pre-mod baseline.
@@ -93,11 +100,11 @@ Full walkthrough: [Properties and opaque properties](docs/usage.md#properties-an
 
 Full walkthrough: [Original Objects](docs/usage.md#original-objects).
 
+![The Original Objects page with a room object selected, a modification applied to its transform, then a deletion preview and Remove Edit restoring the authored baseline.](docs/readme/original-objects.gif)
+
 ### Preserved Additions
 
-1. Import the room file, or enter the room, and read the report.
-2. A Preserved Addition is kept as its original JSON value and is not a Placement, so you cannot select or edit it.
-3. Select Export to write it back unchanged.
+A Preserved Addition (objects from other mods, buggy registrations, etc.) is kept as its original JSON value and is not a Placement, so you cannot select or edit it. When exporting, they're written back unchanged.
 
 Full walkthrough: [Preserved Additions](docs/usage.md#preserved-additions).
 
@@ -110,6 +117,8 @@ Full walkthrough: [Preserved Additions](docs/usage.md#preserved-additions).
 
 Full walkthrough: [History, undo, redo, and reset](docs/usage.md#history-undo-redo-and-reset).
 
+![The History panel listing the applied steps with a current-position marker, then the cursor jumping to an earlier step and the room showing that earlier state.](docs/readme/history.gif)
+
 ### Import, export, and persistence
 
 1. Select Export to write the room's Level Export file and reload the Level Framework snapshot.
@@ -119,13 +128,17 @@ Full walkthrough: [History, undo, redo, and reset](docs/usage.md#history-undo-re
 
 Full walkthrough: [Import, export, and persistence](docs/usage.md#import-export-and-persistence).
 
+![The editor after selecting Export, with the status line naming the written Level Export file and the session state reported as clean.](docs/readme/import-export.gif)
+
 ### Localization
 
 1. The editor uses the game's selected language.
-2. English and Simplified Chinese ship with the mod. Other game languages use the English editor text.
+2. Currently, only English and Simplified Chinese localization are available. (Localization contributions are welcome)
 3. Change the language in the game options while the editor is open; the editor text refreshes.
 
 Full walkthrough: [Localization](docs/usage.md#localization).
+
+![The editor interface rendered in Simplified Chinese, with the page caption, catalog headers, and status line translated.](docs/readme/localization.gif)
 
 ### Diagnostics and verbose mode
 
@@ -135,18 +148,9 @@ Full walkthrough: [Localization](docs/usage.md#localization).
 
 Full walkthrough: [Diagnostics and verbose mode](docs/usage.md#diagnostics-and-verbose-mode).
 
-### Entering and exiting Editor Mode
-
-1. Load a save and wait until a room is fully loaded.
-2. Press `;` to enter. Gameplay pauses, player control is blocked, the gameplay HUD hides, and the cursor appears.
-3. Press `;` again, or select Exit, to leave and restore the game state captured on entry.
-4. Use Freeze and Resume on the Additions page to pause or resume gameplay without leaving the editor.
-
-Full walkthrough: [Entering and exiting Editor Mode](docs/usage.md#entering-and-exiting-editor-mode).
+![The editor status paragraph over a room, with a report entry below it naming the failed operation and the reason the command was not applied.](docs/readme/diagnostics.png)
 
 ### Default keybindings
-
-These are ModdingAPI defaults and can all be rebound in `Modding/keybindings/Editor Mode.txt`. The game writes that file on the first launch, with one `Action: KeyCode` line per binding.
 
 | Action | Default key | What it does |
 | --- | --- | --- |
@@ -156,6 +160,18 @@ These are ModdingAPI defaults and can all be rebound in `Modding/keybindings/Edi
 | SelectPlacement | Left mouse | Select a Placement or Original Object under the pointer |
 | CopyPlacement | `Ctrl` + `C` | Copy the selected Placement |
 | PastePlacement | `Ctrl` + `V` | Paste the copied Placement at the pointer |
+
+Keybindings can all be rebound in `Modding/keybindings/Editor Mode.txt`. 
+
+## Getting the code
+
+`dev` branch is the development integration branch where changes are integrated. Release validation requires the tagged commit to be contained in `main`.
+
+```powershell
+git clone https://github.com/EltonZhang777/Blasphemous.EditorMode.git
+cd Blasphemous.EditorMode
+git switch dev
+```
 
 ## Build, test, and deploy
 
