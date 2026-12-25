@@ -3,15 +3,65 @@ using Blasphemous.EditorMode.Diagnostics;
 using Blasphemous.EditorMode.Editing;
 using Blasphemous.EditorMode.Framework;
 using Blasphemous.EditorMode.Lifecycle;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using Xunit;
 
+
 namespace Blasphemous.EditorMode.Tests;
 
 public sealed class RoomOverlayReconcilerTests
 {
+    [Fact]
+    public void Reconciler_exposes_stable_bounded_overlap_choice_on_additions_page()
+    {
+        string source = DocumentWithPlacements();
+        FrameworkCodecResult parsed = LevelFrameworkAdapter.Parse(source);
+        Assert.True(parsed.IsValid);
+        FrameworkFileResult file = new(
+            "D03Z02S06.json",
+            source,
+            parsed.Document,
+            parsed.Diagnostics);
+        FakeFactory factory = new FakeFactory();
+        RoomOverlayReconciler reconciler = new(
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
+            factory);
+
+        RoomOverlayReconcileResult result = reconciler.Apply(
+            CreateRoom("D03Z02S06", "D03Z02S06_LOGIC"),
+            file);
+
+        Assert.True(result.Succeeded, result.StatusMessage);
+        Assert.NotNull(result.Pages);
+        Assert.Same(result.Manager, result.Pages.Additions);
+        Assert.Equal(EditorPage.Additions, result.Pages.ActivePage);
+
+        ApplyReport report = new();
+        Assert.True(result.Pages.TryPresentAdditionCandidates(
+            new[] { factory.Created[1], factory.Created[0], factory.Created[1] },
+            report),
+            report.ToSummary("overlap"));
+        Assert.Null(result.Manager.Selected);
+        Assert.Equal(2, result.Pages.AdditionCandidates.Count);
+        Assert.Equal("first", result.Pages.AdditionCandidates[0].Id);
+        Assert.Equal("second", result.Pages.AdditionCandidates[1].Id);
+
+        Assert.True(result.Pages.TrySwitchPage(report));
+        Assert.False(result.Pages.TryPresentAdditionCandidates(factory.Created, report));
+        Assert.Equal(2, result.Pages.AdditionCandidates.Count);
+
+        Assert.True(result.Pages.TrySwitchPage(report));
+        Assert.True(result.Pages.TryChooseAdditionCandidate(
+            "bell-iron/second",
+            report,
+            out PlacementRecord selected));
+        Assert.Equal("second", selected.Id);
+        Assert.Equal("second", result.Manager.Selected.Id);
+    }
+
     [Fact]
     public void RepeatedRoomApplyReplacesOldProjectionsWithoutDuplicates()
     {
@@ -24,7 +74,7 @@ public sealed class RoomOverlayReconcilerTests
             FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
             FakeFactory factory = new FakeFactory();
             RoomOverlayReconciler reconciler = new RoomOverlayReconciler(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 factory);
             RoomIdentity room = CreateRoom("D03Z02S06", "D03Z02S06_LOGIC");
 
@@ -64,7 +114,7 @@ public sealed class RoomOverlayReconcilerTests
         FakeAdoptingFactory factory = new FakeAdoptingFactory(
             new[] { first, second, wrongRoom, wrongSource, wrongType });
         RoomOverlayReconciler reconciler = new RoomOverlayReconciler(
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         RoomOverlayReconcileResult result = reconciler.Apply(
             CreateRoom("D03Z02S06", "D03Z02S06_LOGIC"),
@@ -92,7 +142,7 @@ public sealed class RoomOverlayReconcilerTests
         FrameworkFileResult file = new FrameworkFileResult(path, source, parsed.Document, parsed.Diagnostics);
         FakeFactory factory = new FakeFactory();
         RoomOverlayReconciler reconciler = new RoomOverlayReconciler(
-            ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+            ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
             factory);
         RoomIdentity room = CreateRoom("D03Z02S06", "D03Z02S06_LOGIC");
 
@@ -119,7 +169,183 @@ public sealed class RoomOverlayReconcilerTests
     }
 
     [Fact]
-    public void RoundTripComparerRejectsDifferentRoomIdentity()
+    public void UnavailableRegistryPreservesAdditionsWithoutSyntheticEditableMembers()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        try
+        {
+            Directory.CreateDirectory(directory);
+            string source = DocumentWithRegistryDependentAdditions();
+            File.WriteAllText(path, source);
+            FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
+            ContentCatalog catalog = ContentCatalog.FromInventory(
+                RuntimeCreatorInventory.RegistryUnavailable("registry denied"));
+            FakeFactory factory = new FakeFactory();
+            RoomOverlayReconciler reconciler = new RoomOverlayReconciler(catalog, factory);
+            RoomIdentity room = CreateRoom("D03Z02S06", "D03Z02S06_LOGIC");
+
+            RoomOverlayReconcileResult result = reconciler.Apply(room, file);
+
+            Assert.True(result.Succeeded, result.StatusMessage);
+            Assert.Equal(LevelEditSessionState.Partial, result.Session.State);
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorRegistryUnavailable);
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorUnsupported
+                    && entry.Location == "additions[plain]");
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorUnsupported
+                    && entry.Location == "additions[property]");
+            Assert.Empty(result.Session.Placements);
+            Assert.Empty(result.Manager.OwnedPlacementIds);
+            Assert.Empty(factory.Created);
+            Assert.False(catalog.TryCreatePreview("bell-iron", out PreviewInstance preview, out _));
+            Assert.Null(preview);
+
+            ApplyReport placeReport = new();
+            PlacementRecord placed;
+            Assert.False(result.Manager.TryPlace(
+                "bell-iron",
+                PlacementTransform.Default,
+                null,
+                placeReport,
+                out placed));
+            Assert.Null(placed);
+            Assert.Contains(
+                placeReport.Entries,
+                entry => entry.Code == ReportCodes.CreatorUnsupported);
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            Assert.All(
+                exported.Document.Additions,
+                addition => Assert.True(addition.PreserveOriginalAddition));
+            JObject original = JObject.Parse(source);
+            JObject roundTripped = JObject.Parse(File.ReadAllText(path));
+            Assert.True(
+                JToken.DeepEquals(original, roundTripped),
+                "Preserved additions changed during export.");
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void NoLoaderAdditionIsPreservedWithoutCreatingARuntimeProjection()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[{\"type\":\"no-loader\",\"id\":\"preserved\",\"position\":{\"x\":1,\"y\":2,\"z\":3}}],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
+            RuntimeCreatorInventory inventory = RuntimeCreatorInventory.FromRegistryEntries(
+                new[]
+                {
+                    new RuntimeCreatorRegistryEntry("no-loader", false, true),
+                    new RuntimeCreatorRegistryEntry(CreatorFixtures.BellIronType, true, true)
+                });
+            ContentCatalog catalog = ContentCatalog.FromInventory(inventory);
+            FakeFactory factory = new FakeFactory { ThrowOnType = "no-loader" };
+            RoomOverlayReconciler reconciler = new RoomOverlayReconciler(catalog, factory);
+            RoomIdentity room = CreateRoom("D03Z02S06", "D03Z02S06_LOGIC");
+
+            RoomOverlayReconcileResult result = reconciler.Apply(room, file);
+
+            Assert.True(result.Succeeded, result.StatusMessage);
+            Assert.Equal(source, result.Session.OriginalSourceText);
+            Assert.Equal(LevelEditSessionState.Partial, result.Session.State);
+            Assert.Empty(result.Session.Placements);
+            Assert.Empty(result.Manager.OwnedPlacementIds);
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorLoaderMissing
+                    && entry.Location == "additions[preserved]");
+            Assert.Empty(factory.Created);
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            JObject original = JObject.Parse(source);
+            JObject roundTripped = JObject.Parse(File.ReadAllText(path));
+            Assert.True(
+                JToken.DeepEquals(original["additions"][0], roundTripped["additions"][0]),
+                "The no-loader addition changed during export.");
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Failed_creator_source_is_preserved_without_blocking_the_room()
+    {
+        string directory = MakeDirectory();
+        string path = Path.Combine(directory, "D03Z02S06.json");
+        const string source = "{\"additions\":[{\"type\":\"failed-source\",\"id\":\"failed\",\"position\":{\"x\":1,\"y\":2,\"z\":3}},{\"type\":\"bell-iron\",\"id\":\"healthy\"}],\"modifications\":[],\"deletions\":[]}";
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+            FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
+            CreatorMetadata failedCreator = new(
+                "failed-source",
+                "Failed Source",
+                "Traps",
+                CreatorOrigin.BaseFramework,
+                "D03Z02S06_LOGIC",
+                "TRAPS/FAILED_SOURCE",
+                TransformCapabilities.Position,
+                Array.Empty<string>());
+            ContentCatalog catalog = ContentCatalog.FromEntries(
+                new[] { failedCreator, CreatorFixtures.BellIron });
+            FakeFactory factory = new FakeFactory { ThrowOnType = "failed-source" };
+            RoomOverlayReconciler reconciler = new RoomOverlayReconciler(
+                catalog,
+                factory,
+                new FakeOriginalObjectProjector(),
+                type => type == "failed-source" ? "Source load failed." : null);
+            RoomIdentity room = CreateRoom("D03Z02S06", "D03Z02S06_LOGIC");
+
+            RoomOverlayReconcileResult result = reconciler.Apply(room, file);
+
+            Assert.True(result.Succeeded, result.StatusMessage);
+            Assert.Equal(LevelEditSessionState.Partial, result.Session.State);
+            PlacementRecord placement = Assert.Single(result.Session.Placements);
+            Assert.Equal("healthy", placement.Id);
+            Assert.Single(result.Manager.OwnedPlacementIds);
+            FakeHandle handle = Assert.Single(factory.Created);
+            Assert.Equal("healthy", handle.PlacementId);
+            Assert.Contains(
+                result.Report.Entries,
+                entry => entry.Code == ReportCodes.CreatorSourceFailed
+                    && entry.Location == "additions[failed]"
+                    && entry.Message.Contains("Source load failed."));
+
+            LevelEditSessionExportResult exported = result.Session.Export(path);
+            Assert.True(exported.Succeeded, exported.StatusMessage);
+            JObject original = JObject.Parse(source);
+            JObject roundTripped = JObject.Parse(File.ReadAllText(path));
+            Assert.True(
+                JToken.DeepEquals(original["additions"][0], roundTripped["additions"][0]),
+                "The failed-source addition changed during export.");
+        }
+        finally
+        {
+            DeleteDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public void Round_trip_comparer_covers_scope_identity_transform_properties_and_ownership()
     {
         string directory = MakeDirectory();
         string path = Path.Combine(directory, "D03Z02S06.json");
@@ -132,11 +358,11 @@ public sealed class RoomOverlayReconcilerTests
             LevelEditSessionImportResult expected = LevelEditSession.Import(
                 room,
                 file,
-                new[] { BaseCreatorCatalog.BellIron });
+                new[] { CreatorFixtures.BellIron });
             LevelEditSessionImportResult actual = LevelEditSession.Import(
                 room,
                 file,
-                new[] { BaseCreatorCatalog.BellIron });
+                new[] { CreatorFixtures.BellIron });
             ApplyReport report = new ApplyReport();
 
             Assert.True(RoomOverlayComparer.Matches(expected.Session, actual.Session, report), report.ToSummary("compare"));
@@ -148,7 +374,7 @@ public sealed class RoomOverlayReconcilerTests
             LevelEditSessionImportResult wrongScope = LevelEditSession.Import(
                 otherRoom,
                 otherFile,
-                new[] { BaseCreatorCatalog.BellIron });
+                new[] { CreatorFixtures.BellIron });
             Assert.False(RoomOverlayComparer.Matches(expected.Session, wrongScope.Session, report));
             Assert.Contains(report.Entries, x => x.Code == "ROUND_TRIP_SCOPE");
         }
@@ -170,7 +396,7 @@ public sealed class RoomOverlayReconcilerTests
             FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
             FakeFactory factory = new FakeFactory();
             RoomOverlayReconciler reconciler = new RoomOverlayReconciler(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 factory);
             RoomOverlayReconcileResult result = reconciler.Apply(
                 CreateRoom("D03Z02S06", "D03Z02S06_LOGIC"),
@@ -200,7 +426,7 @@ public sealed class RoomOverlayReconcilerTests
             FrameworkFileResult file = LevelFrameworkAdapter.ImportFile(path, "D03Z02S06");
             FakeFactory factory = new FakeFactory();
             RoomOverlayReconciler reconciler = new RoomOverlayReconciler(
-                ContentCatalog.FromEntries(new[] { BaseCreatorCatalog.BellIron }),
+                ContentCatalog.FromEntries(new[] { CreatorFixtures.BellIron }),
                 factory);
             RoomOverlayReconcileResult result = reconciler.Apply(
                 CreateRoom("D03Z02S06", "D03Z02S06_LOGIC"),
@@ -210,7 +436,7 @@ public sealed class RoomOverlayReconcilerTests
             Assert.True(result.Succeeded, result.StatusMessage);
             PlacementRecord placement;
             Assert.True(result.Manager.TryPlace(
-                BaseCreatorCatalog.BellIronType,
+                CreatorFixtures.BellIronType,
                 PlacementTransform.Default,
                 null,
                 report,
@@ -238,6 +464,11 @@ public sealed class RoomOverlayReconcilerTests
         return "{\"additions\":[{\"type\":\"bell-iron\",\"id\":\"first\",\"position\":{\"x\":1,\"y\":2,\"z\":3}},{\"type\":\"bell-iron\",\"id\":\"second\",\"position\":{\"x\":4,\"y\":5,\"z\":6}}],\"modifications\":[],\"deletions\":[]}";
     }
 
+    private static string DocumentWithRegistryDependentAdditions()
+    {
+        return "{\"additions\":[{\"type\":\"bell-iron\",\"id\":\"plain\",\"position\":{\"x\":1,\"y\":2,\"z\":3}},{\"type\":\"bell-iron\",\"id\":\"property\",\"position\":{\"x\":4,\"y\":5,\"z\":6},\"properties\":[\"length=3.0\"]}],\"modifications\":[],\"deletions\":[]}";
+    }
+
     private static RoomIdentity CreateRoom(string levelKey, string scene)
     {
         RoomIdentity room;
@@ -262,9 +493,13 @@ public sealed class RoomOverlayReconcilerTests
     private sealed class FakeFactory : IRuntimePlacementFactory
     {
         internal readonly List<FakeHandle> Created = new List<FakeHandle>();
+        internal string ThrowOnType;
 
         public IRuntimePlacementHandle Create(PlacementRecord placement)
         {
+            if (string.Equals(placement.Type, ThrowOnType, StringComparison.Ordinal))
+                throw new InvalidOperationException("No loader is available for " + placement.Type + ".");
+
             FakeHandle handle = new FakeHandle(placement.Id);
             Created.Add(handle);
             return handle;
@@ -358,6 +593,53 @@ public sealed class RoomOverlayReconcilerTests
         internal string PlacementId { get; }
         internal string Type { get; }
         internal int AdoptionCount { get; set; }
+    }
+
+    private sealed class FakeOriginalObjectProjector : IOriginalObjectLiveProjector
+    {
+        public bool IsModifierAvailable(string type)
+        {
+            return true;
+        }
+
+        public bool TryValidateTarget(
+            string frameworkLevelKey,
+            OriginalObjectTarget target,
+            ApplyReport report)
+        {
+            return true;
+        }
+
+        public bool TryApplyModification(
+            string frameworkLevelKey,
+            OriginalObjectTarget target,
+            FrameworkObjectData modification,
+            ApplyReport report,
+            out OriginalObjectLiveState appliedState)
+        {
+            appliedState = null;
+            return true;
+        }
+
+        public bool TryApplyDeletion(
+            string frameworkLevelKey,
+            OriginalObjectTarget target,
+            OriginalObjectLiveState authoredState,
+            ApplyReport report,
+            out OriginalObjectLiveState appliedState)
+        {
+            appliedState = authoredState;
+            return true;
+        }
+
+        public bool TryRestore(
+            string frameworkLevelKey,
+            OriginalObjectTarget target,
+            OriginalObjectLiveState state,
+            ApplyReport report)
+        {
+            return true;
+        }
     }
 
     private sealed class FakeHandle : IRuntimePlacementHandle

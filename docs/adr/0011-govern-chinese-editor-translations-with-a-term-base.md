@@ -1,0 +1,13 @@
+# Govern Chinese editor translations with a term base
+
+Status: Accepted.
+
+Editor Mode ships 387 English keys and their Simplified Chinese values in one localization file. The first translation pass translated each entry on its own, and review found the same English term rendered more than one way: registry, inventory and catalog competed for 注册表, 清单 and 目录; Adopter and Reconciliation drifted between 采用器 and 接管器, 对账 and 协调; and status values such as Clean and Dirty had no fixed wording at all. Those are vocabulary decisions rather than per-sentence choices, so they belong in one place. `docs/localization/zh-cn-glossary.md` is that place and is the sole normative source for Chinese editor wording; the translation workshop's CSV, audit reports and drafts are working artifacts with no normative status.
+
+Every new or changed `lang: zh` value is written by looking its terms up in the term base first. The term base's "禁用 / 变体" column is normative: a value that uses a listed variant is wrong even when it is understandable. When a needed term is missing, the term base is extended in the same change that adds the key, so the vocabulary never lags the keys; when an existing term or sentence rule changes, every affected key is re-checked in that change. Structural constraints stay in code: the localization tests enforce equal key sets per language, `{n}` order and the exact `\n` counts, and the term base does not restate those invariants as prose.
+
+The term base is not a second domain glossary. The root `GLOSSARY.md` defines what the English terms mean; the term base fixes only how editor-authored terms and sentences are written in Chinese. A dispute about meaning goes to `GLOSSARY.md` and the code, and the term base is corrected; a dispute about Chinese wording goes to the term base. Keeping one authority per question avoids a bilingual glossary that would have to be kept in sync with both the domain model and the translation.
+
+Replacing the term base's location, dropping its status as the sole normative Chinese reference, or allowing keys to be translated before their terms are recorded supersedes this decision.
+
+Considered options: a bilingual root `GLOSSARY.md` was rejected because it would mix English domain definitions with Chinese wording and make every glossary edit carry a translation update; keeping the term base only in the translation workspace was rejected because keys are added in the repository and the source of truth must be reviewable with the code; per-key translator notes were rejected because they would duplicate the term table across 387 values.

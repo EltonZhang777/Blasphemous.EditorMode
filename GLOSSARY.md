@@ -46,8 +46,12 @@ _Avoid_: Asset, which may refer to any game or mod resource, including resources
 Any validated addition admitted into the current Level Edit Session, whether newly authored or imported. The term denotes editable authority, not the object's provenance.
 _Avoid_: Architect-owned, owned object, author-created addition
 
+**Opaque Property**:
+A Level Framework property string retained as ordered data without interpreting a creator key, type, or modifier-specific meaning. Opaque properties preserve duplicates and content.
+_Avoid_: Unsupported property, unknown field
+
 **Preserved Addition**:
-A Level Framework addition that the current editor profile cannot fully represent or validate. It is retained as its original JSON value for round-trip, is not a Placement, and is not editable.
+A Level Framework addition that the current editor profile cannot safely model or structurally validate, such as an unknown creator, unsupported condition, invalid transform, or malformed field. It is retained as its original JSON value for round-trip, is not a Placement, and is not editable. A known-creator addition whose only unsupported content is opaque properties is an Editable Overlay Placement instead.
 _Avoid_: Uneditable addition, opaque addition
 
 ## Level editing session
@@ -67,11 +71,11 @@ A Layout treated as an independently authored play space rather than an overlay 
 _Avoid_: Map, unless the scope includes room connectivity and world traversal
 
 **Original Object**:
-A game object already supplied by the packaged room, before editor additions are applied. The current editor phase does not expose editing of Original Objects.
+A game object already supplied by the packaged room, captured with its authored transform, name, and active state from the pre-mod baseline before supported mod preload callbacks run. A locatable Original Object retains positive provenance and may receive a validated transform modification; it is not an Editable Overlay Placement.
 _Avoid_: Original, when referring to the internal PlacementOwnership member, vanilla object
 
 **Original Object Edit**:
-A Level Framework modification or deletion that targets an Original Object. The editor currently retains Original Object Edits for round-trip but does not expose them as editable operations.
+A Level Framework modification or deletion that targets one Original Object scene/path. Apply Modify owns at most one resolved operation for that identity, preserves imported fields when updating, and creates transform-only operations with the portable `empty` type, a deterministic session-unique id, and an empty condition. Imported `editor-mode-empty` operations retain their type and unedited fields, remain visible and exportable without conversion, and receive an explicit legacy-type diagnostic; if that legacy creator is unavailable, Apply Modify reports that the operation was not applied rather than claiming a live preview. Delete stores only scene and path, restores the imported transform and name before hiding the object, and replaces a modification for the same identity; Apply Modify restores the imported active state when it replaces a deletion. Multiple imported operations for one identity remain an unresolved, read-only conflict until one row is explicitly kept. Editor Mode owns every operation in its own room file; an imported operation there is removable when its identity resolves to exactly one baseline Original Object with no unresolved conflict, and removal restores the authored pre-mod baseline. Operations in other mods' room files are outside this session. Removing a pending operation restores the imported operation when one is still replaced, otherwise the authored pre-mod baseline. Its live preview becomes persistent content only through an explicit Level Export.
 _Avoid_: Original modification, deletion record
 
 **Original Save**:
@@ -85,6 +89,20 @@ _Avoid_: Editor, because the framework stores and applies level content while th
 **Level Export**:
 A local JSON artifact representing authored level content in the format accepted by the Level Framework.
 _Avoid_: Original Save, because exporting a level must not rewrite player progression
+
+## Localization
+
+**Editor UI Text**:
+User-visible text authored by Editor Mode and rendered in its own widget. It follows the game's selected language and is the only text this mod localizes.
+_Avoid_: UI string, label
+
+**Framework Diagnostic Text**:
+Diagnostic text authored by the Level Framework and surfaced through an editor report. It is not editor-owned and remains in its original language.
+_Avoid_: Diagnostic message
+
+**Chinese Term Base**:
+The normative Simplified Chinese rendering of editor terms and sentence patterns; editor-authored Chinese text is written from it rather than from per-key choices.
+_Avoid_: Translation memory, CSV glossary
 
 ## Content and distribution
 

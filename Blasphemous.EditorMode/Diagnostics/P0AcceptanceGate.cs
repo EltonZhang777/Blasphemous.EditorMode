@@ -1,3 +1,4 @@
+using Blasphemous.EditorMode.Localization;
 using System;
 using System.Collections.Generic;
 
@@ -54,10 +55,11 @@ internal static class P0AcceptanceGate
         bool runtimePending = !evidence.RealGameSmokePassed;
         if (runtimePending)
         {
-            report.Warning(
+            report.WarningKey(
                 ReportCodes.RealGamePending,
                 "target-profile",
-                "Target-game smoke evidence is pending; P0 is not release-ready.");
+                "Target-game smoke evidence is pending; P0 is not release-ready.",
+                LocalizationKeys.ReportMessageP0TargetGameEvidencePending);
         }
         else
         {
@@ -83,7 +85,12 @@ internal static class P0AcceptanceGate
         }
         else
         {
-            report.Error(codeAndIdentity.Key, codeAndIdentity.Value, description + " has no passing evidence.");
+            report.ErrorKey(
+                codeAndIdentity.Key,
+                codeAndIdentity.Value,
+                description + " has no passing evidence.",
+                LocalizationKeys.ReportMessageP0CheckNoPassingEvidence,
+                description);
         }
     }
 }

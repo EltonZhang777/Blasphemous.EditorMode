@@ -36,9 +36,13 @@ internal static class ReportCodes
     internal const string RoomScope = "ROOM_SCOPE";
     internal const string ImportInvalid = "IMPORT_INVALID";
     internal const string CreatorUnsupported = "CREATOR_UNSUPPORTED";
+    internal const string CreatorRegistryUnavailable = "CREATOR_REGISTRY_UNAVAILABLE";
+    internal const string CreatorRegistryEntryInvalid = "CREATOR_REGISTRY_ENTRY_INVALID";
+    internal const string CreatorLoaderMissing = "CREATOR_LOADER_MISSING";
+    internal const string CreatorSourceFailed = "CREATOR_SOURCE_FAILED";
+    internal const string CreatorModifierMissing = "CREATOR_MODIFIER_MISSING";
     internal const string AdditionUneditablePreserved = "ADDITION_UNEDITABLE_PRESERVED";
     internal const string PlacementDuplicateId = "PLACEMENT_DUPLICATE_ID";
-    internal const string OriginalObjectReadOnly = "ORIGINAL_OBJECT_READ_ONLY";
     internal const string PlacementRequired = "PLACEMENT_REQUIRED";
     internal const string OwnershipRejected = "OWNERSHIP_REJECTED";
     internal const string PlacementNotFound = "PLACEMENT_NOT_FOUND";
@@ -46,6 +50,13 @@ internal static class ReportCodes
     internal const string ExportFailed = "EXPORT_FAILED";
     internal const string UneditableAdditionPreserved = "UNEDITABLE_ADDITION_PRESERVED";
     internal const string ExportSucceeded = "EXPORT_SUCCEEDED";
+    internal const string FrameworkReloadSucceeded = "FRAMEWORK_RELOAD_SUCCEEDED";
+    internal const string FrameworkReloadUnsupported = "FRAMEWORK_RELOAD_UNSUPPORTED";
+    internal const string FrameworkReloadCaptureFailed = "FRAMEWORK_RELOAD_CAPTURE_FAILED";
+    internal const string FrameworkReloadFailed = "FRAMEWORK_RELOAD_FAILED";
+    internal const string FrameworkReloadValidationFailed = "FRAMEWORK_RELOAD_VALIDATION_FAILED";
+    internal const string FrameworkReloadRolledBack = "FRAMEWORK_RELOAD_ROLLED_BACK";
+    internal const string FrameworkRestartRequired = "FRAMEWORK_RESTART_REQUIRED";
 
     internal const string PlacementInvalid = "PLACEMENT_INVALID";
     internal const string TransformUnsupported = "TRANSFORM_UNSUPPORTED";
@@ -80,7 +91,6 @@ internal static class ReportCodes
 
     internal const string RoomEffectsStoreMissing = "ROOM_EFFECTS_STORE_MISSING";
     internal const string PlaceNotReady = "PLACE_NOT_READY";
-    internal const string PlaceNoPreview = "PLACE_NO_PREVIEW";
     internal const string PickNotReady = "PICK_NOT_READY";
     internal const string PickNoSelection = "PICK_NO_SELECTION";
     internal const string PickNoTarget = "PICK_NO_TARGET";
@@ -90,6 +100,31 @@ internal static class ReportCodes
     internal const string PreviewFailed = "PREVIEW_FAILED";
     internal const string PreviewCreated = "PREVIEW_CREATED";
     internal const string PreviewDisposed = "PREVIEW_DISPOSED";
+    internal const string SelectionNoCandidates = "SELECTION_NO_CANDIDATES";
+    internal const string SelectionCandidatesAvailable = "SELECTION_CANDIDATES_AVAILABLE";
+    internal const string SelectionCandidateSelected = "SELECTION_CANDIDATE_SELECTED";
+    internal const string SelectionCandidateNotFound = "SELECTION_CANDIDATE_NOT_FOUND";
+    internal const string PageChanged = "PAGE_CHANGED";
+    internal const string PageCommandUnavailable = "PAGE_COMMAND_UNAVAILABLE";
+    internal const string OriginalObjectBaselineMissing = "ORIGINAL_OBJECT_BASELINE_MISSING";
+    internal const string OriginalObjectCatalogReady = "ORIGINAL_OBJECT_CATALOG_READY";
+    internal const string OriginalObjectProvenanceRejected = "ORIGINAL_OBJECT_PROVENANCE_REJECTED";
+    internal const string OriginalObjectUnaddressable = "ORIGINAL_OBJECT_UNADDRESSABLE";
+    internal const string OriginalObjectOperationUnlocatable = "ORIGINAL_OBJECT_OPERATION_UNLOCATABLE";
+    internal const string OriginalObjectIdentityInvalid = "ORIGINAL_OBJECT_IDENTITY_INVALID";
+    internal const string OriginalObjectModificationInvalid = "ORIGINAL_OBJECT_MODIFICATION_INVALID";
+    internal const string OriginalObjectDeletionInvalid = "ORIGINAL_OBJECT_DELETION_INVALID";
+    internal const string OriginalObjectEditConflict = "ORIGINAL_OBJECT_EDIT_CONFLICT";
+    internal const string OriginalObjectEditNotFound = "ORIGINAL_OBJECT_EDIT_NOT_FOUND";
+    internal const string OriginalObjectEditReadOnly = "ORIGINAL_OBJECT_EDIT_READ_ONLY";
+    internal const string OriginalObjectLegacyType = "ORIGINAL_OBJECT_LEGACY_TYPE";
+    internal const string OriginalObjectModifierUnavailable = "ORIGINAL_OBJECT_MODIFIER_UNAVAILABLE";
+    internal const string OriginalObjectModifierFailed = "ORIGINAL_OBJECT_MODIFIER_FAILED";
+    internal const string OriginalObjectLiveRestoreFailed = "ORIGINAL_OBJECT_LIVE_RESTORE_FAILED";
+    internal const string OriginalObjectApplyFailed = "ORIGINAL_OBJECT_APPLY_FAILED";
+    internal const string OriginalObjectModificationApplied = "ORIGINAL_OBJECT_MODIFICATION_APPLIED";
+    internal const string OriginalObjectDeletionApplied = "ORIGINAL_OBJECT_DELETION_APPLIED";
+    internal const string OriginalObjectEditRemoved = "ORIGINAL_OBJECT_EDIT_REMOVED";
 
     internal const string SeamPassed = "SEAM_PASSED";
     internal const string SeamFailed = "SEAM_FAILED";

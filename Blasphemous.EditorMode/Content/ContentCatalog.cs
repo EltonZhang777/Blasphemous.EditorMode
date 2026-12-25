@@ -37,30 +37,32 @@ internal sealed class PreviewInstance : IDisposable
             return;
         }
 
+        _dispose?.Invoke();
         IsDisposed = true;
-        Action dispose = _dispose;
         _dispose = null;
         _followCursor = null;
-        dispose?.Invoke();
     }
 }
 
-/// <summary>User-facing curated Content Catalog built from a verified creator probe.</summary>
+/// <summary>Content Catalog built from the complete runtime creator inventory.</summary>
 internal sealed class ContentCatalog
 {
     private readonly Dictionary<string, CreatorMetadata> _byType;
     private readonly Func<CreatorMetadata, PreviewInstance> _previewFactory;
+    private readonly Func<CreatorMetadata, object, PreviewInstance> _sourcePreviewFactory;
+    private readonly bool _registryUnavailable;
 
     private ContentCatalog(
         IEnumerable<CreatorMetadata> available,
-        IEnumerable<CreatorProbeDiagnostic> unavailable,
-        Func<CreatorMetadata, PreviewInstance> previewFactory)
+        Func<CreatorMetadata, PreviewInstance> previewFactory,
+        Func<CreatorMetadata, object, PreviewInstance> sourcePreviewFactory,
+        bool registryUnavailable = false)
     {
-        _byType = new Dictionary<string, CreatorMetadata>(StringComparer.OrdinalIgnoreCase);
+        _byType = new Dictionary<string, CreatorMetadata>(StringComparer.Ordinal);
         List<CreatorMetadata> entries = [];
         foreach (CreatorMetadata metadata in available ?? [])
         {
-            if (metadata == null || !metadata.IsSupported || _byType.ContainsKey(metadata.Type))
+            if (metadata == null || _byType.ContainsKey(metadata.Type))
             {
                 continue;
             }
@@ -70,31 +72,35 @@ internal sealed class ContentCatalog
         }
 
         Entries = new ReadOnlyCollection<CreatorMetadata>(entries);
-        Unavailable = new ReadOnlyCollection<CreatorProbeDiagnostic>(
-            [.. unavailable ?? []]);
         _previewFactory = previewFactory ?? (metadata => new PreviewInstance(metadata, null));
+        _sourcePreviewFactory = sourcePreviewFactory;
+        _registryUnavailable = registryUnavailable;
     }
 
     internal ReadOnlyCollection<CreatorMetadata> Entries { get; }
-    internal ReadOnlyCollection<CreatorProbeDiagnostic> Unavailable { get; }
+    internal bool RegistryUnavailable { get { return _registryUnavailable; } }
 
-    internal static ContentCatalog FromProbe(
-        CreatorProbeResult probe,
-        Func<CreatorMetadata, PreviewInstance> previewFactory = null)
+    internal static ContentCatalog FromInventory(
+        RuntimeCreatorInventory inventory,
+        Func<CreatorMetadata, PreviewInstance> previewFactory = null,
+        Func<CreatorMetadata, object, PreviewInstance> sourcePreviewFactory = null)
     {
-        if (probe == null)
-        {
-            throw new ArgumentNullException(nameof(probe));
-        }
+        if (inventory == null)
+            throw new ArgumentNullException(nameof(inventory));
 
-        return new ContentCatalog(probe.Available, probe.Diagnostics, previewFactory);
+        return new ContentCatalog(
+            inventory.Entries,
+            previewFactory,
+            sourcePreviewFactory,
+            !inventory.IsRegistryAvailable);
     }
 
     internal static ContentCatalog FromEntries(
         IEnumerable<CreatorMetadata> available,
-        Func<CreatorMetadata, PreviewInstance> previewFactory = null)
+        Func<CreatorMetadata, PreviewInstance> previewFactory = null,
+        Func<CreatorMetadata, object, PreviewInstance> sourcePreviewFactory = null)
     {
-        return new ContentCatalog(available, [], previewFactory);
+        return new ContentCatalog(available, previewFactory, sourcePreviewFactory);
     }
 
     internal bool TryGet(string type, out CreatorMetadata metadata)
@@ -103,41 +109,64 @@ internal sealed class ContentCatalog
         return !string.IsNullOrEmpty(type) && _byType.TryGetValue(type, out metadata);
     }
 
-    internal IEnumerable<CreatorMetadata> Search(string text, string category)
-    {
-        foreach (CreatorMetadata metadata in Entries)
-        {
-            bool categoryMatches = string.IsNullOrEmpty(category)
-                || string.Equals(metadata.Category, category, StringComparison.OrdinalIgnoreCase);
-            bool textMatches = string.IsNullOrEmpty(text)
-                || metadata.DisplayName.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0
-                || metadata.Type.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0;
-            if (categoryMatches && textMatches)
-            {
-                yield return metadata;
-            }
-        }
-    }
-
     internal bool TryCreatePreview(
         string type,
         out PreviewInstance preview,
         out string error)
     {
+        bool created = TryCreatePreview(
+            type,
+            false,
+            null,
+            out preview,
+            out CreatorFailure failure);
+        error = failure.Message;
+        return created;
+    }
+
+    internal bool TryCreatePreview(
+        string type,
+        object source,
+        out PreviewInstance preview,
+        out CreatorFailure failure)
+    {
+        return TryCreatePreview(type, true, source, out preview, out failure);
+    }
+
+    private bool TryCreatePreview(
+        string type,
+        bool hasSource,
+        object source,
+        out PreviewInstance preview,
+        out CreatorFailure failure)
+    {
         preview = null;
-        error = null;
+        failure = default;
         if (!TryGet(type, out CreatorMetadata metadata))
         {
-            error = string.Format("Creator '{0}' is unavailable or unsupported.", type ?? "<null>");
+            failure = CreatorFailure.PreviewInventoryMissing(type);
             return false;
         }
 
         try
         {
-            preview = _previewFactory(metadata);
+            if (hasSource)
+            {
+                if (_sourcePreviewFactory == null)
+                {
+                    failure = CreatorFailure.PreviewSourceFactoryUnavailable();
+                    return false;
+                }
+
+                preview = _sourcePreviewFactory(metadata, source);
+            }
+            else
+            {
+                preview = _previewFactory(metadata);
+            }
             if (preview == null)
             {
-                error = "Preview factory returned no isolated preview.";
+                failure = CreatorFailure.PreviewNotIsolated();
                 return false;
             }
 
@@ -145,7 +174,7 @@ internal sealed class ContentCatalog
             {
                 preview.Dispose();
                 preview = null;
-                error = "Preview factory returned a gameplay-affecting instance.";
+                failure = CreatorFailure.PreviewGameplayAffecting();
                 return false;
             }
 
@@ -153,7 +182,7 @@ internal sealed class ContentCatalog
         }
         catch (Exception exception)
         {
-            error = "Preview creation failed: " + exception.Message;
+            failure = CreatorFailure.PreviewCreationFailed(exception.Message);
             return false;
         }
     }
